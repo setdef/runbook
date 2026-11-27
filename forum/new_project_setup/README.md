@@ -174,7 +174,7 @@ The examples set up a project named Widget, with the slug `widget`, on the forum
 
    When `widget.yml` has a `github` part and GitHub answers anything but 200 for its repository, the script prints a "To do" line on standard output, with the command that creates the repository. The command gives the script and the project file by absolute path, so you can run it from any folder. GitHub answers 404 for a private repository to a request with no key, so read the line as a clue. The script changes nothing because of it, and still exits with 0.
 
-5. Send a test patch. From a clone of the project, with [`git send-email`](https://git-send-email.io) set up, send one commit worth having to the category's address:
+5. Send a test patch. From a clone of the project, with [`git send-email`](https://git-send-email.io) set up, send one commit worth having to the category's address. Send a commit that you haven't pushed, since step 6 applies it to the clone, where it must not be the branch tip already:
 
    <!--
    SPDX-SnippetBegin
@@ -182,13 +182,16 @@ The examples set up a project named Widget, with the slug `widget`, on the forum
    SPDX-SnippetCopyrightText: 2026 setdef
    -->
    ```zsh
-   git send-email --to=replies+widget@forum.example.com -1
+   git send-email --to=replies+widget@forum.example.com \
+     --8bit-encoding=UTF-8 --suppress-cc=all -1
    ```
    <!-- SPDX-SnippetEnd -->
 
+   `--8bit-encoding=UTF-8` declares the encoding of a patch with non-ASCII text, such as curly quotes in a license file or an accented author name. Without it, `git send-email` stops to ask for the encoding. `--suppress-cc=all` stops `git send-email` from copying the mail to the addresses in the patch, such as its author and the addresses in its trailers, so that the test patch goes to the category's address alone ([`git send-email`](https://git-scm.com/docs/git-send-email)).
+
    The topic appears once Discourse has the mail (with POP3, after its next poll), posted as the forum account whose address sent it. The post shows only the commit message (see [What a patch looks like on the forum](#what-a-patch-looks-like-on-the-forum)).
 
-6. Apply the patch. Fetch the raw email of the topic's first post, and give it to `git am`, which keeps the commit's author. These commands use the `forum_curl` function from [What the script does](#what-the-script-does), so define it first:
+6. Apply the patch, in the same clone. It still has the commit you sent as its branch tip, and `git am` can't apply it a second time, so first move the branch back to the remote's. `git reset --keep` keeps your uncommitted changes, and stops without changing anything if one of them would be overwritten ([`git reset`](https://git-scm.com/docs/git-reset)). The commit stays in the reflog. Then fetch the raw email of the topic's first post, and give it to `git am`, which keeps the commit's author. These commands use the `forum_curl` function from [What the script does](#what-the-script-does), so define it first:
 
    <!--
    SPDX-SnippetBegin
@@ -196,6 +199,8 @@ The examples set up a project named Widget, with the slug `widget`, on the forum
    SPDX-SnippetCopyrightText: 2026 setdef
    -->
    ```zsh
+   git reset --keep origin/trunk
+
    forum_curl https://forum.example.com/t/TOPIC_ID.json \
      | jq '.post_stream.posts[0].id'
 
@@ -206,7 +211,7 @@ The examples set up a project named Widget, with the slug `widget`, on the forum
    ```
    <!-- SPDX-SnippetEnd -->
 
-   `TOPIC_ID` is the number at the end of the topic's address, and `POST_ID` is the number the first command prints. Then push the commit.
+   `TOPIC_ID` is the number at the end of the topic's address, and `POST_ID` is the number the second command prints. Check that the applied commit is the one you sent, then push it.
 
 To change the template or the description later, edit the project's Markdown files and run the script again. To change the incoming address, edit `address_pattern` and run it again. A second run creates no second category: it finds the one with the slug, reads its template, address, strangers setting, and description, and sends only what differs from the files.
 
