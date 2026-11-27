@@ -9,7 +9,8 @@ module RepoSetup
   # What differs from one site to another: the people and automation
   # accounts that collaborate on every repository, with the role each has
   # (`collaborators`, a mapping of account name to role), and the address of
-  # the forum (`forum_url`, optional, needed only for --forum-category), and
+  # the forum (`forum_url`, optional, asked about a project's category only
+  # to report), and
   # where this computer keeps its clones: `local_folders`, a mapping of
   # repository (ORG/NAME) to path, and `local_root`, optional, a folder that
   # holds ORG/NAME for each repository the mapping does not list.

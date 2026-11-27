@@ -20,13 +20,15 @@
 #     - the wiki, Projects, and pull requests (pull requests only for a
 #       project with a forum part), Discussions, and the issue creation
 #       policy, when they differ
-#     - a default branch that is not trunk when a trunk branch exists
+#     - a default branch that is not trunk: when the repository has a
+#       trunk branch, the change the setup would make, and when it has
+#       none, a "To do" line that says to push trunk
 #     - each collaborator whose role differs from github.yml
 #     - each collaborator that github.yml does not list (the account gh is
 #       signed in as is not reported)
 #     - a local folder that is a Git repository on a branch other than
 #       trunk, with the command that renames it. The folder is the one
-#       github.yml gives for the repository. A folder that does not exist
+#       github.yml lists for the repository. A folder that does not exist
 #       on this computer is no drift, and a repository with no folder in
 #       github.yml is not checked: the audit says "not checked: no local
 #       folder in github.yml" under it.
@@ -42,21 +44,22 @@
 #                     description (optional). A forum part, when present,
 #                     holds slug.
 #     github.yml      The site file (see github/github.example.yml): the
-#                     collaborators, and local_folders and local_root, which
-#                     say where this computer keeps its clones.
+#                     collaborators, and local_folders and local_root,
+#                     which list the folders of this computer's clones.
 #
 # OPTIONS
 #     --config FILE     The site file (default: github.yml in the folder
 #                       above this script's)
 #     --gh COMMAND      The command to run instead of gh, with any leading
-#                       arguments, split like a shell would split them
-#                       and run without one (default: gh)
+#                       arguments, split as a shell would split them, and
+#                       run without one (default: gh). It must take gh's
+#                       arguments.
 #     -h, --help        Print this page
 #
 # EXIT STATUS
 #     0    Nothing has drifted
 #     1    Something has drifted, or a command failed
-#     2    Bad usage, or a bad config or project file
+#     2    Bad usage, or a bad site or project file
 #
 # EXAMPLES
 #     ruby github/audit/audit.rb

@@ -11,8 +11,9 @@ module RepoSetup
   # it to, and reports the differences. `runner` is wrapped by the caller so
   # that it cannot change anything: the audit is that comparison with no
   # writes. It reads the branch of each project's local folder that `config`
-  # names and that exists, and never changes it. It never asks the forum
-  # or who `gh` is signed in as.
+  # lists and that exists, and never changes it. It never asks the forum. It
+  # asks who `gh` is signed in as only to leave that account out of the
+  # collaborators it reports, and it refuses no account.
   class Audit
     Result = Data.define(:lines, :drifted)
 
