@@ -333,7 +333,7 @@ SPDX-SnippetCopyrightText: 2026 setdef
 -->
 ```zsh
 git init -b trunk ~/Developer/setdef/widget
-git -C ~/Developer/setdef/widget remote add origin https://github.com/setdef/widget.git
+git -C ~/Developer/setdef/widget remote add origin git@github.com:setdef/widget.git
 ```
 <!-- SPDX-SnippetEnd -->
 
@@ -347,9 +347,11 @@ SPDX-SnippetCopyrightText: 2026 setdef
 ```zsh
 git -C ~/Developer/setdef/widget branch --show-current
 git -C ~/Developer/setdef/widget remote get-url origin
-git -C ~/Developer/setdef/widget remote add origin https://github.com/setdef/widget.git   # only when origin is missing
+git -C ~/Developer/setdef/widget remote add origin git@github.com:setdef/widget.git   # only when origin is missing
 ```
 <!-- SPDX-SnippetEnd -->
+
+An `origin` that names the same repository is right in any form: `https://github.com/ORG/NAME`, `git@github.com:ORG/NAME`, or `ssh://git@github.com/ORG/NAME`, with or without `.git`, in any letter case. The script adds the SSH form.
 
 It never renames the branch. When the branch isn't `trunk`, it prints the rename command as a "To do" line, and the audit counts it as drift.
 

@@ -65,7 +65,7 @@ class RepoSetupCliTest < Minitest::Test
 
     assert File.directory?(File.join(folder, ".git"))
     assert_includes @machine.commands, ["git", "init", "-b", "trunk", folder]
-    assert_equal "https://github.com/setdef/widget.git", @machine.remotes[folder]
+    assert_equal "git@github.com:setdef/widget.git", @machine.remotes[folder]
   end
 
   def test_a_path_option_replaces_the_default_folder
@@ -261,13 +261,27 @@ class RepoSetupCliTest < Minitest::Test
     assert_includes @err.string, "someone/else"
   end
 
+  def test_an_origin_in_any_form_of_the_same_repository_is_right_and_left_alone
+    ["https://github.com/setdef/widget", "https://github.com/setdef/widget.git", "git@github.com:setdef/widget",
+     "ssh://git@github.com/setdef/widget.git", "git@github.com:SetDef/Widget.git"].each do |url|
+      machine = FakeMachine.new.with_forum_category(FORUM, "widget")
+      FileUtils.mkdir_p(File.join(folder, ".git"))
+      machine.with_remote(folder, url)
+
+      assert_equal 0, run_cli(machine: machine), url
+
+      assert_equal url, machine.remotes[folder]
+      refute(machine.writes.any? { |c| c.first == "git" }, url)
+    end
+  end
+
   def test_an_existing_clone_is_not_initialized_again
     FileUtils.mkdir_p(File.join(folder, ".git"))
 
     run_cli
 
     refute(@machine.commands.any? { |c| c[1] == "init" })
-    assert_equal "https://github.com/setdef/widget.git", @machine.remotes[folder]
+    assert_equal "git@github.com:setdef/widget.git", @machine.remotes[folder]
   end
 
   def test_an_existing_folder_on_another_branch_gets_a_to_do_with_the_rename_command_and_is_not_renamed
@@ -312,7 +326,7 @@ class RepoSetupCliTest < Minitest::Test
     assert_equal 0, run_cli
 
     local_writes = @machine.writes.select { |c| c.first == "git" }
-    assert_equal [["git", "-C", folder, "remote", "add", "origin", "https://github.com/setdef/widget.git"]], local_writes
+    assert_equal [["git", "-C", folder, "remote", "add", "origin", "git@github.com:setdef/widget.git"]], local_writes
   end
 
   def test_a_branch_that_cannot_be_read_is_reported_as_a_to_do

@@ -5,15 +5,16 @@ require_relative "command_failed"
 
 module RepoSetup
   # The local folder of a repository: a Git repository whose origin is the
-  # GitHub repository's HTTPS URL. A new folder starts on trunk. The branch of
+  # GitHub repository, as an SSH address, or in any form that names the same
+  # repository. A new folder starts on trunk. The branch of
   # a folder that exists is never renamed, only reported when it isn't trunk.
   class LocalRepository
     TRUNK = "trunk"
 
-    def initialize(runner:, path:, url:, report:)
+    def initialize(runner:, path:, name:, report:)
       @runner = runner
       @path = path
-      @url = url
+      @name = name
       @report = report
     end
 
@@ -53,14 +54,14 @@ module RepoSetup
     def origin_of_existing
       current = @runner.call(["git", "-C", @path, "remote", "get-url", "origin"])
       return add_origin unless current.success?
-      return @report.unchanged("origin is #{@url}") if current.stdout.strip == @url
+      return @report.unchanged("origin is #{current.stdout.strip}") if @name.remote?(current.stdout.strip)
 
-      raise CommandFailed, "origin of #{@path} is #{current.stdout.strip}, not #{@url}; left alone"
+      raise CommandFailed, "origin of #{@path} is #{current.stdout.strip}, not #{@name.ssh_url}; left alone"
     end
 
     def add_origin
-      run(["-C", @path, "remote", "add", "origin", @url], write: true)
-      @report.changed("set origin to #{@url}")
+      run(["-C", @path, "remote", "add", "origin", @name.ssh_url], write: true)
+      @report.changed("set origin to #{@name.ssh_url}")
     end
 
     def run(args, write:)

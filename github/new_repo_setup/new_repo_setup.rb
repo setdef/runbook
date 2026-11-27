@@ -44,9 +44,12 @@
 #        reports under "To do" when it does not answer 200. The answer
 #        decides no setting and fails nothing.
 #     8. Runs git init -b trunk in the local folder when the folder is not
-#        a Git repository, then adds origin, the repository's HTTPS URL.
-#        An origin that points elsewhere is left alone and the script
-#        exits with 1. When the folder is a Git repository on a branch
+#        a Git repository, then adds origin, the repository's SSH address
+#        (git@github.com:ORG/NAME.git). An origin that names the same
+#        repository in any form (https://github.com/ORG/NAME,
+#        git@github.com:ORG/NAME, or ssh://git@github.com/ORG/NAME, with or
+#        without .git, in any case) is right and left alone. An origin that
+#        points elsewhere is left alone and the script exits with 1. When the folder is a Git repository on a branch
 #        other than trunk, it prints a "To do" line with the command that
 #        renames the branch (git -C PATH branch -m OLD trunk) and renames
 #        nothing. It changes nothing else in an existing folder, whatever

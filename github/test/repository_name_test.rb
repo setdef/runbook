@@ -9,7 +9,26 @@ class RepositoryNameTest < Minitest::Test
     assert_equal "setdef", name.owner
     assert_equal "widget", name.name
     assert_equal "setdef/widget", name.to_s
-    assert_equal "https://github.com/setdef/widget.git", name.https_url
+    assert_equal "git@github.com:setdef/widget.git", name.ssh_url
+  end
+
+  def test_recognizes_its_own_repository_in_every_form_of_a_remote_address
+    name = RepoSetup::RepositoryName.parse("setdef/Widget")
+
+    ["https://github.com/setdef/Widget", "https://github.com/setdef/Widget.git", "git@github.com:setdef/Widget",
+     "git@github.com:setdef/Widget.git", "ssh://git@github.com/setdef/Widget", "ssh://git@github.com/setdef/Widget.git",
+     "git@github.com:SetDef/widget.git", "HTTPS://GitHub.com/SETDEF/WIDGET"].each do |url|
+      assert name.remote?(url), url
+    end
+  end
+
+  def test_does_not_recognize_another_repository_or_host
+    name = RepoSetup::RepositoryName.parse("setdef/widget")
+
+    ["https://github.com/setdef/gadget.git", "git@github.com:other/widget.git", "https://example.com/setdef/widget.git",
+     "git@example.com:setdef/widget.git", "https://github.com/setdef/widget/extra", "/some/path", ""].each do |url|
+      refute name.remote?(url), url
+    end
   end
 
   def test_accepts_dots_dashes_and_underscores

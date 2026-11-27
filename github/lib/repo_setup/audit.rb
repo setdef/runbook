@@ -54,7 +54,7 @@ module RepoSetup
 
     def local_folder(project, report)
       name = project.repository
-      LocalRepository.new(runner: @runner, path: name.local_folder(@home), url: name.https_url, report: report).check_branch
+      LocalRepository.new(runner: @runner, path: name.local_folder(@home), name: name, report: report).check_branch
     end
   end
 end

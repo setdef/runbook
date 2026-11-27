@@ -38,7 +38,7 @@ module RepoSetup
       @roles.check_signed_in_account
       converge
       report_forum_category
-      LocalRepository.new(runner: @runner, path: @path, url: @name.https_url, report: @report).call
+      LocalRepository.new(runner: @runner, path: @path, name: @name, report: @report).call
       @report
     end
 
