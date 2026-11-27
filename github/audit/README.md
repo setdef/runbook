@@ -1,72 +1,103 @@
 # Checking repositories for drift
 
-Check every setdef repository against the settings the new-repository runbook sets, and report each difference. Run `github/audit/audit.rb` to do it. It changes nothing.
+Compare every setdef repository with the settings that [Setting up a new repository](../new_repo_setup/README.md) gives it, and report each difference. `github/audit/audit.rb` does the comparison, and changes nothing.
 
-GitHub never reports that a repository's settings have changed, so run this from time to time. A real case turned up this way: one repository's issue creation policy was `ALL` while its siblings' was `COLLABORATORS_ONLY`, and nothing had said so.
+Anyone with admin access can change a repository's settings in GitHub's web interface or through the API, and the new-repository script sees the change only when it runs again. Run the audit from time to time to find each difference.
 
 ## Before you start
 
-- The GitHub CLI, `gh`, signed in to an account that can read each repository's settings and collaborators. A read-only automation account works, and the audit does not refuse an account that `github.yml` lists below `admin`, because it never creates a repository.
-- Ruby 3.2 or later. It uses only the standard library.
-- The site config `github/github.yml` and one project file per repository in `projects/`, as [Setting up a new repository](../new_repo_setup/README.md) describes them.
+- The GitHub CLI, `gh`, signed in to an account that can read each repository's settings and collaborators. The audit refuses no account, since it never creates a repository, so a read-only automation account works. Only an account with admin rights sees open invitations, though (see [What it checks](#what-it-checks)).
+- Ruby 3.2 or later. The script uses only Ruby's standard library.
+- The site file, `github/github.yml`, and one project file per repository in `projects/`, as [Setting up a new repository](../new_repo_setup/README.md#the-files) describes them.
 
-## Run the script
+## Check the repositories
 
-<!--
-SPDX-SnippetBegin
-SPDX-License-Identifier: MIT-0
-SPDX-SnippetCopyrightText: 2026 setdef
--->
-```zsh
-ruby github/audit/audit.rb
-```
-<!-- SPDX-SnippetEnd -->
+1. Run the audit on every project file in `projects/`:
 
-It checks every `projects/*.yml`. Name project files to check only those:
+   <!--
+   SPDX-SnippetBegin
+   SPDX-License-Identifier: MIT-0
+   SPDX-SnippetCopyrightText: 2026 setdef
+   -->
+   ```zsh
+   ruby github/audit/audit.rb
+   ```
+   <!-- SPDX-SnippetEnd -->
 
-<!--
-SPDX-SnippetBegin
-SPDX-License-Identifier: MIT-0
-SPDX-SnippetCopyrightText: 2026 setdef
--->
-```zsh
-ruby github/audit/audit.rb projects/crosslint.yml
-```
-<!-- SPDX-SnippetEnd -->
+   To check only some, name their project files:
 
-For each repository it prints either `ORG/NAME: nothing has drifted.` or the repository's name followed by one line for each difference:
+   <!--
+   SPDX-SnippetBegin
+   SPDX-License-Identifier: MIT-0
+   SPDX-SnippetCopyrightText: 2026 setdef
+   -->
+   ```zsh
+   ruby github/audit/audit.rb projects/widget.yml
+   ```
+   <!-- SPDX-SnippetEnd -->
 
-<!--
-SPDX-SnippetBegin
-SPDX-License-Identifier: MIT-0
-SPDX-SnippetCopyrightText: 2026 setdef
--->
-```text
-setdef/widget
-  Would change: turned the wiki off
-  Would change: limited who can open issues to collaborators
-  To do: carol has the role write, which github.yml doesn't list. ...
-```
-<!-- SPDX-SnippetEnd -->
+2. Read the report. For each repository, the audit prints one of three things:
 
-"Would change" is what the new-repository script would change, and running that script with the same project file fixes it. A "To do" line is a difference the script leaves to you, such as a collaborator that `github.yml` doesn't list, which the script never removes.
+   - `ORG/NAME: nothing has drifted.`
+   - `ORG/NAME does not exist on GitHub`
+   - the repository's name, followed by one indented line for each difference.
 
-It exits with 0 when nothing has drifted, 1 when something has or a command fails, and 2 for bad usage or a bad config or project file. `ruby github/audit/audit.rb --help` prints the manual.
+   Here `setdef/widget` has its wiki on, lets anyone open issues, and has a collaborator that `github.yml` doesn't list:
 
-## What it checks
+   <!--
+   SPDX-SnippetBegin
+   SPDX-License-Identifier: MIT-0
+   SPDX-SnippetCopyrightText: 2026 setdef
+   -->
+   ```text
+   setdef/widget
+     Would change: turned the wiki off
+     Would change: limited who can open issues to collaborators
+     To do: carol has the role write, which github.yml doesn't list. Add carol to github.yml, or remove them under Settings, Collaborators. new_repo_setup.rb removes no one.
+   ```
+   <!-- SPDX-SnippetEnd -->
 
-It runs the new-repository script's comparison, with every write replaced by nothing, so the two scripts cannot disagree about what is correct. For each repository:
+   A "Would change" line is what the new-repository script would change. A "To do" line is a difference that the script leaves to you, such as a collaborator that `github.yml` doesn't list, since the script removes no one. Under a repository's name, after any differences, the audit can also print reminders that are no drift, such as an invitation nobody has accepted yet, or `not checked: no local folder in github.yml`. They appear under `nothing has drifted.` too.
 
-- The repository exists, and its visibility matches the project file.
-- The wiki and Projects are off. Pull requests are off when the project file has a `forum` part, and Discussions are off with it and on without it. Pull requests on a project without a `forum` part are not drift.
-- Only collaborators can open issues.
-- The default branch is `trunk` when a `trunk` branch exists.
-- Each collaborator in `github.yml` has the listed role, and no one else holds a role on the repository itself. The account that runs the audit isn't reported. A listed account with an open invitation for the right role is no drift, and the audit adds a "To do" line that it hasn't accepted. Only an account with admin rights can list invitations, so another account sees none, and the audit then reports the role as differing. The audit reads one page of up to 100 direct collaborators.
-- The local folder that `github.yml` gives for the repository (`local_folders`, or `ORG/NAME` under `local_root`), when it exists on the computer that runs the audit and is a Git repository: its branch is `trunk`. A branch other than `trunk` is drift, and the audit adds a "To do" line with the command that renames it (`git -C PATH branch -m OLD trunk`). A folder that doesn't exist on this computer is no drift, since the audit may run where the project was never cloned. A repository with no folder in `github.yml` is not checked, and the audit prints "not checked: no local folder in github.yml" under it.
+   The audit exits with status 0 when nothing has drifted, 1 when something has or a command fails, and 2 for bad usage or a bad site or project file.
 
-It changes no local folder, and it does not ask the forum. Use the forum runbook's script for the forum.
+3. Fix each "Would change" line by running the new-repository script on that project file:
 
-## Afterward
+   <!--
+   SPDX-SnippetBegin
+   SPDX-License-Identifier: MIT-0
+   SPDX-SnippetCopyrightText: 2026 setdef
+   -->
+   ```zsh
+   ruby github/new_repo_setup/new_repo_setup.rb projects/widget.yml
+   ```
+   <!-- SPDX-SnippetEnd -->
 
-- Fix a difference by running the new-repository script on that project file, except for the "To do" lines, which need you. Run the rename command in a local folder's "To do" line yourself.
-- Add a project file to `projects/` for each new repository, so that the audit covers it.
+4. Do what each "To do" line says. A clone on another branch than `trunk` gets a line with the command that renames it, `git -C PATH branch -m OLD trunk`, which you run yourself.
+
+When you add a repository, add its project file to `projects/`, so that the audit covers it.
+
+## Reference
+
+`ruby github/audit/audit.rb --help` prints the script's manual, with every option and exit status. `--config FILE` reads another site file in place of `github/github.yml`, and `--gh COMMAND` runs another command in place of `gh`, one that takes the same arguments.
+
+### What it checks
+
+The audit runs the new-repository script's comparison, through a runner that sends no write, so the two scripts can't disagree about what is right. For each repository, it checks that:
+
+- the repository exists, and its visibility matches the project file;
+- its description matches the project file, when the file has one;
+- the wiki and Projects are off;
+- with a `forum` part in the project file, pull requests and Discussions are off, and without one, Discussions are on (pull requests that are on, in a project without a `forum` part, are no drift);
+- only collaborators can open issues;
+- the default branch is `trunk`. When there is no `trunk` branch, the line says to push one;
+- each account in `github.yml` has its listed role, and no one else holds a role on the repository itself. The account that runs the audit isn't reported. The audit reads one page of up to 100 direct collaborators;
+- the clone that `github.yml` lists for the repository, under `local_folders` or `local_root`, is on the branch `trunk`, when the folder exists on this computer and is a Git repository.
+
+A listed account with an open invitation for its listed role is no drift, and the audit reminds you that the account hasn't accepted it. GitHub lists invitations only for an account with admin rights, so another account sees none, and the audit reports such a role as differing.
+
+A clone's folder that doesn't exist on this computer is no drift, since the audit may run where the project was never cloned. For a repository with no folder in `github.yml`, the audit prints `not checked: no local folder in github.yml`.
+
+### What it leaves alone
+
+The audit changes nothing on GitHub or in any clone, and it doesn't ask the forum. To check a project's forum category, run the forum runbook's script ([Setting up a project's category on a Discourse forum](../../forum/new_project_setup/README.md)).
