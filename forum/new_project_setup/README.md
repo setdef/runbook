@@ -25,17 +25,18 @@ The examples use a project named Widget, with the slug `widget`, on the forum `f
 
    Under `api_key`, give `env` (the name of an environment variable that holds the key) or `op_reference` (a 1Password secret reference written `op://VAULT/ITEM/FIELD`, which the script reads by running `op read`). The key goes only in request headers. The script never prints it and puts it in no process's arguments.
 
-2. Write the project's files in `forum/projects/`. The YAML file describes the project; its `about` and `template` entries give the paths of two Markdown files, relative to the folder of the YAML file. `forum/projects/crosslint.yml` is an example:
+2. Write the project's files in `projects/`. The YAML file describes the project, and other runbooks read parts of it too. This runbook reads the `forum` part, and its `about` and `template` entries give the paths of two Markdown files, relative to the folder of the YAML file. `projects/crosslint.yml` is an example:
 
    ```yaml
-   name: CrossLint
-   slug: crosslint
-   color: A2C93E
-   text_color: "000000"
-   style: emoji
-   emoji: link
-   about: crosslint/about.md
-   template: crosslint/template.md
+   forum:
+     name: CrossLint
+     slug: crosslint
+     color: A2C93E
+     text_color: "000000"
+     style: emoji
+     emoji: link
+     about: crosslint/about.md
+     template: crosslint/template.md
    ```
 
    `about.md` is the category's description. Keep its first paragraph under 200 characters, since Discourse shows it where people choose a category. Then say what people do in the category and how to send a patch by email. `template.md` is the text a new topic starts with. It is starting text, not a form: a poster can delete any of it. Discourse's form templates (the `enable_form_templates` setting) can require fields, but they replace the composer for every topic in the category, questions and patches included, so this setup doesn't use them.
@@ -44,7 +45,7 @@ The examples use a project named Widget, with the slug `widget`, on the forum `f
 
    ```zsh
    export FORUM_API_KEY=...   # skip this when api_key names an op_reference
-   ruby forum/new_project_setup/new_project_setup.rb --dry-run forum/projects/crosslint.yml
+   ruby forum/new_project_setup/new_project_setup.rb --dry-run projects/crosslint.yml
    ```
 
    A dry run answers the lookups itself, as though the category exists, so it never prints the `POST`, and it shows `CATEGORY_ID`, `TOPIC_ID`, and `POST_ID` where the forum would give ids.
@@ -52,7 +53,7 @@ The examples use a project named Widget, with the slug `widget`, on the forum `f
 4. Run it:
 
    ```zsh
-   ruby forum/new_project_setup/new_project_setup.rb forum/projects/crosslint.yml
+   ruby forum/new_project_setup/new_project_setup.rb projects/crosslint.yml
    ```
 
    The script says on standard error what it is about to do before each request. Each request has a time limit of 30 seconds. Running it again gives the same result: it creates the category only when none has the slug, so edit the project's files and run it again to change the template, the description, or the incoming address.

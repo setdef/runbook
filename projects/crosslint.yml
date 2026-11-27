@@ -1,0 +1,9 @@
+forum:
+  name: CrossLint
+  slug: crosslint
+  color: A2C93E
+  text_color: "000000"
+  style: emoji
+  emoji: link
+  about: crosslint/about.md
+  template: crosslint/template.md

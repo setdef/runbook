@@ -30,10 +30,12 @@
 #     https://meta.discourse.org/t/configuring-incoming-email-to-create-category-topics-or-group-messages/380577
 #
 # FILES
-#     PROJECT_FILE    YAML, one per project (see forum/projects/crosslint.yml):
+#     PROJECT_FILE    YAML, one per project, shared with the other runbooks
+#                     (see projects/crosslint.yml). Its forum part holds
 #                     name, slug, color, text_color, style, emoji (optional),
 #                     about and template (Markdown files, named relative to
-#                     the folder of PROJECT_FILE).
+#                     the folder of PROJECT_FILE). The script ignores the
+#                     other parts.
 #     forum.yml       The site file (see forum/forum.example.yml): url, api_user,
 #                     api_key (op_reference, or env: an environment
 #                     variable's name), address_pattern.
@@ -62,8 +64,8 @@
 #     2    Bad usage or a bad config file
 #
 # EXAMPLES
-#     ruby forum/new_project_setup/new_project_setup.rb --dry-run forum/projects/crosslint.yml
-#     ruby forum/new_project_setup/new_project_setup.rb forum/projects/crosslint.yml
+#     ruby forum/new_project_setup/new_project_setup.rb --dry-run projects/crosslint.yml
+#     ruby forum/new_project_setup/new_project_setup.rb projects/crosslint.yml
 # ======================================================================
 
 require_relative "../lib/forum_setup"

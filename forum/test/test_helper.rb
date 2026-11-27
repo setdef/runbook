@@ -21,15 +21,17 @@ module ConfigFiles
   YAML
 
   PROJECT = <<~YAML
-    name: Widget
-    slug: widget
-    color: A2C93E
-    text_color: "000000"
-    style: emoji
-    emoji: link
-    about: widget/about.md
-    template: widget/template.md
+    forum:
+      name: Widget
+      slug: widget
+      color: A2C93E
+      text_color: "000000"
+      style: emoji
+      emoji: link
+      about: widget/about.md
+      template: widget/template.md
   YAML
+
 
   def setup
     super

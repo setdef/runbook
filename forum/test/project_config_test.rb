@@ -1,0 +1,35 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+
+class ProjectConfigTest < Minitest::Test
+  include ConfigFiles
+
+  def test_reads_the_forum_part_of_the_project_file
+    project = ForumSetup::ProjectConfig.load(path("widget.yml"))
+
+    assert_equal "Widget", project.name
+    assert_equal "widget", project.slug
+    assert_includes project.about, "About \"Widget\""
+  end
+
+  def test_other_parts_of_the_project_file_are_ignored
+    write("widget.yml", "github:\n  repository: setdef/widget\n#{ConfigFiles::PROJECT}")
+
+    assert_equal "widget", ForumSetup::ProjectConfig.load(path("widget.yml")).slug
+  end
+
+  def test_a_project_file_without_a_forum_part_is_a_config_error
+    write("widget.yml", "github:\n  repository: setdef/widget\n")
+
+    error = assert_raises(ForumSetup::ConfigError) { ForumSetup::ProjectConfig.load(path("widget.yml")) }
+    assert_includes error.message, "forum"
+  end
+
+  def test_a_missing_field_names_the_forum_part
+    write("widget.yml", ConfigFiles::PROJECT.sub(/^  slug: widget\n/, ""))
+
+    error = assert_raises(ForumSetup::ConfigError) { ForumSetup::ProjectConfig.load(path("widget.yml")) }
+    assert_includes error.message, "forum.slug"
+  end
+end
