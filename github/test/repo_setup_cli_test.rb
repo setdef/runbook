@@ -4,27 +4,44 @@ require_relative "test_helper"
 
 class RepoSetupCliTest < Minitest::Test
   SLUG = "setdef/widget"
+  FORUM = "https://forum.example.com"
+  CONFIG = "forum_url: #{FORUM}\ncollaborators:\n  widget-bot: maintain\n"
 
   def setup
     @home = Dir.mktmpdir
     @out = StringIO.new
     @err = StringIO.new
-    @machine = FakeMachine.new
+    @machine = FakeMachine.new.with_forum_category(FORUM, "widget")
+    @config = File.join(@home, "github.yml")
+    File.write(@config, CONFIG)
+    write_project
   end
 
   def teardown
     FileUtils.remove_entry(@home)
   end
 
-  def run_cli(*argv, machine: @machine)
-    RepoSetup::Cli.new(argv, help: "HELP TEXT\n", home: @home, out: @out, err: @err, runner: machine).run
+  # Writes the project file that run_cli reads.
+  def write_project(visibility: "public", description: nil, forum: false, github: true)
+    lines = []
+    lines += ["github:", "  repository: #{SLUG}", "  visibility: #{visibility}"] if github
+    lines << "  description: #{description}" if description && github
+    lines += ["forum:", "  slug: widget", "  name: Widget"] if forum
+    @project = File.join(@home, "widget.yml")
+    File.write(@project, "#{lines.join("\n")}\n")
+  end
+
+  def run_cli(*argv, machine: @machine, project: @project)
+    RepoSetup::Cli.new([*argv, *project], help: "HELP TEXT\n", default_config: @config, home: @home, out: @out,
+                                          err: @err, runner: machine).run
   end
 
   def repo = @machine.repositories.fetch(SLUG)
   def folder = File.join(@home, "Developer", "setdef", "widget")
 
   def test_creates_a_missing_public_repository_and_applies_every_setting
-    assert_equal 0, run_cli(SLUG, "--public", "--description", "A widget")
+    write_project(description: "A widget", forum: true)
+    assert_equal 0, run_cli
 
     assert_equal false, repo["private"]
     assert_equal "A widget", repo["description"]
@@ -32,22 +49,19 @@ class RepoSetupCliTest < Minitest::Test
     assert_equal false, repo["has_projects"]
     assert_equal false, repo["has_pull_requests"]
     assert_equal "COLLABORATORS_ONLY", repo["issue_creation_policy"]
+    assert_equal false, repo["has_discussions"]
   end
 
   def test_creates_a_private_repository
-    assert_equal 0, run_cli(SLUG, "--private")
+    write_project(visibility: "private")
+
+    assert_equal 0, run_cli
 
     assert_equal true, repo["private"]
   end
 
-  def test_visibility_is_required_to_create
-    assert_equal 2, run_cli(SLUG)
-    assert_includes @err.string, "--public or --private"
-    assert_empty @machine.writes
-  end
-
   def test_makes_the_folder_runs_git_init_and_sets_origin
-    run_cli(SLUG, "--public")
+    run_cli
 
     assert File.directory?(File.join(folder, ".git"))
     assert_includes @machine.commands, ["git", "init", "-b", "trunk", folder]
@@ -57,20 +71,21 @@ class RepoSetupCliTest < Minitest::Test
   def test_a_path_option_replaces_the_default_folder
     other = File.join(@home, "elsewhere", "w")
 
-    run_cli(SLUG, "--public", "--path", other)
+    run_cli("--path", other)
 
     assert File.directory?(File.join(other, ".git"))
     refute File.exist?(folder)
   end
 
   def test_running_twice_changes_nothing_the_second_time_and_says_so
-    run_cli(SLUG, "--public")
+    write_project(forum: true)
+    run_cli
     snapshot = Marshal.load(Marshal.dump([@machine.repositories, @machine.remotes]))
     @machine.writes.clear
     @out.truncate(0)
     @out.rewind
 
-    assert_equal 0, run_cli(SLUG, "--public")
+    assert_equal 0, run_cli
 
     assert_empty @machine.writes
     assert_equal snapshot, [@machine.repositories, @machine.remotes]
@@ -78,16 +93,17 @@ class RepoSetupCliTest < Minitest::Test
   end
 
   def test_the_first_run_does_not_say_nothing_to_change
-    run_cli(SLUG, "--public")
+    run_cli
 
     refute_includes @out.string, "Nothing to change."
     assert_includes @out.string, "created"
   end
 
   def test_an_existing_repository_is_not_created_and_only_differing_settings_are_sent
+    write_project(forum: true)
     @machine.with_repository(SLUG, "has_wiki" => false, "has_projects" => false)
 
-    assert_equal 0, run_cli(SLUG)
+    assert_equal 0, run_cli
 
     refute(@machine.commands.any? { |c| c[1, 2] == %w[repo create] })
     patches = @machine.commands.select { |c| c.include?("PATCH") }
@@ -98,7 +114,7 @@ class RepoSetupCliTest < Minitest::Test
   def test_an_existing_repository_keeps_its_visibility_and_the_report_says_so
     @machine.with_repository(SLUG, "private" => true)
 
-    assert_equal 0, run_cli(SLUG, "--public")
+    assert_equal 0, run_cli
 
     assert_equal true, repo["private"]
     assert_match(/visibility.*private.*not changed/i, @out.string)
@@ -107,21 +123,103 @@ class RepoSetupCliTest < Minitest::Test
   def test_description_is_applied_to_an_existing_repository_only_when_given
     @machine.with_repository(SLUG, "description" => "Old")
 
-    run_cli(SLUG)
+    run_cli
     assert_equal "Old", repo["description"]
 
-    run_cli(SLUG, "--description", "New")
+    write_project(description: "New")
+    run_cli
     assert_equal "New", repo["description"]
   end
 
-  def test_discussions_are_left_alone_unless_asked
+  def test_discussions_are_turned_on_with_the_issue_limit_when_there_is_no_forum_category
+    @machine.with_repository(SLUG, "has_discussions" => false)
+
+    run_cli
+
+    assert_equal true, repo["has_discussions"]
+    assert_equal "COLLABORATORS_ONLY", repo["issue_creation_policy"]
+  end
+
+  def test_discussions_are_turned_off_when_the_project_has_a_forum_category
+    write_project(forum: true)
     @machine.with_repository(SLUG, "has_discussions" => true)
 
-    run_cli(SLUG)
-    assert_equal true, repo["has_discussions"]
+    run_cli
 
-    run_cli(SLUG, "--discussions", "off")
     assert_equal false, repo["has_discussions"]
+    assert_match(/Changed: turned Discussions off/, @out.string)
+  end
+
+  def test_there_is_no_discussions_option
+    assert_equal 2, run_cli("--discussions", "off")
+  end
+
+  def test_pull_requests_go_off_when_the_project_has_a_forum_category
+    write_project(forum: true)
+    @machine.with_repository(SLUG)
+
+    run_cli
+
+    assert_equal false, repo["has_pull_requests"]
+    assert_includes @machine.commands, ["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "#{FORUM}/c/widget/show.json"]
+  end
+
+  def test_without_a_forum_category_pull_requests_stay_as_they_are_and_the_report_says_so
+    @machine.with_repository(SLUG, "has_pull_requests" => true)
+
+    assert_equal 0, run_cli
+
+    assert_equal true, repo["has_pull_requests"]
+    assert_match(/pull requests.*left as they are.*no forum part/i, @out.string)
+    assert(@machine.commands.none? { |c| c.first == "curl" })
+  end
+
+  def test_pull_requests_already_off_stay_off_without_a_forum_category
+    @machine.with_repository(SLUG, "has_pull_requests" => false)
+
+    run_cli
+
+    assert_equal false, repo["has_pull_requests"]
+  end
+
+  def test_a_declared_category_the_forum_lacks_is_reported_and_decides_nothing
+    write_project(forum: true)
+    @machine = FakeMachine.new
+
+    assert_equal 0, run_cli
+
+    assert_match(/To do: .*widget.*404.*forum setup/m, @out.string)
+    assert_equal false, repo["has_pull_requests"]
+    assert_equal false, repo["has_discussions"]
+  end
+
+  def test_a_forum_that_does_not_answer_is_reported_and_does_not_fail_the_run
+    write_project(forum: true)
+    @machine.fail_with(["curl"], "Could not resolve host")
+
+    assert_equal 0, run_cli
+
+    assert_match(/To do: .*widget.*Could not resolve host.*forum setup/m, @out.string)
+    assert_equal false, repo["has_pull_requests"]
+  end
+
+  def test_a_forum_part_with_no_forum_url_in_the_config_skips_the_check_and_says_so
+    write_project(forum: true)
+    File.write(@config, "collaborators: {}\n")
+
+    assert_equal 0, run_cli
+
+    assert_match(/To do: .*forum_url/, @out.string)
+    assert(@machine.commands.none? { |c| c.first == "curl" })
+    assert_equal false, repo["has_pull_requests"]
+  end
+
+  def test_a_present_category_adds_no_to_do
+    write_project(forum: true)
+
+    run_cli
+
+    refute_match(/forum setup/, @out.string)
   end
 
   def test_sets_the_default_branch_when_trunk_exists_and_is_not_the_default
@@ -129,24 +227,25 @@ class RepoSetupCliTest < Minitest::Test
     @machine.branch(SLUG, "main")
     @machine.branch(SLUG, "trunk")
 
-    run_cli(SLUG)
+    run_cli
 
     assert_equal "trunk", repo["default_branch"]
   end
 
   def test_a_refused_default_branch_change_prints_the_web_ui_step_and_exits_1
+    write_project(forum: true)
     @machine.with_repository(SLUG, "has_wiki" => false, "has_projects" => false, "has_pull_requests" => false)
     @machine.branch(SLUG, "main")
     @machine.branch(SLUG, "trunk")
     @machine.fail_with(["gh", "api", "-X", "PATCH"], "HTTP 422")
 
-    assert_equal 1, run_cli(SLUG)
+    assert_equal 1, run_cli
 
     assert_includes @err.string, "Default branch"
   end
 
   def test_asks_for_a_push_when_trunk_does_not_exist_yet
-    assert_equal 0, run_cli(SLUG, "--public")
+    assert_equal 0, run_cli
 
     assert_equal "main", repo["default_branch"]
     assert_match(/push trunk.*run .* again/i, @out.string)
@@ -156,7 +255,7 @@ class RepoSetupCliTest < Minitest::Test
     FileUtils.mkdir_p(File.join(folder, ".git"))
     @machine.with_remote(folder, "https://github.com/someone/else.git")
 
-    assert_equal 1, run_cli(SLUG, "--public")
+    assert_equal 1, run_cli
 
     assert_equal "https://github.com/someone/else.git", @machine.remotes[folder]
     assert_includes @err.string, "someone/else"
@@ -165,14 +264,14 @@ class RepoSetupCliTest < Minitest::Test
   def test_an_existing_clone_is_not_initialized_again
     FileUtils.mkdir_p(File.join(folder, ".git"))
 
-    run_cli(SLUG, "--public")
+    run_cli
 
     refute(@machine.commands.any? { |c| c[1] == "init" })
     assert_equal "https://github.com/setdef/widget.git", @machine.remotes[folder]
   end
 
   def test_dry_run_sends_no_write_and_prints_what_it_would_run
-    assert_equal 0, run_cli("--dry-run", SLUG, "--public")
+    assert_equal 0, run_cli("--dry-run")
 
     assert_empty @machine.repositories
     refute File.exist?(folder)
@@ -182,12 +281,14 @@ class RepoSetupCliTest < Minitest::Test
   end
 
   def test_dry_run_on_an_existing_repository_prints_the_changes_only
+    write_project(forum: true)
     @machine.with_repository(SLUG, "has_wiki" => false, "has_projects" => false, "has_pull_requests" => false)
-    @machine.repositories[SLUG]["issue_creation_policy"] = "COLLABORATORS_ONLY"
+    @machine.repositories[SLUG].merge!("issue_creation_policy" => "COLLABORATORS_ONLY", "has_discussions" => false)
+    @machine.with_collaborator(SLUG, "widget-bot", "maintain")
     FileUtils.mkdir_p(File.join(folder, ".git"))
     @machine.with_remote(folder, "https://github.com/setdef/widget.git")
 
-    assert_equal 0, run_cli("--dry-run", SLUG)
+    assert_equal 0, run_cli("--dry-run")
 
     assert_includes @out.string, "Nothing to change."
     refute_includes @out.string, "Would run"
@@ -196,7 +297,7 @@ class RepoSetupCliTest < Minitest::Test
   def test_another_gh_compatible_command_runs_instead_of_gh
     machine = FakeMachine.new(gh: ["my-gh"])
 
-    assert_equal 0, run_cli(SLUG, "--public", "--gh", "my-gh", machine: machine)
+    assert_equal 0, run_cli("--gh", "my-gh", machine: machine)
 
     assert(machine.commands.any? { |c| c.first == "my-gh" })
     refute(machine.commands.any? { |c| c.first == "gh" })
@@ -205,13 +306,13 @@ class RepoSetupCliTest < Minitest::Test
   def test_the_gh_option_may_carry_arguments
     machine = FakeMachine.new(gh: ["env", "GH_HOST=github.com"])
 
-    run_cli(SLUG, "--public", "--gh", "env GH_HOST=github.com", machine: machine)
+    run_cli("--gh", "env GH_HOST=github.com", machine: machine)
 
     assert_includes machine.commands.first, "GH_HOST=github.com"
   end
 
   def test_says_on_stderr_what_it_is_about_to_do_before_each_write
-    run_cli(SLUG, "--public")
+    run_cli
 
     assert_equal @machine.writes.size, @err.string.lines.grep(/\AAbout to /).size
   end
@@ -219,7 +320,7 @@ class RepoSetupCliTest < Minitest::Test
   def test_a_failing_command_exits_1_with_its_message
     @machine.fail_with(["gh", "repo", "create"], "HTTP 422: name already exists")
 
-    assert_equal 1, run_cli(SLUG, "--public")
+    assert_equal 1, run_cli
 
     assert_includes @err.string, "HTTP 422: name already exists"
   end
@@ -227,18 +328,182 @@ class RepoSetupCliTest < Minitest::Test
   def test_a_failing_issue_policy_update_prints_the_web_ui_step_and_exits_1
     @machine.fail_with(["gh", "api", "graphql", "--input", "-"], "GraphQL: not available")
 
-    assert_equal 1, run_cli(SLUG, "--public")
+    assert_equal 1, run_cli
 
     assert_includes @err.string, "Settings"
     assert_includes @err.string, "Creation allowed by"
   end
 
-  def test_bad_usage_exits_2
+  def test_a_project_file_with_no_github_part_exits_2
+    write_project(github: false, forum: true)
+
     assert_equal 2, run_cli
-    assert_equal 2, run_cli("not-a-slug", "--public")
-    assert_equal 2, run_cli(SLUG, "--public", "--private")
-    assert_equal 2, run_cli(SLUG, "--bogus")
-    assert_equal 2, run_cli(SLUG, "--public", "--discussions", "maybe")
+    assert_includes @err.string, "github"
+    assert_empty @machine.commands
+  end
+
+  def test_a_project_file_without_visibility_exits_2
+    File.write(@project, "github:\n  repository: #{SLUG}\n")
+
+    assert_equal 2, run_cli
+    assert_includes @err.string, "visibility"
+  end
+
+  def test_a_missing_project_file_exits_2
+    assert_equal 2, run_cli(project: File.join(@home, "none.yml"))
+  end
+
+  def test_bad_usage_exits_2
+    assert_equal 2, run_cli(project: nil)
+    assert_equal 2, run_cli("--bogus")
+    assert_equal 2, run_cli("--public")
+    assert_equal 2, run_cli("--forum-category", "widget")
+    assert_equal 2, run_cli("--discussions", "off")
+    assert_equal 2, run_cli(project: [@project, @project])
+  end
+
+  def test_the_listed_role_is_set_on_a_new_repository_whose_creator_is_its_admin
+    assert_equal 0, run_cli
+
+    assert_equal "admin", repo["collaborators"]["a-person"]
+    assert_equal "maintain", repo["collaborators"]["widget-bot"]
+    assert_match(/Changed: set widget-bot to maintain \(was none\)/, @out.string)
+  end
+
+  def test_a_role_that_already_matches_is_not_sent_and_the_report_says_so
+    @machine.with_repository(SLUG).with_collaborator(SLUG, "widget-bot", "maintain")
+
+    run_cli
+
+    assert(@machine.writes.none? { |c| c.include?("PUT") })
+    assert_includes @out.string, "Already: widget-bot is maintain"
+  end
+
+  def test_only_the_roles_that_differ_are_sent
+    File.write(@config, "collaborators:\n  widget-bot: maintain\n  other-bot: triage\n")
+    @machine.with_repository(SLUG).with_collaborator(SLUG, "widget-bot", "maintain")
+
+    run_cli
+
+    puts = @machine.writes.select { |c| c.include?("PUT") }
+    assert_equal 1, puts.size
+    assert_includes puts.first.join(" "), "other-bot"
+    assert_equal "triage", repo["collaborators"]["other-bot"]
+  end
+
+  def test_a_higher_role_is_lowered_to_the_listed_one
+    @machine.with_repository(SLUG).with_collaborator(SLUG, "widget-bot", "admin")
+
+    run_cli
+
+    assert_equal "maintain", repo["collaborators"]["widget-bot"]
+    assert_match(/set widget-bot to maintain \(was admin\)/, @out.string)
+  end
+
+  def test_pull_and_push_are_compared_with_the_names_github_reports
+    File.write(@config, "collaborators:\n  reader: pull\n  writer: push\n")
+    @machine.with_repository(SLUG).with_collaborator(SLUG, "reader", "read").with_collaborator(SLUG, "writer", "write")
+
+    run_cli
+
+    assert(@machine.writes.none? { |c| c.include?("PUT") })
+  end
+
+  def test_someone_outside_the_organization_is_invited_and_the_report_says_so
+    @machine.with_outsider("widget-bot")
+
+    run_cli
+
+    assert_match(/invited widget-bot as maintain.*accept/i, @out.string)
+  end
+
+  def test_a_collaborator_the_config_does_not_list_is_reported_and_kept
+    @machine.with_repository(SLUG).with_collaborator(SLUG, "carol", "write")
+
+    assert_equal 0, run_cli
+
+    assert_match(/To do: .*carol.*write/, @out.string)
+    assert_equal "write", repo["collaborators"]["carol"]
+    assert(@machine.commands.none? { |c| c.include?("DELETE") })
+  end
+
+  def test_the_account_running_the_script_is_not_reported_as_unlisted
+    run_cli
+
+    refute_match(/To do: .*a-person/, @out.string)
+  end
+
+  def test_a_listed_account_below_admin_cannot_run_the_script_and_exits_2
+    machine = FakeMachine.new(user: "Widget-Bot")
+
+    assert_equal 2, run_cli(machine: machine)
+
+    assert_empty machine.repositories
+    assert_empty machine.writes
+    assert_includes @err.string, "Widget-Bot"
+    assert_includes @err.string, "maintain"
+    assert_match(/person's account/, @err.string)
+  end
+
+  def test_a_listed_account_with_admin_may_run_the_script
+    File.write(@config, "collaborators:\n  a-person: admin\n")
+
+    assert_equal 0, run_cli
+  end
+
+  def test_the_sign_in_check_runs_in_a_dry_run_too
+    machine = FakeMachine.new(user: "widget-bot")
+
+    assert_equal 2, run_cli("--dry-run", machine: machine)
+  end
+
+  def test_dry_run_prints_the_role_change_and_sends_none
+    @machine.with_repository(SLUG)
+
+    run_cli("--dry-run")
+
+    assert_match(/Would change: set widget-bot to maintain/, @out.string)
+    assert_empty @machine.repositories.fetch(SLUG)["collaborators"]
+  end
+
+  def test_roles_are_set_after_the_settings_and_before_the_local_folder
+    write_project(forum: true)
+    run_cli
+
+    writes = @machine.writes.map { |c| c.join(" ") }
+    patch = writes.index { |w| w.include?("PATCH") }
+    put = writes.index { |w| w.include?("PUT") }
+    init = writes.index { |w| w.include?("git init") || w.start_with?("git init") }
+    assert patch < put
+    assert put < init
+  end
+
+  def test_a_refused_role_change_prints_the_web_ui_step_and_exits_1
+    @machine.fail_with(["gh", "api", "-X", "PUT"], "HTTP 403")
+
+    assert_equal 1, run_cli
+
+    assert_includes @err.string, "Collaborators"
+    assert_includes @err.string, "widget-bot"
+  end
+
+  def test_the_config_option_replaces_the_default_file
+    other = File.join(@home, "other.yml")
+    File.write(other, "collaborators:\n  other-bot: triage\n")
+
+    run_cli("--config", other)
+
+    assert_equal "triage", repo["collaborators"]["other-bot"]
+    refute repo["collaborators"].key?("widget-bot")
+  end
+
+  def test_a_missing_config_exits_2_before_any_call
+    FileUtils.rm(@config)
+
+    assert_equal 2, run_cli
+
+    assert_includes @err.string, "github.example.yml"
+    assert_empty @machine.commands
   end
 
   def test_help_prints_the_man_page_and_exits_0

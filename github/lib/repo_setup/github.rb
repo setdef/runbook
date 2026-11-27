@@ -17,6 +17,36 @@ module RepoSetup
       @gh = gh
     end
 
+    # The login of the account `gh` is signed in as.
+    def signed_in_login
+      run(["api", "user", "--jq", ".login"]).stdout.strip
+    end
+
+    # GET /repos/ORG/NAME/collaborators/LOGIN/permission: the role GitHub
+    # reports (read, triage, write, maintain, admin, or a custom role's
+    # name), or "none".
+    def collaborator_role(name, login)
+      result = run(["api", "repos/#{name}/collaborators/#{login}/permission"], missing_ok: true)
+      (result && JSON.parse(result.stdout)["role_name"]) || "none"
+    end
+
+    # The people with a role granted on the repository itself, as login => role.
+    # One page of up to 100.
+    def direct_collaborators(name)
+      result = run(["api", "repos/#{name}/collaborators?affiliation=direct&per_page=100"], missing_ok: true)
+      return {} unless result
+
+      JSON.parse(result.stdout).to_h { |person| [person["login"], person["role_name"]] }
+    end
+
+    # PUT /repos/ORG/NAME/collaborators/LOGIN. True when GitHub answers with an
+    # invitation (201), false when it adds or changes the role at once (204).
+    def set_collaborator_role(name, login, role)
+      result = run(["api", "-X", "PUT", "repos/#{name}/collaborators/#{login}", "--input", "-"],
+                   stdin: JSON.generate(permission: role), write: true)
+      !result.stdout.strip.empty?
+    end
+
     # GET /repos/ORG/NAME as a Hash, or nil when there is no such repository.
     def repository(name)
       result = run(["api", "repos/#{name}"], missing_ok: true)

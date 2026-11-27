@@ -1,0 +1,59 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+
+class RepoSetupProjectConfigTest < Minitest::Test
+  def setup
+    @dir = Dir.mktmpdir
+    @path = File.join(@dir, "widget.yml")
+  end
+
+  def teardown
+    FileUtils.remove_entry(@dir)
+  end
+
+  def load_project(yaml)
+    File.write(@path, yaml)
+    RepoSetup::ProjectConfig.load(@path)
+  end
+
+  def test_reads_the_repository_visibility_and_description_from_the_github_part
+    project = load_project("github:\n  repository: setdef/widget\n  visibility: private\n  description: A widget\n")
+
+    assert_equal "setdef/widget", project.repository.to_s
+    assert_equal "private", project.visibility
+    assert_equal "A widget", project.description
+    assert_nil project.forum_slug
+  end
+
+  def test_the_forum_part_gives_the_category_slug_and_other_forum_keys_are_ignored
+    project = load_project("github:\n  repository: setdef/widget\n  visibility: public\nforum:\n  slug: widget\n  color: A2C93E\n")
+
+    assert_equal "widget", project.forum_slug
+  end
+
+  def test_the_description_is_optional
+    assert_nil load_project("github:\n  repository: setdef/widget\n  visibility: public\n").description
+  end
+
+  def test_a_file_with_no_github_part_is_a_config_error
+    assert_raises(RepoSetup::ConfigError) { load_project("forum:\n  slug: widget\n") }
+    assert_raises(RepoSetup::ConfigError) { load_project("- a\n") }
+  end
+
+  def test_a_missing_or_bad_repository_or_visibility_is_a_config_error
+    assert_raises(RepoSetup::ConfigError) { load_project("github:\n  visibility: public\n") }
+    assert_raises(RepoSetup::ConfigError) { load_project("github:\n  repository: widget\n  visibility: public\n") }
+    assert_raises(RepoSetup::ConfigError) { load_project("github:\n  repository: setdef/widget\n") }
+    error = assert_raises(RepoSetup::ConfigError) { load_project("github:\n  repository: setdef/widget\n  visibility: secret\n") }
+    assert_includes error.message, "public or private"
+  end
+
+  def test_a_forum_part_without_a_slug_is_a_config_error
+    assert_raises(RepoSetup::ConfigError) { load_project("github:\n  repository: setdef/widget\n  visibility: public\nforum:\n  name: W\n") }
+  end
+
+  def test_a_missing_file_is_a_config_error
+    assert_raises(RepoSetup::ConfigError) { RepoSetup::ProjectConfig.load(File.join(@dir, "none.yml")) }
+  end
+end

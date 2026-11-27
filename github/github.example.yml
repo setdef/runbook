@@ -1,0 +1,16 @@
+# Copy this file to github.yml (which Git ignores) and edit it.
+
+# Each account that collaborates on every repository, with its role.
+# A role is one of GitHub's repository roles: pull, triage, push, maintain,
+# or admin. The script sets each role listed here, and reports anyone else
+# with a role. It removes no one.
+#
+# Do not sign `gh` in as an account listed here with a role below admin when
+# you run the script. GitHub makes whoever creates a repository its admin, so
+# the script stops with exit status 2 when you do.
+collaborators:
+  SOME-ACCOUNT: maintain
+
+# The forum's address, with no path. The script asks the forum whether a
+# project's category exists, only to report it. Leave it out to skip that.
+forum_url: https://forum.example.com

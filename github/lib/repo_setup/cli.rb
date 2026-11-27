@@ -2,14 +2,18 @@
 
 require "optparse"
 require "shellwords"
+require_relative "collaborator_roles"
 require_relative "command_failed"
 require_relative "command_runner"
+require_relative "config_error"
 require_relative "dry_run_runner"
+require_relative "forum"
 require_relative "github"
 require_relative "logging_runner"
 require_relative "report"
-require_relative "repository_name"
+require_relative "project_config"
 require_relative "repository_setup"
+require_relative "site_config"
 require_relative "usage_error"
 
 module RepoSetup
@@ -21,9 +25,10 @@ module RepoSetup
     COMMAND_FAILED = 1
     USAGE = 2
 
-    def initialize(argv, help:, home: Dir.home, out: $stdout, err: $stderr, runner: CommandRunner.new)
+    def initialize(argv, help:, default_config:, home: Dir.home, out: $stdout, err: $stderr, runner: CommandRunner.new)
       @argv = argv
       @help = help
+      @default_config = default_config
       @home = home
       @out = out
       @err = err
@@ -36,7 +41,7 @@ module RepoSetup
 
       @out.puts setup(options).call
       SUCCESS
-    rescue OptionParser::ParseError, UsageError => error
+    rescue OptionParser::ParseError, UsageError, ConfigError => error
       @err.puts "#{error.message}\nRun with --help for usage."
       USAGE
     rescue CommandFailed => error
@@ -47,22 +52,19 @@ module RepoSetup
     private
 
     def parse
-      options = { gh: ["gh"], dry_run: false, help: false }
+      options = { gh: ["gh"], config: @default_config, dry_run: false, help: false }
       rest = parser(options).parse(@argv)
       return options if options[:help]
-      raise OptionParser::MissingArgument, "a repository name, ORG/NAME" unless rest.size == 1
+      raise OptionParser::MissingArgument, "a project file" unless rest.size == 1
 
-      options.merge(name: RepositoryName.parse(rest.first))
+      options.merge(project: rest.first)
     end
 
     def parser(options)
       OptionParser.new do |o|
-        o.on("--public") { visibility(options, "public") }
-        o.on("--private") { visibility(options, "private") }
-        o.on("--description TEXT") { |text| options[:description] = text }
         o.on("--path DIR") { |dir| options[:path] = File.expand_path(dir, @home) }
         o.on("--gh COMMAND") { |command| options[:gh] = Shellwords.split(command) }
-        o.on("--discussions STATE", %w[on off]) { |state| options[:discussions] = state == "on" }
+        o.on("--config FILE") { |file| options[:config] = File.expand_path(file, @home) }
         o.on("-n", "--dry-run") { options[:dry_run] = true }
         o.on("-h", "--help") do
           options[:help] = true
@@ -71,20 +73,19 @@ module RepoSetup
       end
     end
 
-    def visibility(options, value)
-      raise UsageError, "give --public or --private, not both" if options[:visibility]
-
-      options[:visibility] = value
-    end
-
     def setup(options)
+      config = SiteConfig.load(options[:config])
+      project = ProjectConfig.load(options[:project])
       runner = options[:dry_run] ? DryRunRunner.new(@runner, @out) : LoggingRunner.new(@runner, @err)
-      name = options[:name]
+      name = project.repository
+      github = Github.new(runner: runner, gh: options[:gh])
+      report = Report.new(dry_run: options[:dry_run])
       RepositorySetup.new(
-        name: name, github: Github.new(runner: runner, gh: options[:gh]), runner: runner,
+        project: project, github: github, runner: runner, report: report,
         path: options.fetch(:path) { File.join(@home, "Developer", name.owner, name.name) },
-        report: Report.new(dry_run: options[:dry_run]), visibility: options[:visibility],
-        description: options[:description], discussions: options[:discussions]
+        roles: CollaboratorRoles.new(name: name, github: github, wanted: config.collaborators, report: report),
+        forum: config.forum_url && Forum.new(runner: runner, url: config.forum_url),
+        project_file: options[:project]
       )
     end
   end

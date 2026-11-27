@@ -1,0 +1,60 @@
+# frozen_string_literal: true
+
+require "yaml"
+require_relative "config_error"
+require_relative "repository_name"
+require_relative "usage_error"
+
+module RepoSetup
+  # What a project's file declares for its repository: the `github:` part
+  # (`repository`, `visibility`, and an optional `description`), and, when
+  # the project has a category on the forum, that category's slug from the
+  # `forum:` part. Other runbooks read the rest of the file. The settings
+  # follow from what the file declares, never from what exists now.
+  ProjectConfig = Data.define(:repository, :visibility, :description, :forum_slug) do
+    VISIBILITIES = %w[public private].freeze
+
+    def self.load(path)
+      file = YAML.safe_load_file(path)
+      raise ConfigError, "#{path}: expected a mapping" unless file.is_a?(Hash)
+
+      github = part(file, "github", path, required: true)
+      new(repository: repository(github, path), visibility: visibility(github, path),
+          description: github["description"], forum_slug: forum_slug(file, path))
+    rescue Errno::ENOENT
+      raise ConfigError, "#{path}: no such file"
+    rescue Psych::Exception => error
+      raise ConfigError, "#{path}: #{error.message}"
+    end
+
+    def self.part(file, name, path, required:)
+      value = file[name]
+      return value if value.is_a?(Hash)
+      return nil unless required
+
+      raise ConfigError, "#{path}: missing the #{name} part, a mapping"
+    end
+
+    def self.repository(github, path)
+      RepositoryName.parse(github["repository"])
+    rescue UsageError => error
+      raise ConfigError, "#{path}: github.repository: #{error.message}"
+    end
+
+    def self.visibility(github, path)
+      return github["visibility"] if VISIBILITIES.include?(github["visibility"])
+
+      raise ConfigError, "#{path}: github.visibility must be public or private"
+    end
+
+    def self.forum_slug(file, path)
+      forum = part(file, "forum", path, required: false)
+      return nil unless forum
+
+      slug = forum["slug"]
+      return slug if slug.is_a?(String) && !slug.empty?
+
+      raise ConfigError, "#{path}: missing forum.slug"
+    end
+  end
+end

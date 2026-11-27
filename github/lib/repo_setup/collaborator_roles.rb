@@ -1,0 +1,63 @@
+# frozen_string_literal: true
+
+require_relative "command_failed"
+require_relative "usage_error"
+
+module RepoSetup
+  # The collaborators of one repository and their roles. `wanted` maps each
+  # account name to one of GitHub's roles (pull, triage, push, maintain,
+  # admin). Sets each role that differs, and reports anyone else with a role.
+  # It removes no one.
+  class CollaboratorRoles
+    # GitHub reports the roles pull and push as read and write.
+    REPORTED_AS = { "pull" => "read", "push" => "write" }.freeze
+    BY_HAND = "Do this by hand: in the repository's Settings, under Collaborators, give %<login>s the role %<role>s."
+
+    def initialize(name:, github:, wanted:, report:)
+      @name = name
+      @github = github
+      @wanted = wanted
+      @report = report
+    end
+
+    # GitHub makes whoever creates a repository its admin. Refuses when that
+    # is an account the config gives a lower role.
+    def check_signed_in_account
+      role = @wanted.find { |login, _| same?(login, signed_in) }&.last
+      return if role.nil? || role == "admin"
+
+      raise UsageError, "gh is signed in as #{signed_in}, which github.yml lists as #{role}. GitHub makes whoever " \
+                        "creates a repository its admin, so sign in with a person's account (gh auth login) to run this."
+    end
+
+    def call
+      @wanted.each { |login, role| apply(login, role) }
+      report_unlisted
+    end
+
+    private
+
+    def signed_in = @signed_in ||= @github.signed_in_login
+
+    def same?(one, other) = one.casecmp?(other)
+
+    def apply(login, role)
+      current = @github.collaborator_role(@name, login)
+      return @report.unchanged("#{login} is #{role}") if current == REPORTED_AS.fetch(role, role)
+
+      invited = @github.set_collaborator_role(@name, login, role)
+      @report.changed(invited ? "invited #{login} as #{role}; they must accept the invitation" : "set #{login} to #{role} (was #{current})")
+    rescue CommandFailed => error
+      raise CommandFailed, "#{error.message}\n#{format(BY_HAND, login: login, role: role)}"
+    end
+
+    def report_unlisted
+      @github.direct_collaborators(@name).each do |login, role|
+        next if same?(login, signed_in) || @wanted.keys.any? { |listed| same?(listed, login) }
+
+        @report.todo("#{login} has the role #{role}, which github.yml doesn't list. Add #{login} to github.yml, " \
+                     "or remove them under Settings, Collaborators. This script removes no one.")
+      end
+    end
+  end
+end

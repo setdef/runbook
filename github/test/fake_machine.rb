@@ -10,8 +10,15 @@ require "fileutils"
 class FakeMachine
   attr_reader :commands, :writes, :repositories, :remotes
 
-  def initialize(gh: ["gh"])
+  ROLE_NAMES = { "pull" => "read", "push" => "write" }.freeze
+
+  # `user` is the account `gh` is signed in as. A repository it creates makes
+  # it the repository's admin, as on GitHub.
+  def initialize(gh: ["gh"], user: "a-person")
     @gh = gh
+    @user = user
+    @outsiders = []
+    @forum_categories = []
     @commands = []
     @writes = []
     @repositories = {}
@@ -22,6 +29,24 @@ class FakeMachine
 
   def with_repository(slug, **overrides)
     @repositories[slug] = new_repository(slug, "private" => false, "description" => nil).merge(overrides)
+    self
+  end
+
+  # `role_name` is what GitHub reports: read, triage, write, maintain, or admin.
+  def with_collaborator(slug, login, role_name)
+    @repositories.fetch(slug)["collaborators"][login] = role_name
+    self
+  end
+
+  # Someone outside the organization: adding them sends an invitation.
+  def with_outsider(login)
+    @outsiders << login
+    self
+  end
+
+  # The forum answers 200 for this category's show.json, and 404 for any other.
+  def with_forum_category(forum_url, slug)
+    @forum_categories << "#{forum_url}/c/#{slug}/show.json"
     self
   end
 
@@ -41,6 +66,8 @@ class FakeMachine
     prefix, message = @failures.find { |p, _| argv.first(p.size) == p }
     return failed(message) if prefix
 
+    return curl(argv.last) if argv.first == "curl"
+
     argv.first(@gh.size) == @gh ? gh(argv.drop(@gh.size), stdin) : git(argv.drop(1))
   end
 
@@ -54,11 +81,18 @@ class FakeMachine
   def new_repository(slug, extra)
     { "full_name" => slug, "node_id" => "R_#{@next_id += 1}", "default_branch" => "main", "has_wiki" => true,
       "has_projects" => true, "has_pull_requests" => true, "has_discussions" => false, "has_issues" => true,
-      "issue_creation_policy" => "ALL", "branches" => [] }.merge(extra)
+      "issue_creation_policy" => "ALL", "branches" => [], "collaborators" => {} }.merge(extra)
   end
 
   def gh(args, stdin)
     case args
+    in ["api", "user", "--jq", ".login"] then done("#{@user}\n")
+    in ["api", "-X", "PUT", %r{\Arepos/(.+)/collaborators/([^/]+)\z}, "--input", "-"]
+      put_collaborator(Regexp.last_match(1), Regexp.last_match(2), JSON.parse(stdin).fetch("permission"))
+    in ["api", %r{\Arepos/(.+)/collaborators/([^/]+)/permission\z}]
+      show_permission(Regexp.last_match(1), Regexp.last_match(2))
+    in ["api", %r{\Arepos/(.+)/collaborators\?affiliation=direct&per_page=100\z}]
+      list_collaborators(Regexp.last_match(1))
     in ["repo", "create", slug, *flags] then create(slug, flags)
     in ["api", "graphql", "--input", "-"] then graphql(JSON.parse(stdin))
     in ["api", "-X", "PATCH", %r{\Arepos/(.+)\z}, "--input", "-"] then patch(Regexp.last_match(1), JSON.parse(stdin))
@@ -74,12 +108,36 @@ class FakeMachine
     private_repo = flags.include?("--private")
     description = flags.each_cons(2).find { |a, _| a == "--description" }&.last
     @repositories[slug] = new_repository(slug, "private" => private_repo, "description" => description)
+    @repositories[slug]["collaborators"][@user] = "admin"
     done("https://github.com/#{slug}\n")
   end
 
   def show(slug)
     repo = @repositories[slug]
-    repo ? done(JSON.generate(repo.except("branches", "issue_creation_policy"))) : not_found
+    repo ? done(JSON.generate(repo.except("branches", "issue_creation_policy", "collaborators"))) : not_found
+  end
+
+  def curl(url) = done(@forum_categories.include?(url) ? "200" : "404")
+
+  def put_collaborator(slug, login, permission)
+    return not_found unless @repositories.key?(slug)
+
+    invited = @outsiders.include?(login)
+    @repositories[slug]["collaborators"][login] = ROLE_NAMES.fetch(permission, permission) unless invited
+    invited ? done(JSON.generate(id: 1, invitee: { login: login })) : done("")
+  end
+
+  def show_permission(slug, login)
+    return not_found unless @repositories.key?(slug)
+
+    role = @repositories[slug]["collaborators"].fetch(login, "none")
+    done(JSON.generate(permission: role == "none" ? "none" : "write", role_name: role, user: { login: login }))
+  end
+
+  def list_collaborators(slug)
+    return not_found unless @repositories.key?(slug)
+
+    done(JSON.generate(@repositories[slug]["collaborators"].map { |login, role| { login: login, role_name: role } }))
   end
 
   def show_branch(slug, name)

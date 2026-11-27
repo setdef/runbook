@@ -6,26 +6,44 @@
 # ======================================================================
 #
 # SYNOPSIS
-#     ruby github/new_repo_setup/new_repo_setup.rb [OPTIONS] ORG/NAME
+#     ruby github/new_repo_setup/new_repo_setup.rb [OPTIONS] PROJECT_FILE
 #
 # DESCRIPTION
-#     Brings the repository ORG/NAME, on GitHub and in a local folder, to
-#     the state setdef keeps its repositories in:
+#     Brings the repository that PROJECT_FILE declares, on GitHub and in a
+#     local folder, to the state setdef keeps its repositories in. The
+#     settings follow from what the file declares, never from what exists
+#     now, so the order of the runbooks does not change the result.
 #
-#     1. Creates the repository (gh repo create) when it does not exist.
-#        --public or --private is required then, and --description is
-#        used. An existing repository keeps its visibility; the script
-#        says so when it differs from the option.
-#     2. Turns off the wiki, Projects, and pull requests, and sets the
-#        description when --description is given
-#        (PATCH /repos/ORG/NAME, only for the settings that differ).
-#     3. Limits who can open issues to collaborators, which is a lasting
+#     1. Stops with exit status 2 when gh is signed in as an account that
+#        github.yml lists with a role below admin. GitHub makes whoever
+#        creates a repository its admin, so a person's account runs this.
+#     2. Creates the repository (gh repo create) when it does not exist,
+#        with the visibility and description the file gives. An existing
+#        repository keeps its visibility; the script says so when it
+#        differs from the file.
+#     3. Turns off the wiki and Projects, and sets the description when
+#        the file gives one (PATCH /repos/ORG/NAME, only for the settings
+#        that differ). When the file has a forum part, which means the
+#        project takes patches and questions on the forum, it also turns
+#        off pull requests. Without a forum part it leaves pull requests
+#        as they are and says so.
+#     4. Limits who can open issues to collaborators, which is a lasting
 #        setting with no expiry, through GraphQL's updateRepository
-#        mutation (the REST API does not take it).
-#     4. Makes trunk the default branch when the repository has a trunk
+#        mutation (the REST API does not take it). In the same call it
+#        turns Discussions off when the file has a forum part, and on
+#        when it has none.
+#     5. Makes trunk the default branch when the repository has a trunk
 #        branch. A new repository has none until the first push, so the
 #        script says to push trunk and run it again.
-#     5. Runs git init -b trunk in the local folder when the folder is not
+#     6. Sets the role of each collaborator github.yml lists
+#        (PUT /repos/ORG/NAME/collaborators/LOGIN), only where it
+#        differs. It reports anyone else with a role under "To do" and
+#        removes no one.
+#     7. When the file has a forum part and github.yml has a forum_url,
+#        asks the forum for the category (GET /c/SLUG/show.json) and
+#        reports under "To do" when it does not answer 200. The answer
+#        decides no setting and fails nothing.
+#     8. Runs git init -b trunk in the local folder when the folder is not
 #        a Git repository, then adds origin, the repository's HTTPS URL.
 #        An origin that points elsewhere is left alone and the script
 #        exits with 1.
@@ -34,18 +52,25 @@
 #     It says on standard error what it is about to run before each
 #     command that changes something. Commands run without a shell.
 #
+# FILES
+#     PROJECT_FILE    YAML, one per project, shared with the other runbooks
+#                     (see projects/crosslint.yml). Its github part holds
+#                     repository (ORG/NAME), visibility (public or
+#                     private), and description (optional). Its forum part,
+#                     when present, holds slug, the forum category's slug;
+#                     the script ignores the other forum keys.
+#     github.yml      The site file (see github/github.example.yml):
+#                     collaborators, a mapping of account name to role
+#                     (pull, triage, push, maintain, or admin), and
+#                     forum_url (optional).
+#
 # OPTIONS
-#     --public          Create the repository as public
-#     --private         Create the repository as private
-#     --description TEXT
-#                       The repository's description
+#     --config FILE     The site file (default: github.yml in the folder
+#                       above this script's)
 #     --path DIR        The local folder (default: ~/Developer/ORG/NAME)
 #     --gh COMMAND      The command to run instead of gh, with any leading
 #                       arguments, split like a shell would split them
 #                       and run without one (default: gh)
-#     --discussions on|off
-#                       Turn Discussions on or off. Without this option
-#                       the script leaves Discussions as they are.
 #     -n, --dry-run     Run the commands that only read, print each command
 #                       that would change something, and change nothing
 #     -h, --help        Print this page
@@ -53,14 +78,18 @@
 # EXIT STATUS
 #     0    The repository is set up (or, with --dry-run, would be)
 #     1    A command failed, or origin points at another repository
-#     2    Bad usage
+#     2    Bad usage, a bad config or project file, or gh is signed in as
+#          an account that github.yml lists with a role below admin
 #
 # EXAMPLES
-#     ruby github/new_repo_setup/new_repo_setup.rb --dry-run --public --description "A widget" setdef/widget
-#     ruby github/new_repo_setup/new_repo_setup.rb --public --description "A widget" setdef/widget
-#     ruby github/new_repo_setup/new_repo_setup.rb setdef/widget
+#     ruby github/new_repo_setup/new_repo_setup.rb --dry-run projects/crosslint.yml
+#     ruby github/new_repo_setup/new_repo_setup.rb projects/crosslint.yml
 # ======================================================================
 
 require_relative "../lib/repo_setup"
 
-exit RepoSetup::Cli.new(ARGV, help: RepoSetup::ManPage.new(__FILE__).to_s).run
+exit RepoSetup::Cli.new(
+  ARGV,
+  default_config: File.join(__dir__, "..", "github.yml"),
+  help: RepoSetup::ManPage.new(__FILE__).to_s
+).run

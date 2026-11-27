@@ -17,4 +17,14 @@ class RepoSetupManPageTest < Minitest::Test
 
     assert_includes RepoSetup::ManPage.new(script).to_s, "EXIT STATUS"
   end
+
+  def test_the_real_script_documents_roles_the_project_file_and_the_config
+    page = RepoSetup::ManPage.new(File.expand_path("../new_repo_setup/new_repo_setup.rb", __dir__)).to_s
+
+    assert_includes page, "--config FILE"
+    assert_includes page, "PROJECT_FILE"
+    assert_includes page, "github.yml"
+    assert_includes page, "forum part"
+    %w[--discussions --forum-category --public --private --description].each { |option| refute_includes page, option }
+  end
 end
