@@ -1,0 +1,4 @@
+github:
+  repository: setdef/runbook
+  visibility: public
+  description: Runbooks for setdef's infrastructure, with the scripts that carry them out
