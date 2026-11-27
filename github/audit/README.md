@@ -90,6 +90,7 @@ The audit runs the new-repository script's comparison, through a runner that sen
 - the wiki and Projects are off;
 - with a `forum` part in the project file, pull requests and Discussions are off, and without one, Discussions are on (pull requests that are on, in a project without a `forum` part, are no drift);
 - only collaborators can open issues;
+- a public repository has private vulnerability reporting on. When GitHub doesn't let the account read the setting, the audit prints a "To do" reminder that it wasn't checked, and counts nothing as drift. A private repository isn't asked;
 - the default branch is `trunk`. When there is no `trunk` branch, the line says to push one;
 - each account in `github.yml` has its listed role, and no one else holds a role on the repository itself. The account that runs the audit isn't reported. The audit reads one page of up to 100 direct collaborators;
 - the clone that `github.yml` lists for the repository, under `local_folders` or `local_root`, is on the branch `trunk`, when the folder exists on this computer and is a Git repository.

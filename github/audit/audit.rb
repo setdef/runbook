@@ -21,6 +21,9 @@
 #     - the wiki, Projects, and pull requests (pull requests only for a
 #       project with a forum part), Discussions, and the issue creation
 #       policy, when they differ
+#     - private vulnerability reporting that is off for a public
+#       repository. When GitHub does not let the account read it, the
+#       audit says so under "To do" and does not call it drift.
 #     - a default branch that is not trunk: when the repository has a
 #       trunk branch, the change the setup would make, and when it has
 #       none, a "To do" line that says to push trunk

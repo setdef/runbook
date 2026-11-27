@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "local_repository"
+require_relative "private_vulnerability_reporting"
 require_relative "report"
 require_relative "usage_error"
 
@@ -50,11 +51,17 @@ module RepoSetup
       repo = existing_or_created
       apply_rest_settings(repo)
       apply_graphql_settings(repo)
+      reporting.call(repo)
       set_default_branch(repo)
       @roles.call
     end
 
     private
+
+    def reporting
+      PrivateVulnerabilityReporting.new(name: @name, visibility: @project.visibility, github: @github,
+                                        report: @report)
+    end
 
     def existing_or_created
       repo = @github.repository(@name)

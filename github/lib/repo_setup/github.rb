@@ -83,6 +83,19 @@ module RepoSetup
       run(["api", "-X", "PATCH", "repos/#{name}", *fields(body)], write: true)
     end
 
+    # GET /repos/ORG/NAME/private-vulnerability-reporting: true or false, or
+    # nil when GitHub refuses the account the answer (403).
+    def private_vulnerability_reporting?(name)
+      result = run(["api", "repos/#{name}/private-vulnerability-reporting"], forbidden_ok: true)
+      result && JSON.parse(result.stdout)["enabled"]
+    end
+
+    # PUT /repos/ORG/NAME/private-vulnerability-reporting, which needs admin
+    # rights on the repository. GitHub answers 204.
+    def enable_private_vulnerability_reporting(name)
+      run(["api", "-X", "PUT", "repos/#{name}/private-vulnerability-reporting"], write: true)
+    end
+
     def branch?(name, branch)
       !run(["api", "repos/#{name}/branches/#{branch}"], missing_ok: true).nil?
     end

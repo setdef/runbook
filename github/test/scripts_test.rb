@@ -19,6 +19,7 @@ class GithubScriptsTest < Minitest::Test
       "api user --jq .login") echo some-person ;;
       "api repos/setdef/widget")
         echo '{"node_id":"N","private":false,"default_branch":"trunk","has_wiki":false,"has_projects":false,"has_discussions":true}' ;;
+      "api repos/setdef/widget/private-vulnerability-reporting") echo '{"enabled":true}' ;;
       "api graphql "*) echo '{"data":{"repository":{"issueCreationPolicy":"COLLABORATORS_ONLY"}}}' ;;
       "api repos/setdef/widget/invitations?per_page=100" | "api repos/setdef/widget/collaborators?affiliation=direct&per_page=100") echo '[]' ;;
       "api repos/setdef/widget/collaborators/some-account/permission") echo '{"role_name":"maintain"}' ;;

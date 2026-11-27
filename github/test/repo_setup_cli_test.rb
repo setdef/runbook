@@ -424,14 +424,16 @@ class RepoSetupCliTest < Minitest::Test
       %w[gh api -X PATCH repos/setdef/widget -F has_wiki=false -F has_projects=false],
       ["gh", "api", "graphql", "-f", "query=#{RepoSetup::Github::UPDATE_REPOSITORY}", "-f", "input[repositoryId]=R_1",
        "-f", "input[issueCreationPolicy]=COLLABORATORS_ONLY", "-F", "input[hasDiscussionsEnabled]=true"],
+      %w[gh api -X PUT repos/setdef/widget/private-vulnerability-reporting],
       %w[gh api -X PUT repos/setdef/widget/collaborators/widget-bot -f permission=maintain]
-    ], @machine.writes.first(4)
+    ], @machine.writes.first(5)
   end
 
   def test_dry_run_on_an_existing_repository_prints_the_changes_only
     write_project(forum: true)
     @machine.with_repository(SLUG, "has_wiki" => false, "has_projects" => false, "has_pull_requests" => false)
-    @machine.repositories[SLUG].merge!("issue_creation_policy" => "COLLABORATORS_ONLY", "has_discussions" => false)
+    @machine.repositories[SLUG].merge!("issue_creation_policy" => "COLLABORATORS_ONLY", "has_discussions" => false,
+                                       "private_vulnerability_reporting" => true)
     @machine.with_collaborator(SLUG, "widget-bot", "maintain")
     FileUtils.mkdir_p(File.join(folder, ".git"))
     @machine.with_remote(folder, "https://github.com/setdef/widget.git")
@@ -546,7 +548,8 @@ class RepoSetupCliTest < Minitest::Test
   end
 
   def test_a_role_that_already_matches_is_not_sent_and_the_report_says_so
-    @machine.with_repository(SLUG).with_collaborator(SLUG, "widget-bot", "maintain")
+    @machine.with_repository(SLUG, "private_vulnerability_reporting" => true)
+            .with_collaborator(SLUG, "widget-bot", "maintain")
 
     run_cli
 
@@ -556,7 +559,8 @@ class RepoSetupCliTest < Minitest::Test
 
   def test_only_the_roles_that_differ_are_sent
     write_config("collaborators:\n  widget-bot: maintain\n  other-bot: triage\n")
-    @machine.with_repository(SLUG).with_collaborator(SLUG, "widget-bot", "maintain")
+    @machine.with_repository(SLUG, "private_vulnerability_reporting" => true)
+            .with_collaborator(SLUG, "widget-bot", "maintain")
 
     run_cli
 
@@ -577,7 +581,7 @@ class RepoSetupCliTest < Minitest::Test
 
   def test_pull_and_push_are_compared_with_the_names_github_reports
     write_config("collaborators:\n  reader: pull\n  writer: push\n")
-    @machine.with_repository(SLUG).with_collaborator(SLUG, "reader", "read").with_collaborator(SLUG, "writer", "write")
+    @machine.with_repository(SLUG, "private_vulnerability_reporting" => true).with_collaborator(SLUG, "reader", "read").with_collaborator(SLUG, "writer", "write")
 
     run_cli
 
@@ -684,12 +688,82 @@ class RepoSetupCliTest < Minitest::Test
   end
 
   def test_a_refused_role_change_prints_the_web_ui_step_and_exits_1
-    @machine.fail_with(["gh", "api", "-X", "PUT"], "HTTP 403")
+    @machine.fail_with(["gh", "api", "-X", "PUT", "repos/setdef/widget/collaborators/widget-bot"], "HTTP 403")
 
     assert_equal 1, run_cli
 
     assert_includes @err.string, "Collaborators"
     assert_includes @err.string, "widget-bot"
+  end
+
+  PVR_READ = ["gh", "api", "repos/setdef/widget/private-vulnerability-reporting"].freeze
+  PVR_ENABLE = ["gh", "api", "-X", "PUT", "repos/setdef/widget/private-vulnerability-reporting"].freeze
+
+  def test_a_public_repository_gets_private_vulnerability_reporting_and_the_report_says_so
+    @machine.with_repository(SLUG)
+
+    assert_equal 0, run_cli
+
+    assert_equal true, repo["private_vulnerability_reporting"]
+    assert_includes @machine.writes, PVR_ENABLE
+    assert_includes @out.string, "Changed: turned private vulnerability reporting on"
+  end
+
+  def test_a_public_repository_that_has_it_on_is_left_alone_and_the_report_says_so
+    @machine.with_repository(SLUG, "private_vulnerability_reporting" => true)
+
+    assert_equal 0, run_cli
+
+    refute_includes @machine.writes, PVR_ENABLE
+    assert_includes @out.string, "Already: private vulnerability reporting is on"
+  end
+
+  def test_a_new_public_repository_gets_it_too
+    assert_equal 0, run_cli
+
+    assert_equal true, repo["private_vulnerability_reporting"]
+  end
+
+  def test_a_private_repository_is_not_asked_and_the_report_says_nothing
+    @machine.with_repository(SLUG, "private" => true)
+    write_project(visibility: "private")
+
+    assert_equal 0, run_cli
+
+    refute_includes @machine.commands, PVR_READ
+    assert_equal false, repo["private_vulnerability_reporting"]
+    refute_match(/vulnerability/, @out.string)
+  end
+
+  def test_a_dry_run_prints_the_call_and_turns_nothing_on
+    @machine.with_repository(SLUG)
+
+    assert_equal 0, run_cli("--dry-run")
+
+    assert_equal false, repo["private_vulnerability_reporting"]
+    assert_includes @out.string, "Would run: gh api -X PUT repos/setdef/widget/private-vulnerability-reporting"
+    assert_includes @out.string, "Would change: turned private vulnerability reporting on"
+  end
+
+  def test_a_state_the_account_may_not_read_is_reported_and_nothing_is_sent
+    @machine.with_repository(SLUG)
+    @machine.fail_with(PVR_READ, "gh: Forbidden (HTTP 403)")
+
+    assert_equal 0, run_cli
+
+    refute_includes @machine.writes, PVR_ENABLE
+    assert_includes @out.string, "To do: Private vulnerability reporting was not checked, because GitHub did not let " \
+                                 "this account read it."
+  end
+
+  def test_a_refused_enabling_prints_the_web_ui_step_and_exits_1
+    @machine.with_repository(SLUG)
+    @machine.fail_with(PVR_ENABLE, "gh: Forbidden (HTTP 403)")
+
+    assert_equal 1, run_cli
+
+    assert_includes @err.string, "Advanced Security"
+    assert_includes @err.string, "Private vulnerability reporting"
   end
 
   def test_the_config_option_replaces_the_default_file

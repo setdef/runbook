@@ -32,19 +32,26 @@
 #        expiry, through GraphQL's updateRepository mutation, since the
 #        REST API does not take it. In the same call it turns Discussions
 #        off when the file has a forum part, and on when it has none.
-#     5. Makes trunk the default branch when the repository has a trunk
+#     5. Turns on private vulnerability reporting for a public repository
+#        where it is off (GET, then PUT, on
+#        /repos/ORG/NAME/private-vulnerability-reporting), so that a
+#        person who finds a security problem has a private way to report
+#        it. It leaves a private repository alone and says nothing. When
+#        GitHub does not let the account read the setting, it says so
+#        under "To do" and changes nothing.
+#     6. Makes trunk the default branch when the repository has a trunk
 #        branch. A new repository has none until the first push, so the
 #        script says to push trunk and run it again.
-#     6. Sets the role of each collaborator that github.yml lists
+#     7. Sets the role of each collaborator that github.yml lists
 #        (PUT /repos/ORG/NAME/collaborators/LOGIN), only where it
 #        differs. It reports anyone else with a role under "To do", and
 #        removes no one.
-#     7. When the file has a forum part and github.yml has a forum_url,
+#     8. When the file has a forum part and github.yml has a forum_url,
 #        asks the forum for the category (GET /c/SLUG/show.json), and
 #        reports under "To do" when the forum answers anything but 200
 #        or gives no answer. The script sets nothing from the answer,
 #        and the check fails nothing.
-#     8. Runs git init -b trunk in the local folder when the folder is
+#     9. Runs git init -b trunk in the local folder when the folder is
 #        not a Git repository, then adds origin, the repository's SSH
 #        address (git@github.com:ORG/NAME.git). An origin that names the
 #        same repository in any form (https://github.com/ORG/NAME,

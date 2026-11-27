@@ -5,7 +5,8 @@ require_relative "test_helper"
 class RepoSetupAuditTest < Minitest::Test
   CONFIG = "forum_url: https://forum.example.com\ncollaborators:\n  widget-bot: maintain\n"
   RIGHT = { "has_wiki" => false, "has_projects" => false, "has_pull_requests" => false, "has_discussions" => false,
-            "default_branch" => "trunk", "issue_creation_policy" => "COLLABORATORS_ONLY" }.freeze
+            "default_branch" => "trunk", "issue_creation_policy" => "COLLABORATORS_ONLY",
+            "private_vulnerability_reporting" => true }.freeze
 
   def setup
     @home = Dir.mktmpdir
@@ -214,6 +215,37 @@ class RepoSetupAuditTest < Minitest::Test
 
     assert_includes @out.string, "setdef/widget: nothing has drifted."
     assert_includes @out.string, "To do: widget-bot hasn't accepted the invitation"
+  end
+
+  def test_a_public_repository_without_private_vulnerability_reporting_is_drift_and_is_not_changed
+    project("widget")
+    tidy("widget", "private_vulnerability_reporting" => false)
+
+    assert_equal 1, run_audit
+
+    assert_includes @out.string, "Would change: turned private vulnerability reporting on"
+    assert_equal false, @machine.repositories["setdef/widget"]["private_vulnerability_reporting"]
+  end
+
+  def test_a_private_repository_needs_no_private_vulnerability_reporting
+    project("widget", visibility: "private")
+    tidy("widget", "private" => true, "private_vulnerability_reporting" => false)
+
+    assert_equal 0, run_audit
+
+    assert_includes @out.string, "setdef/widget: nothing has drifted."
+  end
+
+  def test_a_state_the_account_may_not_read_is_no_drift_and_is_said_plainly
+    project("widget")
+    tidy("widget", "private_vulnerability_reporting" => false)
+    @machine.fail_with(["gh", "api", "repos/setdef/widget/private-vulnerability-reporting"], "HTTP 403")
+
+    assert_equal 0, run_audit
+
+    assert_includes @out.string, "setdef/widget: nothing has drifted."
+    assert_includes @out.string, "To do: Private vulnerability reporting was not checked, because GitHub did not " \
+                                 "let this account read it."
   end
 
   def test_a_visibility_that_differs_from_the_project_file_is_drift

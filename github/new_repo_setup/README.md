@@ -1,6 +1,6 @@
 # Setting up a new repository
 
-Give each new setdef repository the same settings, on GitHub and on your computer: no wiki, no Projects, issues that only collaborators can open, `trunk` as the default branch, the same collaborators in the same roles, and a local clone whose `origin` is the repository. Two more settings follow from whether the project takes patches and questions on the forum: pull requests and Discussions. Made by hand, each of these is a change someone can forget, and you find a forgotten one only later, such as when someone outside the project opens an issue. `github/new_repo_setup/new_repo_setup.rb` makes every change, the same way on every run, and [What the script does](#what-the-script-does) shows each one as a command, with the reasons behind it, for doing it by hand or for seeing what the script changes.
+Give each new setdef repository the same settings, on GitHub and on your computer: no wiki, no Projects, issues that only collaborators can open, private vulnerability reporting for a public repository, `trunk` as the default branch, the same collaborators in the same roles, and a local clone whose `origin` is the repository. Two more settings follow from whether the project takes patches and questions on the forum: pull requests and Discussions. Made by hand, each of these is a change someone can forget, and you find a forgotten one only later, such as when someone outside the project opens an issue. `github/new_repo_setup/new_repo_setup.rb` makes every change, the same way on every run, and [What the script does](#what-the-script-does) shows each one as a command, with the reasons behind it, for doing it by hand or for seeing what the script changes.
 
 The examples set up a public repository, `setdef/widget`, with its clone in `~/code/setdef/widget`. Run every command from the root of this repository.
 
@@ -74,6 +74,7 @@ The examples set up a public repository, `setdef/widget`, with its clone in `~/c
    Would run: gh repo create setdef/widget --public --description A\ widget
    Would run: gh api -X PATCH repos/setdef/widget -F has_wiki\=false -F has_projects\=false -F has_pull_requests\=false
    Would run: gh api graphql -f query\=mutation\(\$input:\ UpdateRepositoryInput\!\)\ \{\ updateRepository\(input:\ \$input\)\ \{\ clientMutationId\ \}\ \} -f input\[repositoryId\]\=REPOSITORY_ID -f input\[issueCreationPolicy\]\=COLLABORATORS_ONLY -F input\[hasDiscussionsEnabled\]\=false
+   Would run: gh api -X PUT repos/setdef/widget/private-vulnerability-reporting
    Would run: gh api -X PUT repos/setdef/widget/collaborators/widget-bot -f permission\=maintain
    Would run: git init -b trunk /Users/you/code/setdef/widget
    Would run: git -C /Users/you/code/setdef/widget remote add origin git@github.com:setdef/widget.git
@@ -83,6 +84,7 @@ The examples set up a public repository, `setdef/widget`, with its clone in `~/c
    Would change: turned pull requests off
    Would change: limited who can open issues to collaborators
    Would change: turned Discussions off
+   Would change: turned private vulnerability reporting on
    Would change: set widget-bot to maintain (was none)
    Would change: ran git init -b trunk in /Users/you/code/setdef/widget
    Would change: set origin to git@github.com:setdef/widget.git
@@ -104,7 +106,7 @@ The examples set up a public repository, `setdef/widget`, with its clone in `~/c
 
    Before each command that changes something, the script prints it on standard error after "About to run". On standard output it prints the report: "Already" for each setting that is right, "Changed" for each change, "Nothing to change." when there is none, and "To do" for each thing it leaves to you.
 
-   It exits with status 0 when the repository is set up. It exits with 1 when a command fails, or when the clone's `origin` points at another repository, which it leaves alone. When step 4, 5, or 6 of [What the script does](#what-the-script-does) fails, the script also prints the place in Settings to do it by hand. It exits with 2, and changes nothing, for bad usage, a bad site or project file, no folder for the clone, or `gh` signed in as an account that `github.yml` lists with a role below `admin`.
+   It exits with status 0 when the repository is set up. It exits with 1 when a command fails, or when the clone's `origin` points at another repository, which it leaves alone. When step 4, 5, 6, or 7 of [What the script does](#what-the-script-does) fails, the script also prints the place in Settings to do it by hand. It exits with 2, and changes nothing, for bad usage, a bad site or project file, no folder for the clone, or `gh` signed in as an account that `github.yml` lists with a role below `admin`.
 
 5. Make the first commit in `~/code/setdef/widget`, with the repository's license and README, then push `trunk`:
 
@@ -274,7 +276,27 @@ gh api graphql \
 
 The setting has no expiry. People without write access can't create issues from the Issues tab, comments, Discussions, Projects, or Copilot. It limits creating issues, and the sources in this step say nothing about commenting on an existing issue. In an organization's repository, collaborators are people with the triage, write, maintain, or admin role ([the changelog entry of 3 August 2026](https://github.blog/changelog/2026-08-03-triage-role-can-bypass-issue-creation-restrictions/) adds triage; GitHub's pages on pull requests and on issues differ on whether the list includes it). In a personal repository, a collaborator is anyone invited to it.
 
-#### 5. Make trunk the default branch
+#### 5. Turn on private vulnerability reporting for a public repository
+
+Every public setdef repository has private vulnerability reporting on. Issues are for collaborators, and the forum is public, so without it a person who finds a security problem has no private way to report it. With it on, GitHub shows a "Report a vulnerability" button on the repository's Advisories page, and the report reaches the maintainers without being public.
+
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
+```zsh
+gh api repos/setdef/widget/private-vulnerability-reporting
+
+gh api -X PUT repos/setdef/widget/private-vulnerability-reporting
+```
+<!-- SPDX-SnippetEnd -->
+
+These are "Check if private vulnerability reporting is enabled for a repository" and "Enable private vulnerability reporting for a repository" in [REST API endpoints for repositories](https://docs.github.com/en/rest/repos/repos#check-if-private-vulnerability-reporting-is-enabled-for-a-repository). The first answers `200` with `{"enabled": true}` or `{"enabled": false}`, and it needs only read access to the repository's metadata. The second needs admin access to the repository, answers `204` with no content, and sets nothing else. Both answer `422` for a bad request. GitHub's page on configuring the feature says that "owners and administrators of public repositories" can turn it on ([Configuring private vulnerability reporting for a repository](https://docs.github.com/en/code-security/security-advisories/working-with-repository-security-advisories/configuring-private-vulnerability-reporting-for-a-repository)), and the REST page doesn't say what the endpoints do for a private repository. So the script asks only about a public repository, and leaves a private one alone and says nothing about it.
+
+The script sends the `PUT` only when the answer is `enabled: false`. When GitHub answers `403` to the first call, the account may not read the setting, so the script prints a "To do" line that says it wasn't checked, and sends nothing. The audit prints the same line and doesn't count it as drift. In a dry run for a repository that doesn't exist yet, the script reads nothing, and prints the `PUT` it would send. When the `PUT` fails, the script prints the place in the web interface: Settings, then Advanced Security, then "Private vulnerability reporting".
+
+#### 6. Make trunk the default branch
 
 <!--
 SPDX-SnippetBegin
@@ -288,7 +310,7 @@ gh api -X PATCH repos/setdef/widget -f default_branch=trunk
 
 The script sends this call only when the default branch isn't `trunk` and `gh api repos/setdef/widget/branches/trunk` finds the branch. Without a `trunk` branch, it prints the "To do" line that says to push `trunk`. GitHub's page on changing the default branch says the repository "must have more than one branch", and that an organization's rulesets can require an organization administrator ([Changing the default branch](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-branches-in-your-repository/changing-the-default-branch)). When the call fails, the script prints the place in the web interface: Settings, then "Default branch". To have new repositories in an organization start on `trunk`, an organization owner can set the organization's default branch name ([Managing the default branch name for repositories in your organization](https://docs.github.com/en/organizations/managing-organization-settings/managing-the-default-branch-name-for-repositories-in-your-organization)).
 
-#### 6. Set the collaborators' roles
+#### 7. Set the collaborators' roles
 
 For each account in `github.yml`, read its role, and set it when it differs:
 
@@ -310,7 +332,7 @@ Before it sets any role, the script lists the open invitations (`gh api 'repos/s
 
 Then the script lists the repository's direct collaborators (`gh api 'repos/setdef/widget/collaborators?affiliation=direct&per_page=100'`, one page), and prints a "To do" line for each account that `github.yml` doesn't list, other than the account that runs the script. It removes no one. Remove an account under Settings, Collaborators.
 
-#### 7. Ask the forum about the category
+#### 8. Ask the forum about the category
 
 When the project file has a `forum` part and `github.yml` has a `forum_url`:
 
@@ -326,7 +348,7 @@ curl -sS -o /dev/null -w '%{http_code}' https://forum.example.com/c/widget/show.
 
 The script prints a "To do" line that points to the forum runbook when the forum answers anything but `200`, or when `curl` fails. It sets nothing from the answer.
 
-#### 8. Make the local clone
+#### 9. Make the local clone
 
 <!--
 SPDX-SnippetBegin
@@ -373,7 +395,7 @@ The script runs the steps in the order of [What the script does](#what-the-scrip
 
 1. The sign-in check comes first, so a refused run changes nothing.
 2. The repository is created before anything that needs it.
-3. Roles come after the settings, so a failed setting stops the script before it invites anyone.
+3. Private vulnerability reporting comes with the settings, and roles come after them, so a failed setting stops the script before it invites anyone.
 4. The forum check and the local clone come after the roles, so that a local problem, such as an `origin` that points elsewhere, doesn't stop the roles from being set.
 5. The forum check comes after every change on GitHub, since it only reports.
 

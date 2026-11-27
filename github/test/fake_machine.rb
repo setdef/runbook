@@ -89,7 +89,7 @@ class FakeMachine
   def new_repository(slug, extra)
     { "full_name" => slug, "node_id" => "R_#{@next_id += 1}", "default_branch" => "main", "has_wiki" => true,
       "has_projects" => true, "has_pull_requests" => true, "has_discussions" => false, "has_issues" => true,
-      "issue_creation_policy" => "ALL", "branches" => [], "collaborators" => {}, "invitations" => {} }.merge(extra)
+      "issue_creation_policy" => "ALL", "private_vulnerability_reporting" => false, "branches" => [], "collaborators" => {}, "invitations" => {} }.merge(extra)
   end
 
   def gh(args)
@@ -97,6 +97,10 @@ class FakeMachine
     in ["api", "user", "--jq", ".login"] then done("#{@user}\n")
     in ["api", "-X", "PUT", %r{\Arepos/(.+)/collaborators/([^/]+)\z}, *fields]
       put_collaborator(Regexp.last_match(1), Regexp.last_match(2), fields_hash(fields).fetch("permission"))
+    in ["api", "-X", "PUT", %r{\Arepos/(.+)/private-vulnerability-reporting\z}]
+      enable_private_vulnerability_reporting(Regexp.last_match(1))
+    in ["api", %r{\Arepos/(.+)/private-vulnerability-reporting\z}]
+      show_private_vulnerability_reporting(Regexp.last_match(1))
     in ["api", %r{\Arepos/(.+)/invitations\?per_page=100\z}] then list_invitations(Regexp.last_match(1))
     in ["api", %r{\Arepos/(.+)/collaborators/([^/]+)/permission\z}]
       show_permission(Regexp.last_match(1), Regexp.last_match(2))
@@ -123,7 +127,8 @@ class FakeMachine
 
   def show(slug)
     repo = @repositories[slug]
-    repo ? done(JSON.generate(repo.except("branches", "issue_creation_policy", "collaborators", "invitations"))) : not_found
+    repo ? done(JSON.generate(repo.except("branches", "issue_creation_policy", "private_vulnerability_reporting", "collaborators",
+                                 "invitations"))) : not_found
   end
 
   def curl(url) = done(@forum_categories.include?(url) ? "200" : "404")
@@ -154,6 +159,19 @@ class FakeMachine
     return not_found unless @repositories.key?(slug)
 
     done(JSON.generate(@repositories[slug]["collaborators"].map { |login, role| { login: login, role_name: role } }))
+  end
+
+  def show_private_vulnerability_reporting(slug)
+    return not_found unless @repositories.key?(slug)
+
+    done(JSON.generate(enabled: @repositories[slug]["private_vulnerability_reporting"]))
+  end
+
+  def enable_private_vulnerability_reporting(slug)
+    return not_found unless @repositories.key?(slug)
+
+    @repositories[slug]["private_vulnerability_reporting"] = true
+    done("")
   end
 
   def show_branch(slug, name)
