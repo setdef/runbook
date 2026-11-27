@@ -511,8 +511,8 @@ class RepoSetupCliTest < Minitest::Test
     run_cli
 
     assert_includes @out.string, "To do: Push trunk (git push -u origin trunk), then run " \
-                                 "ruby #{ROOT}/github/new_repo_setup/new_repo_setup.rb #{@project} again " \
-                                 "to make it the default branch"
+                                 "ruby #{ROOT}/github/new_repo_setup/new_repo_setup.rb #{@project} again; " \
+                                 "the run checks that trunk is the default branch and sets it if not (it is main now)."
   end
 
   def test_the_push_to_do_asks_for_the_first_commit_when_trunk_has_none
@@ -520,8 +520,9 @@ class RepoSetupCliTest < Minitest::Test
 
     path = Shellwords.escape(folder)
     assert_includes @out.string, "To do: Make the first commit, then push trunk, then run " \
-                                 "ruby #{ROOT}/github/new_repo_setup/new_repo_setup.rb #{@project} again to make it the default " \
-                                 "branch instead of main. First check that " \
+                                 "ruby #{ROOT}/github/new_repo_setup/new_repo_setup.rb #{@project} again; " \
+                                 "the run checks that trunk is the default branch and sets it if not (it is main now). " \
+                                 "First check that " \
                                  "git -C #{path} status lists no file that mustn't be public. Then run: " \
                                  "git -C #{path} add -A, git -C #{path} commit -m \"chore: first commit\", " \
                                  "git -C #{path} push -u origin trunk"

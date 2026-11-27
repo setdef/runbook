@@ -39,11 +39,15 @@
 #        it. It leaves a private repository alone and says nothing. When
 #        GitHub does not let the account read the setting, it says so
 #        under "To do" and changes nothing.
-#     6. Makes trunk the default branch when the repository has a trunk
-#        branch. A new repository has none until the first push, so the
-#        script says to push trunk and run it again. When the local
-#        folder has no commit on trunk either, it says to make the first
-#        commit before the push, and gives the commands.
+#     6. Checks that trunk is the default branch, and makes it the
+#        default when the repository has a trunk branch and another
+#        default. GitHub usually makes the first branch pushed to an
+#        empty repository its default, so after the first push the run
+#        often finds nothing to change. A new repository has no branch
+#        until the first push, so the script says to push trunk and run
+#        it again. When the local folder has no commit on trunk either,
+#        it says to make the first commit before the push, and gives the
+#        commands.
 #     7. Sets the role of each collaborator that github.yml lists
 #        (PUT /repos/ORG/NAME/collaborators/LOGIN), only where it
 #        differs. It reports anyone else with a role under "To do", and

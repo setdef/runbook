@@ -70,7 +70,7 @@ Run every script from the repository's root.
 
 1. Copy each site file, `github/github.example.yml` and `forum/forum.example.yml`, to the same name without `.example`, and edit it. A site file holds what differs from one site or computer to the next: the collaborators and their roles, the forum's address, where the API key is, and where this computer keeps its clones. Git ignores both copies.
 2. Write the project file, `projects/NAME.yml`, which describes the repository and, when the project takes patches on the forum, its category. The files in [`projects/`](projects) are setdef's projects, to copy from.
-3. Run the new-repository script, then the forum script, then push the first commit and run the new-repository script again.
+3. Run the new-repository script, then the forum script, then push the first commit and run the new-repository script again to check the default branch.
 4. Send a test patch by email to the new category.
 5. From time to time, run the audit.
 

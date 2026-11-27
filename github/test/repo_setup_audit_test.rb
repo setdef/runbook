@@ -182,8 +182,8 @@ class RepoSetupAuditTest < Minitest::Test
     assert_equal 1, run_audit
 
     assert_includes @out.string, "  To do: Push trunk (git push -u origin trunk), then run " \
-                                 "ruby #{File.expand_path('../..', __dir__)}/github/new_repo_setup/new_repo_setup.rb #{@projects}/widget.yml again " \
-                                 "to make it the default branch instead of main."
+                                 "ruby #{File.expand_path('../..', __dir__)}/github/new_repo_setup/new_repo_setup.rb #{@projects}/widget.yml again; " \
+                                 "the run checks that trunk is the default branch and sets it if not (it is main now)."
   end
 
   def test_a_description_that_differs_from_the_project_file_is_drift

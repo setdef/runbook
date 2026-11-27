@@ -17,6 +17,9 @@ module RepoSetup
     # that name, and the value setdef wants.
     REST_SETTINGS = { "has_wiki" => ["the wiki", "is", false], "has_projects" => ["Projects", "are", false] }.freeze
     PULL_REQUESTS = ["has_pull_requests", ["pull requests", "are", false]].freeze
+    # GitHub makes the first branch pushed to an empty repository its default,
+    # so the run after the push often finds nothing to change.
+    DEFAULT_BRANCH_CHECK = "the run checks that #{TRUNK} is the default branch and sets it if not"
     DEFAULT_BRANCH_STEP = "In the repository's Settings, under \"Default branch\", switch to trunk."
     ISSUE_CREATION_STEP = "In the repository's Settings, under Features, set Issues to " \
                           "\"Creation allowed by: Collaborators only\", and turn Discussions %<discussions>s."
@@ -178,14 +181,14 @@ module RepoSetup
     # commit on trunk needs the first commit before the push, and the folder
     # may hold files that must not be public, so the step says to look first.
     def push_step(default_branch)
-      instead = " instead of #{default_branch}" if default_branch
+      now = " (it is #{default_branch} now)" if default_branch
       rerun = Scripts.command("github/new_repo_setup/new_repo_setup.rb", @project.file)
-      return "Push #{TRUNK} (git push -u origin #{TRUNK}), then run #{rerun} again to make it " \
-             "the default branch#{instead}." if @path.nil? || commit_on_trunk?
+      return "Push #{TRUNK} (git push -u origin #{TRUNK}), then run #{rerun} again; " \
+             "#{DEFAULT_BRANCH_CHECK}#{now}." if @path.nil? || commit_on_trunk?
 
       git = "git -C #{Shellwords.escape(@path)}"
-      "Make the first commit, then push #{TRUNK}, then run #{rerun} again to make it the default " \
-        "branch#{instead}. First check that #{git} status lists no file that mustn't be public. Then run: " \
+      "Make the first commit, then push #{TRUNK}, then run #{rerun} again; " \
+        "#{DEFAULT_BRANCH_CHECK}#{now}. First check that #{git} status lists no file that mustn't be public. Then run: " \
         "#{git} add -A, #{git} commit -m \"chore: first commit\", #{git} push -u origin #{TRUNK}"
     end
 
