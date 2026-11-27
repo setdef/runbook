@@ -6,13 +6,15 @@ url: https://forum.example.com
 # The forum user who made the API key.
 api_user: admin
 
-# Where to get the API key. Give exactly one of these.
+# Where to get the API key. Give exactly one of these. An environment
+# variable is not a source, since every child process inherits it.
 api_key:
   # A 1Password secret reference, written op://VAULT/ITEM/FIELD. The
-  # script runs `op read` on it.
+  # script runs `op read` on it and takes the key from its output.
   op_reference: op://VAULT/ITEM/FIELD
-  # The name of an environment variable that holds the key.
-  # env: FORUM_API_KEY
+  # The path of a file that holds the key. Only its owner may be able to
+  # read it (chmod 600): the script refuses it otherwise.
+  # file: ~/.config/forum/api-key
 
 # A category's incoming address. %{slug} becomes the category's slug.
 address_pattern: replies+%{slug}@forum.example.com

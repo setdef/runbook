@@ -22,7 +22,7 @@ module ForumSetup
     REQUEST_FAILED = 1
     USAGE = 2
 
-    def initialize(argv, default_site:, help:, out: $stdout, err: $stderr, env: ENV,
+    def initialize(argv, default_site:, help:, out: $stdout, err: $stderr,
                    gateway: HttpGateway.new, key_runner: ApiKey::DEFAULT_RUNNER,
                    github_gateway: HttpGateway.new)
       @argv = argv
@@ -30,7 +30,6 @@ module ForumSetup
       @help = help
       @out = out
       @err = err
-      @env = env
       @gateway = gateway
       @key_runner = key_runner
       @github_gateway = github_gateway
@@ -73,7 +72,7 @@ module ForumSetup
 
     def setup(options, project)
       site = SiteConfig.load(options[:site])
-      key = ApiKey.new(site, env: @env, runner: @key_runner).value
+      key = ApiKey.new(site, runner: @key_runner).value
       gateway = options[:dry_run] ? DryRunGateway.new(@out) : @gateway
       discourse = Discourse.new(site: site, api_key: key, gateway: gateway, log: @err)
       CategorySetup.new(site: site, project: project, discourse: discourse)

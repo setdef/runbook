@@ -19,11 +19,16 @@ The examples use a project named Widget, with the slug `widget`, on the forum `f
    url: https://forum.example.com
    api_user: admin
    api_key:
-     env: FORUM_API_KEY
+     op_reference: op://VAULT/ITEM/FIELD
    address_pattern: replies+%{slug}@forum.example.com
    ```
 
-   Under `api_key`, give `env` (the name of an environment variable that holds the key) or `op_reference` (a 1Password secret reference written `op://VAULT/ITEM/FIELD`, which the script reads by running `op read`). The key goes only in request headers. The script never prints it and puts it in no process's arguments.
+   Under `api_key`, give `op_reference` or `file`, and not both:
+
+   - `op_reference` is a 1Password secret reference written `op://VAULT/ITEM/FIELD`. The script runs `op read` on it, without a shell, and takes the key from its standard output.
+   - `file` is the path of a file that holds the key, such as `~/.config/forum/api-key`. Only the file's owner may be able to read it: run `chmod 600` on it. The script exits with 2, before it sends any request, when the file's mode lets its group or others read it.
+
+   An environment variable is not a source. Every child process inherits the environment, and the system shows every process's arguments to other users, so the script takes the key from a file or from a command's standard output. The key goes only in request headers. The script never prints it and puts it in no process's arguments.
 
 2. Write the project's files in `projects/`. The YAML file describes the project, and other runbooks read parts of it too. This runbook reads the `forum` part, and its `about` and `template` entries give the paths of two Markdown files, relative to the folder of the YAML file. `projects/crosslint.yml` is an example:
 
@@ -46,7 +51,6 @@ The examples use a project named Widget, with the slug `widget`, on the forum `f
 3. Print the requests with the key masked, and send nothing:
 
    ```zsh
-   export FORUM_API_KEY=...   # skip this when api_key names an op_reference
    ruby forum/new_project_setup/new_project_setup.rb --dry-run projects/crosslint.yml
    ```
 
@@ -75,36 +79,37 @@ Discourse rejects mail from an address that has no forum account unless the cate
 To check the site's email settings (this prints no key):
 
 ```zsh
-curl -sS -H @<(printf 'Api-Key: %s\nApi-Username: %s\n' "$FORUM_API_KEY" admin) \
-  https://forum.example.com/admin/site_settings.json \
+forum_curl https://forum.example.com/admin/site_settings.json \
 | jq -r '.site_settings[]
     | select(.setting | test("^(reply_by_email_enabled|reply_by_email_address|email_in|email_in_allowed_groups|enable_staged_users|pop3_polling_enabled|pop3_polling_host|pop3_polling_username)$"))
     | "\(.setting)=\(.value)"'
 ```
 
-`-H @FILE` reads the headers from a file, here a process substitution, so the key is in no process's argument list. Use curl 7.55 or later. Replace `admin` with the user who made the key.
+`forum_curl` is the function that "What the script does" defines. Define it before you run this command.
 
 ## What the script does
 
-Each step below is one API call, as a script of `curl` and `jq`. They send the same two headers, which these examples abbreviate to `HEADERS`:
+Each step below is one API call, as a script of `curl` and `jq`. They send the same two headers, so these examples call a function, `forum_curl`, that adds them. Define it in your shell with the key's source, and replace `admin` with the user who made the key:
 
 ```zsh
-HEADERS=(-H @<(printf 'Api-Key: %s\nApi-Username: %s\n' "$FORUM_API_KEY" admin))
+forum_curl() {
+  curl -sS -H @<(printf 'Api-Key: %s\nApi-Username: %s\n' "$(op read op://VAULT/ITEM/FIELD)" admin) "$@"
+}
 ```
 
-Process substitution is a zsh and bash feature, and each use of `"${HEADERS[@]}"` starts a new substitution. The script builds each JSON body with Ruby's `JSON`, and these examples use `jq`, which escapes the text of a file the same way.
+To read the key from a file instead, replace `op read op://VAULT/ITEM/FIELD` with `cat ~/.config/forum/api-key`. Both read the key into the shell's memory, never into an environment variable. `printf` is a shell builtin, so the key is in no process's argument list, and `-H @FILE` makes curl read the headers from a file, here a process substitution. Use curl 7.55 or later, and zsh or bash, which have process substitution. The function runs the substitution again on each call, so it reads the key again each time. The script builds each JSON body with Ruby's `JSON`, and these examples use `jq`, which escapes the text of a file the same way.
 
 ### 1. Find the category, and create it when it is missing
 
 ```zsh
-curl -sS -o /dev/null -w '%{http_code}\n' "${HEADERS[@]}" \
+forum_curl -o /dev/null -w '%{http_code}\n' \
   https://forum.example.com/c/widget/show.json
 ```
 
 It prints `200` when a category has the slug and `404` when none does. On `404`, create the category:
 
 ```zsh
-curl -sS -X POST "${HEADERS[@]}" \
+forum_curl -X POST \
     -H 'Content-Type: application/json' \
     https://forum.example.com/categories.json \
     -d '{"name":"Widget","slug":"widget","color":"A2C93E","text_color":"000000","style_type":"emoji","emoji":"link"}' \
@@ -123,7 +128,7 @@ jq -n --rawfile t template.md \
     email_in: "replies+widget@forum.example.com",
     email_in_allow_strangers: true}' > category.json
 
-curl -sS -X PUT "${HEADERS[@]}" \
+forum_curl -X PUT \
     -H 'Content-Type: application/json' \
     https://forum.example.com/categories/ID.json \
     -d @category.json \
@@ -147,13 +152,13 @@ CrossLint's template asks for what a bug report needs:
 The description is the first post of the category's "About" topic. The category from step 1 has a `topic_url` such as `/t/about-the-widget-category/60`, and the topic's id (`TOPIC_ID` here) is the number at the end. Find that topic's first post, then replace its text:
 
 ```zsh
-curl -sS "${HEADERS[@]}" https://forum.example.com/t/TOPIC_ID.json \
+forum_curl https://forum.example.com/t/TOPIC_ID.json \
   | jq '.post_stream.posts[0].id'
 
 jq -n --rawfile r about.md \
   '{post: {raw: $r, edit_reason: "Describe the Widget category"}}' > about.json
 
-curl -sS -X PUT "${HEADERS[@]}" \
+forum_curl -X PUT \
     -H 'Content-Type: application/json' \
     https://forum.example.com/posts/POST_ID.json \
     -d @about.json \
@@ -173,10 +178,10 @@ The topic appears after Discourse's next POP3 poll, posted as the forum account 
 Discourse trims every incoming email (`EmailReplyTrimmer`, called from `lib/email/receiver.rb`), so the post shows only the commit message: the trimmer stops at the `---` line where the diffstat and the diff begin, and it drops the `From:` line that gives a commit's author when the sender isn't the author. The whole email is kept with the post, and staff can read it. To apply a patch, fetch the raw email of the topic's first post and give it to `git am`, which keeps the commit's author:
 
 ```zsh
-curl -sS "${HEADERS[@]}" https://forum.example.com/t/TOPIC_ID.json \
+forum_curl https://forum.example.com/t/TOPIC_ID.json \
   | jq '.post_stream.posts[0].id'
 
-curl -sS "${HEADERS[@]}" https://forum.example.com/posts/POST_ID/raw-email.json \
+forum_curl https://forum.example.com/posts/POST_ID/raw-email.json \
   | jq -r .raw_email > patch.eml
 
 git am patch.eml

@@ -8,7 +8,7 @@ module ForumSetup
   # key, and the pattern of a category's incoming address.
   OP_PREFIX = "op://"
 
-  SiteConfig = Data.define(:url, :api_user, :key_command, :key_env, :address_pattern) do
+  SiteConfig = Data.define(:url, :api_user, :key_command, :key_file, :address_pattern) do
     def self.load(path)
       data = YAML.safe_load_file(path)
       raise ConfigError, "#{path}: expected a mapping" unless data.is_a?(Hash)
@@ -22,14 +22,14 @@ module ForumSetup
 
     def self.fields(data, path)
       key = data["api_key"]
-      raise ConfigError, "#{path}: api_key must have op_reference or env" unless key.is_a?(Hash)
+      raise ConfigError, "#{path}: api_key must have op_reference or file" unless key.is_a?(Hash)
 
       reference = op_reference(key["op_reference"], path)
       {
         url: required(data, "url", path).chomp("/"),
         api_user: required(data, "api_user", path),
         key_command: reference ? ["op", "read", reference] : nil,
-        key_env: key["env"],
+        key_file: key_file(key["file"], path),
         address_pattern: required(data, "address_pattern", path)
       }.tap { |f| exactly_one_key_source!(f, path) }
     end
@@ -47,10 +47,18 @@ module ForumSetup
       raise ConfigError, "#{path}: op_reference must be a secret reference such as op://VAULT/ITEM/FIELD"
     end
 
-    def self.exactly_one_key_source!(fields, path)
-      return if fields[:key_command].nil? ^ fields[:key_env].nil?
+    def self.key_file(file, path)
+      return if file.nil?
+      raise ConfigError, "#{path}: file must be a path such as ~/.config/forum/api-key" unless file.is_a?(String) && !file.empty?
 
-      raise ConfigError, "#{path}: api_key needs exactly one of op_reference and env"
+      File.expand_path(file)
+    end
+
+    def self.exactly_one_key_source!(fields, path)
+      return if fields[:key_command].nil? ^ fields[:key_file].nil?
+
+      raise ConfigError, "#{path}: api_key needs exactly one of op_reference or file (an environment variable is not a source: " \
+                         "every child process inherits it)"
     end
 
     # The incoming address of the category with this slug.

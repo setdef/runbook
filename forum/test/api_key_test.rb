@@ -3,33 +3,87 @@
 require_relative "test_helper"
 
 class ApiKeyTest < Minitest::Test
+  OP_COMMAND = ["op", "read", "op://V/I/f"].freeze
+
+  def setup
+    super
+    @dir = Dir.mktmpdir
+  end
+
+  def teardown
+    FileUtils.remove_entry(@dir)
+    super
+  end
+
   def site(**changes)
-    ForumSetup::SiteConfig.new(url: "https://f.example", api_user: "admin", key_command: nil, key_env: "KEY",
+    ForumSetup::SiteConfig.new(url: "https://f.example", api_user: "admin", key_command: OP_COMMAND, key_file: nil,
                                address_pattern: "r+%{slug}@f.example").with(**changes)
   end
 
-  def test_reads_the_environment_variable_the_config_names
-    assert_equal "abc", ForumSetup::ApiKey.new(site, env: { "KEY" => "abc\n" }).value
+  def key_file(text, mode: 0o600)
+    File.join(@dir, "key").tap do |file|
+      File.write(file, text)
+      File.chmod(mode, file)
+    end
   end
 
   def test_runs_the_command_as_an_argument_array_and_strips_its_output
     seen = nil
     runner = ->(argv) { seen = argv; ["abc\n", true] }
-    config = site(key_env: nil, key_command: ["op", "read", "op://V/I/f"])
 
-    assert_equal "abc", ForumSetup::ApiKey.new(config, runner: runner).value
-    assert_equal ["op", "read", "op://V/I/f"], seen
+    assert_equal "abc", ForumSetup::ApiKey.new(site, runner: runner).value
+    assert_equal OP_COMMAND, seen
   end
 
   def test_a_failing_command_is_a_config_error_that_does_not_echo_its_output
     runner = ->(_argv) { ["leaked-secret", false] }
-    config = site(key_env: nil, key_command: ["op", "read", "op://V/I/f"])
 
-    error = assert_raises(ForumSetup::ConfigError) { ForumSetup::ApiKey.new(config, runner: runner).value }
+    error = assert_raises(ForumSetup::ConfigError) { ForumSetup::ApiKey.new(site, runner: runner).value }
     refute_includes error.message, "leaked-secret"
   end
 
-  def test_an_empty_key_is_a_config_error
-    assert_raises(ForumSetup::ConfigError) { ForumSetup::ApiKey.new(site, env: { "KEY" => " \n" }).value }
+  def test_an_empty_command_output_is_a_config_error
+    runner = ->(_argv) { [" \n", true] }
+
+    assert_raises(ForumSetup::ConfigError) { ForumSetup::ApiKey.new(site, runner: runner).value }
+  end
+
+  def test_reads_and_strips_the_file_the_config_names
+    config = site(key_command: nil, key_file: key_file("abc\n"))
+
+    assert_equal "abc", ForumSetup::ApiKey.new(config).value
+  end
+
+  def test_a_file_that_group_can_read_is_refused_without_reading_it
+    config = site(key_command: nil, key_file: key_file("leaked-secret", mode: 0o640))
+
+    error = assert_raises(ForumSetup::ConfigError) { ForumSetup::ApiKey.new(config).value }
+    assert_includes error.message, "chmod 600"
+    refute_includes error.message, "leaked-secret"
+  end
+
+  def test_a_file_that_others_can_read_is_refused
+    config = site(key_command: nil, key_file: key_file("abc", mode: 0o604))
+
+    assert_raises(ForumSetup::ConfigError) { ForumSetup::ApiKey.new(config).value }
+  end
+
+  def test_a_file_only_its_owner_can_read_is_accepted_when_read_only
+    config = site(key_command: nil, key_file: key_file("abc", mode: 0o400))
+
+    assert_equal "abc", ForumSetup::ApiKey.new(config).value
+  end
+
+  def test_a_missing_file_is_a_config_error
+    config = site(key_command: nil, key_file: File.join(@dir, "absent"))
+
+    error = assert_raises(ForumSetup::ConfigError) { ForumSetup::ApiKey.new(config).value }
+    assert_includes error.message, "absent"
+  end
+
+  def test_an_empty_file_is_a_config_error
+    config = site(key_command: nil, key_file: key_file(" \n"))
+
+    assert_raises(ForumSetup::ConfigError) { ForumSetup::ApiKey.new(config).value }
   end
 end

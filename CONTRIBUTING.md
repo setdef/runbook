@@ -73,7 +73,7 @@ The scripts call the GitHub and Discourse APIs with credentials and change real 
 
 - Start a subprocess with an array of arguments, never a single string a shell would parse.
 - Build file paths from parts with `File.join` or `Pathname`, and check that a path built from outside input stays inside the directory you meant it for.
-- Never hardcode a secret, such as an API key, and never take one from a flag: the system shows every process's arguments to other users in its process listing. A script runs the command the config file lists and takes the secret from its output, or reads the environment variable the config file lists. Never print a secret.
+- Never hardcode a secret, such as an API key. Take a secret from a file or standard input, never from a flag or an environment variable: the system shows every process's arguments to other users in its process listing, and every child process inherits the environment. A script reads a secret from a file that only its owner can read, or from the standard output of the command the config file lists. Never print a secret.
 - Give every network request a time limit, so that no command waits on the network forever.
 - Never call `Marshal.load` or `YAML.unsafe_load` on data from outside the process.
 - Keep config files that hold local settings out of Git: `forum/forum.yml` and `github/github.yml` are ignored, and each has a committed `.example.yml`.

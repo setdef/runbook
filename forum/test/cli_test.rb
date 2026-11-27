@@ -15,9 +15,9 @@ class CliTest < Minitest::Test
     @github = FakeGithub.new
   end
 
-  def run_cli(*argv, env: { "FORUM_API_KEY" => KEY }, gateway: @forum)
-    ForumSetup::Cli.new(argv, default_site: path("forum.yml"), help: "HELP TEXT\n",
-                              out: @out, err: @err, env: env, gateway: gateway, github_gateway: @github).run
+  def run_cli(*argv, key_runner: ->(_argv) { [KEY, true] }, gateway: @forum)
+    ForumSetup::Cli.new(argv, default_site: path("forum.yml"), help: "HELP TEXT\n", out: @out, err: @err,
+                              key_runner: key_runner, gateway: gateway, github_gateway: @github).run
   end
 
   def widget = @forum.categories["widget"]
@@ -113,7 +113,7 @@ class CliTest < Minitest::Test
   end
 
   def test_a_wrong_key_is_a_failed_request
-    assert_equal 1, run_cli(path("widget.yml"), env: { "FORUM_API_KEY" => "wrong" })
+    assert_equal 1, run_cli(path("widget.yml"), key_runner: ->(_argv) { ["wrong", true] })
     assert_includes @err.string, "HTTP 403"
   end
 
@@ -132,9 +132,29 @@ class CliTest < Minitest::Test
     assert_includes @err.string, "missing url"
   end
 
-  def test_an_unset_key_variable_exits_2
-    assert_equal 2, run_cli(path("widget.yml"), env: {})
-    assert_includes @err.string, "FORUM_API_KEY is not set"
+  def test_a_key_command_that_fails_exits_2
+    assert_equal 2, run_cli(path("widget.yml"), key_runner: ->(_argv) { ["", false] })
+    assert_includes @err.string, "op could not give the API key"
+  end
+
+  def test_a_key_file_that_others_can_read_exits_2_before_any_request
+    key_file = path("key")
+    File.write(key_file, KEY)
+    File.chmod(0o644, key_file)
+    write("forum.yml", ConfigFiles::SITE.sub(/op_reference: .*/, "file: #{key_file}"))
+
+    assert_equal 2, run_cli(path("widget.yml"))
+    assert_includes @err.string, "chmod 600"
+    assert_empty @forum.requests
+  end
+
+  def test_a_key_file_only_its_owner_can_read_is_the_key
+    key_file = path("key")
+    File.write(key_file, "#{KEY}\n")
+    File.chmod(0o600, key_file)
+    write("forum.yml", ConfigFiles::SITE.sub(/op_reference: .*/, "file: #{key_file}"))
+
+    assert_equal 0, run_cli(path("widget.yml"), key_runner: ->(_argv) { flunk "ran a command" })
   end
 
   def test_an_address_pattern_without_the_slug_placeholder_exits_2

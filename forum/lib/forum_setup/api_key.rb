@@ -4,10 +4,11 @@ require "open3"
 require_relative "config_error"
 
 module ForumSetup
-  # Gets the API key as the site config says: from the output of a command,
-  # run with an argument array and no shell, or from an environment variable.
-  # The key goes nowhere but the return value. `runner` is the port to the
-  # operating system: it takes an argument array and returns
+  # Gets the API key as the site config says: from the standard output of a
+  # command, run with an argument array and no shell, or from a file that
+  # only its owner can read. Never from the environment, which every child
+  # process inherits. The key goes nowhere but the return value. `runner` is
+  # the port to the operating system: it takes an argument array and returns
   # [standard output, success].
   class ApiKey
     DEFAULT_RUNNER = lambda do |argv|
@@ -17,14 +18,13 @@ module ForumSetup
       [error.message, false]
     end
 
-    def initialize(site, env: ENV, runner: DEFAULT_RUNNER)
+    def initialize(site, runner: DEFAULT_RUNNER)
       @site = site
-      @env = env
       @runner = runner
     end
 
     def value
-      key = @site.key_env ? from_env : from_command
+      key = @site.key_file ? from_file : from_command
       raise ConfigError, "the API key is empty" if key.empty?
 
       key
@@ -32,10 +32,17 @@ module ForumSetup
 
     private
 
-    def from_env
-      @env.fetch(@site.key_env) do
-        raise ConfigError, "environment variable #{@site.key_env} is not set"
-      end.strip
+    def from_file
+      file = @site.key_file
+      mode = File.stat(file).mode & 0o777
+      unless (mode & 0o077).zero?
+        raise ConfigError, format("%<file>s has mode %<mode>04o, so others can read the API key. Run: chmod 600 %<file>s",
+                                  file: file, mode: mode)
+      end
+
+      File.read(file).strip
+    rescue SystemCallError => error
+      raise ConfigError, "#{file}: #{error.message}"
     end
 
     def from_command

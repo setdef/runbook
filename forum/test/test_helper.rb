@@ -17,7 +17,7 @@ module ConfigFiles
     url: https://forum.example.com/
     api_user: admin
     api_key:
-      env: FORUM_API_KEY
+      op_reference: op://VAULT/ITEM/FIELD
     address_pattern: "replies+%{slug}@forum.example.com"
   YAML
 

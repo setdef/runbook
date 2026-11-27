@@ -44,13 +44,17 @@
 #                     present, holds repository (ORG/NAME); the script
 #                     ignores the rest of that part.
 #     forum.yml       The site file (see forum/forum.example.yml): url, api_user,
-#                     api_key (op_reference, or env: an environment
-#                     variable's name), address_pattern.
+#                     api_key (op_reference, or file: a path),
+#                     address_pattern.
 #
 #     The API key is an admin key made in Admin > Advanced > API keys. With
 #     op_reference, which is a 1Password secret reference written
 #     op://VAULT/ITEM/FIELD, the script runs `op read` on it, without a
-#     shell.
+#     shell, and takes the key from its standard output. With file, it
+#     reads the key from that file, which only its owner may be able to
+#     read (chmod 600): it exits with 2 when the file's mode lets its
+#     group or others read it. An environment variable is not a source,
+#     since every child process inherits the environment.
 #     The key goes only in the Api-Key request header. The script never
 #     prints it, and puts it in no process's arguments.
 #
