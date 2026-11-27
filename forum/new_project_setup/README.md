@@ -1,19 +1,21 @@
 # Setting up a project's category on a Discourse forum
 
-Give each project a category on a Discourse forum, where people outside the project ask questions, report problems, and send patches by email. This runbook is for a Discourse admin. Run `forum/new_project_setup/new_project_setup.rb` to do it, or follow the API calls under "What the script does" to do it by hand or to see what the script changes.
+Give a project a category on a Discourse forum, where people outside the project ask questions, report problems, and send patches by email. This runbook is for a Discourse admin. `forum/new_project_setup/new_project_setup.rb` sets the category up, and [What the script does](#what-the-script-does) gives each of its API calls as a `curl` command, for doing it by hand or for seeing what the script changes.
 
-The examples use a project named Widget, with the slug `widget`, on the forum `forum.example.com`.
+The examples set up a project named Widget, with the slug `widget`, on the forum `forum.example.com`. Run every command from the root of this repository.
 
 ## Before you start
 
-- A Discourse forum where incoming email works (see "How email reaches a category").
-- An admin API key, made in Admin → Advanced → API keys, and the name of the user who made it.
-- Ruby 3.2 or later for the script. It uses only the standard library, so there is nothing to install. For the by-hand steps, `curl` and `jq`.
-- For each project: a name, a slug for its category, a color, a text color, and an emoji. Use white text on a dark color or black text on a light one.
+- A Discourse forum that takes incoming email (see [How email reaches a category](#how-email-reaches-a-category)).
+- An admin API key, made in Admin → Advanced → API keys, and the username of the user who made it.
+- Ruby 3.2 or later. The script uses only Ruby's standard library, so there is nothing to install.
+- The 1Password CLI, `op`, signed in, if the key is in 1Password.
+- For each project: a name, a slug for its category, a background color, a text color, and an emoji. Use white text on a dark color, or black text on a light one.
+- For the steps by hand: curl 7.55 or later, jq 1.6 or later, and zsh or bash.
 
-## Run the script
+## Set up the category
 
-1. Copy `forum/forum.example.yml` to `forum/forum.yml` (Git ignores it) and edit it. It holds the forum's URL, the user who made the key, where the script gets the key, and the pattern of a category's incoming address:
+1. Copy `forum/forum.example.yml` to `forum/forum.yml`, the site file, and edit it. Git ignores `forum/forum.yml`, since its values differ from one forum to the next. It holds the forum's address, the user who made the key, where the script gets the key, and the pattern of a category's incoming address:
 
    <!--
    SPDX-SnippetBegin
@@ -29,14 +31,14 @@ The examples use a project named Widget, with the slug `widget`, on the forum `f
    ```
    <!-- SPDX-SnippetEnd -->
 
-   Under `api_key`, give `op_reference` or `file`, and not both:
+   Under `api_key`, give `op_reference` or `file`, not both:
 
-   - `op_reference` is a 1Password secret reference written `op://VAULT/ITEM/FIELD`. The script runs `op read` on it, without a shell, and takes the key from its standard output.
-   - `file` is the path of a file that holds the key, such as `~/.config/forum/api-key`. Only the file's owner may be able to read it: run `chmod 600` on it. The script exits with 2, before it sends any request, when the file's mode lets its group or others read it.
+   - `op_reference` is a 1Password secret reference, written `op://VAULT/ITEM/FIELD`. The script runs `op read` on it, without a shell, and takes the key from its standard output.
+   - `file` is the path of a file that holds the key, such as `~/.config/forum/api-key`. Run `chmod 600` on the file, so that only you can read it. The script exits with status 2, and sends no request, when the file's group or other users can read it.
 
-   An environment variable is not a source. Every child process inherits the environment, and the system shows every process's arguments to other users, so the script takes the key from a file or from a command's standard output. The key goes only in request headers. The script never prints it and puts it in no process's arguments.
+   An environment variable is not a source. Every child process inherits the environment, and the system shows every process's arguments to other users, so the script takes the key from a file or from a command's standard output. It puts the key only in request headers, never prints it, and puts it in no process's arguments.
 
-2. Write the project's files in `projects/`. The YAML file describes the project, and other runbooks read parts of it too. This runbook reads the `forum` part, and its `about` and `template` entries give the paths of two Markdown files, relative to the folder of the YAML file. `projects/crosslint.yml` is an example:
+2. Write the project's files in `projects/`: `widget.yml`, and the two Markdown files it lists. The other runbooks' scripts read parts of `widget.yml` too ([Setting up a new project](../../new_project/README.md)), and this script reads its `forum` part:
 
    <!--
    SPDX-SnippetBegin
@@ -45,22 +47,39 @@ The examples use a project named Widget, with the slug `widget`, on the forum `f
    -->
    ```yaml
    forum:
-     name: CrossLint
-     slug: crosslint
-     color: A2C93E
+     name: Widget
+     slug: widget
+     color: "A2C93E"
      text_color: "000000"
      style: emoji
      emoji: link
-     about: crosslint/about.md
-     template: crosslint/template.md
+     about: widget/about.md
+     template: widget/template.md
    ```
    <!-- SPDX-SnippetEnd -->
 
-   The file's `github` part, which the repository runbook reads, can name the project's repository (`repository: setdef/CrossLint`). This script asks GitHub whether that repository exists, and prints a "To do" line when GitHub answers anything but 200. A private repository answers 404 to everyone, so read the line as a clue. The answer changes nothing and does not fail the script.
+   Quote both colors. YAML reads an unquoted color made of digits as a number, so the script sends the forum another color, and nothing fails:
 
-   `about.md` is the category's description. Keep its first paragraph under 200 characters, since Discourse shows it where people choose a category. Then say what people do in the category and how to send a patch by email. `template.md` is the text a new topic starts with. It is starting text, not a form: a poster can delete any of it. Discourse's form templates (the `enable_form_templates` setting) can require fields, but they replace the composer for every topic in the category, questions and patches included, so this setup doesn't use them.
+   <!--
+   SPDX-SnippetBegin
+   SPDX-License-Identifier: MIT-0
+   SPDX-SnippetCopyrightText: 2026 setdef
+   -->
+   ```yaml
+   text_color: 000000     # Wrong: YAML reads it as the number 0, and the script sends "0"
+   color: 001122          # Wrong: YAML reads it as the octal number 594
+   text_color: "000000"   # Right
+   ```
+   <!-- SPDX-SnippetEnd -->
 
-3. Print the requests with the key masked, and send nothing:
+   `about` and `template` are paths relative to the folder of the YAML file, so these two are `projects/widget/about.md` and `projects/widget/template.md`:
+
+   - `about.md` is the category's description. Keep its first paragraph under 200 characters, since Discourse shows it where people choose a category. Then say what people do in the category, and how to send a patch by email.
+   - `template.md` is the text a new topic starts with. It is starting text, not a form: a poster can delete any of it.
+
+   `projects/crosslint.yml` and the files in `projects/crosslint/` are a complete set to copy from, and [The files](#the-files) lists every key.
+
+3. Print the requests, and send none of them to the forum:
 
    <!--
    SPDX-SnippetBegin
@@ -68,11 +87,26 @@ The examples use a project named Widget, with the slug `widget`, on the forum `f
    SPDX-SnippetCopyrightText: 2026 setdef
    -->
    ```zsh
-   ruby forum/new_project_setup/new_project_setup.rb --dry-run projects/crosslint.yml
+   ruby forum/new_project_setup/new_project_setup.rb --dry-run projects/widget.yml
    ```
    <!-- SPDX-SnippetEnd -->
 
-   A dry run answers the lookups itself, as though the category exists, so it never prints the `POST`, and it shows `CATEGORY_ID`, `TOPIC_ID`, and `POST_ID` where the forum would give ids.
+   The dry run prints each request on standard output, with the key masked as `********`. It answers the lookups itself, as though the category exists, so it never prints the `POST` that creates one, and it shows `CATEGORY_ID`, `TOPIC_ID`, and `POST_ID` where the forum would give ids. On standard error it prints what it is about to do:
+
+   <!--
+   SPDX-SnippetBegin
+   SPDX-License-Identifier: MIT-0
+   SPDX-SnippetCopyrightText: 2026 setdef
+   -->
+   ```text
+   About to look for the category widget: GET /c/widget/show.json
+   About to set the template and incoming address of category CATEGORY_ID: PUT /categories/CATEGORY_ID.json
+   About to find the first post of topic TOPIC_ID: GET /t/TOPIC_ID.json
+   About to replace the text of post POST_ID: PUT /posts/POST_ID.json
+   ```
+   <!-- SPDX-SnippetEnd -->
+
+   A dry run still gets the key, so `op` must be signed in, and it still asks GitHub about the repository when `widget.yml` has a `github` part.
 
 4. Run it:
 
@@ -82,44 +116,89 @@ The examples use a project named Widget, with the slug `widget`, on the forum `f
    SPDX-SnippetCopyrightText: 2026 setdef
    -->
    ```zsh
-   ruby forum/new_project_setup/new_project_setup.rb projects/crosslint.yml
+   ruby forum/new_project_setup/new_project_setup.rb projects/widget.yml
    ```
    <!-- SPDX-SnippetEnd -->
 
-   The script says on standard error what it is about to do before each request. Each request has a time limit of 30 seconds. Running it again gives the same result: it creates the category only when none has the slug, so edit the project's files and run it again to change the template, the description, or the incoming address.
+   Before each request, the script prints the same "About to" line as in the dry run, with the forum's ids, and with an extra `POST /categories.json` line when it creates the category. Each request has a time limit of 30 seconds.
 
-`ruby forum/new_project_setup/new_project_setup.rb --help` prints the script's manual. It exits with 0 on success, 1 when a request fails (it prints the HTTP status and the `errors` Discourse gave), and 2 for bad usage or a bad config file. The script does not set the category's color, name, or emoji after creating it, and it changes none of the forum's site settings. Change those in the admin interface.
+   It exits with status 0 when the category is set up. When a request fails, it prints the HTTP status and the errors Discourse gave, and exits with 1. A bad site or project file, a missing Markdown file, or no key makes it exit with 2.
 
-## How email reaches a category
+   When `widget.yml` has a `github` part and GitHub answers anything but 200 for its repository, the script prints a "To do" line on standard output, with the command that creates the repository. A private repository answers 404 to a request with no key, so read the line as a clue. The script changes nothing because of it, and still exits with 0.
 
-Discourse polls one mailbox over POP3, or receives mail directly, and files each message by the address it was sent to. The Discourse documentation covers the setup: [Configuring Incoming Email to Create Category Topics or Group Messages](https://meta.discourse.org/t/configuring-incoming-email-to-create-category-topics-or-group-messages/380577) and [Set up reply by email with POP3 polling](https://meta.discourse.org/t/set-up-reply-by-email-with-pop3-support/14003).
+5. Send a test patch. From a clone of the project, with [`git send-email`](https://git-send-email.io) set up, send one commit worth having to the category's address:
 
-The mail server needs one thing beyond that: the forum's reply address, such as `replies@forum.example.com`, must accept `+suffix` sub-addressing, and the mail for `replies+anything@forum.example.com` must reach the mailbox that Discourse polls. Discourse itself sends replies to `replies+KEY@forum.example.com`, where the key is 32 hexadecimal digits. A category's incoming address is `replies+SLUG@forum.example.com`, which needs no change to the mail server.
+   <!--
+   SPDX-SnippetBegin
+   SPDX-License-Identifier: MIT-0
+   SPDX-SnippetCopyrightText: 2026 setdef
+   -->
+   ```zsh
+   git send-email --to=replies+widget@forum.example.com -1
+   ```
+   <!-- SPDX-SnippetEnd -->
 
-Discourse checks an incoming address for a group, then a category, and only then tries it as a reply key (`Email::Receiver.check_address` in [`lib/email/receiver.rb`](https://github.com/discourse/discourse/blob/727f7566295ea82e955371ea1a45af9c77115df0/lib/email/receiver.rb)), so a slug never reads as a key. It checks groups and categories only when the site setting `email_in` is on.
+   The topic appears once Discourse has the mail (with POP3, after its next poll), posted as the forum account whose address sent it. The post shows only the commit message (see [What a patch looks like on the forum](#what-a-patch-looks-like-on-the-forum)).
 
-Discourse rejects mail from an address that has no forum account unless the category's `email_in_allow_strangers` is on. Patches by email come from people who have never signed up, so the script turns it on. Such a sender becomes a staged user, a placeholder account that Discourse creates when the site setting `enable_staged_users` is on (its default). Mail from someone who does have an account is taken only if they are in a group that the site setting `email_in_allowed_groups` lists. Its default is admins, moderators, and trust level 2. To take mail from every account, add the group Everyone to it.
+6. Apply the patch. Fetch the raw email of the topic's first post, and give it to `git am`, which keeps the commit's author. These commands use the `forum_curl` function from [What the script does](#what-the-script-does), so define it first:
 
-To check the site's email settings (this prints no key):
+   <!--
+   SPDX-SnippetBegin
+   SPDX-License-Identifier: MIT-0
+   SPDX-SnippetCopyrightText: 2026 setdef
+   -->
+   ```zsh
+   forum_curl https://forum.example.com/t/TOPIC_ID.json \
+     | jq '.post_stream.posts[0].id'
 
-<!--
-SPDX-SnippetBegin
-SPDX-License-Identifier: MIT-0
-SPDX-SnippetCopyrightText: 2026 setdef
--->
-```zsh
-forum_curl https://forum.example.com/admin/site_settings.json \
-| jq -r '.site_settings[]
-    | select(.setting | test("^(reply_by_email_enabled|reply_by_email_address|email_in|email_in_allowed_groups|enable_staged_users|pop3_polling_enabled|pop3_polling_host|pop3_polling_username)$"))
-    | "\(.setting)=\(.value)"'
-```
-<!-- SPDX-SnippetEnd -->
+   forum_curl https://forum.example.com/posts/POST_ID/raw-email.json \
+     | jq -r .raw_email > patch.eml
 
-`forum_curl` is the function that "What the script does" defines. Define it before you run this command.
+   git am patch.eml
+   ```
+   <!-- SPDX-SnippetEnd -->
 
-## What the script does
+   `TOPIC_ID` is the number at the end of the topic's address, and `POST_ID` is the number the first command prints. Then push the commit.
 
-Each step below is one API call, as a script of `curl` and `jq`. They send the same two headers, so these examples call a function, `forum_curl`, that adds them. Define it in your shell with the key's source, and replace `admin` with the user who made the key:
+To change the template or the description later, edit the project's Markdown files and run the script again. To change the incoming address, edit `address_pattern` and run it again. A second run creates no second category: it finds the one with the slug, and sets the template, the address, and the description again.
+
+## Afterward
+
+- Link the category from the project: its README, its `--help`, and anywhere it tells people where to report a problem.
+- Revoke the API key in Admin → Advanced → API keys, unless another setup follows soon.
+
+## Reference
+
+`ruby forum/new_project_setup/new_project_setup.rb --help` prints the script's manual, with every option and exit status. `--site FILE` reads another site file in place of `forum/forum.yml`.
+
+### The files
+
+The site file, `forum/forum.yml`:
+
+| Key | Required | What it holds |
+| --- | --- | --- |
+| `url` | yes | The forum's address, with no path. The script drops a trailing `/`. |
+| `api_user` | yes | The username of the user who made the API key. |
+| `api_key` | yes | A mapping with exactly one of `op_reference`, a secret reference that starts with `op://`, or `file`, a path, where `~` stands for your home folder. |
+| `address_pattern` | yes | A category's incoming address, with `%{slug}` where the slug goes. |
+
+The `forum` part of the project file:
+
+| Key | Required | What it holds |
+| --- | --- | --- |
+| `name` | yes | The category's name. |
+| `slug` | yes | The category's slug, which is part of its address on the forum and of its incoming address. |
+| `color`, `text_color` | yes | Six hexadecimal digits each, with no `#`, in quotes. |
+| `style` | yes | Discourse's `style_type` for the category, such as `emoji`. |
+| `emoji` | no | The emoji's name, such as `link`, for the `emoji` style. |
+| `about` | yes | The path of the description's Markdown file, relative to the folder of the project file. |
+| `template` | yes | The path of the template's Markdown file, relative to the folder of the project file. |
+
+From the file's `github` part, when there is one, the script reads `repository` and ignores the rest.
+
+### What the script does
+
+Each step is one API call, shown here as `curl` and `jq`. Every call sends the same two headers, so these examples call a function, `forum_curl`, that adds them. Define it in your shell, with the key's source, and replace `admin` with the user who made the key:
 
 <!--
 SPDX-SnippetBegin
@@ -133,9 +212,9 @@ forum_curl() {
 ```
 <!-- SPDX-SnippetEnd -->
 
-To read the key from a file instead, replace `op read op://VAULT/ITEM/FIELD` with `cat ~/.config/forum/api-key`. Both read the key into the shell's memory, never into an environment variable. `printf` is a shell builtin, so the key is in no process's argument list, and `-H @FILE` makes curl read the headers from a file, here a process substitution. Use curl 7.55 or later, and zsh or bash, which have process substitution. The function runs the substitution again on each call, so it reads the key again each time. The script builds each JSON body with Ruby's `JSON`, and these examples use `jq`, which escapes the text of a file the same way.
+To read the key from a file instead, replace `op read op://VAULT/ITEM/FIELD` with `cat ~/.config/forum/api-key`. Either way the shell holds the key in memory, never in an environment variable. `printf` is a shell builtin, so the key is in no process's arguments, and `-H @FILE` makes curl read the headers from a file, here a process substitution. The function reads the key again on each call.
 
-### 1. Find the category, and create it when it is missing
+#### 1. Find the category, and create it when it is missing
 
 <!--
 SPDX-SnippetBegin
@@ -148,7 +227,7 @@ forum_curl -o /dev/null -w '%{http_code}\n' \
 ```
 <!-- SPDX-SnippetEnd -->
 
-It prints `200` when a category has the slug and `404` when none does. On `404`, create the category:
+It prints `200` when a category has the slug, and `404` when none does. On `404`, create the category:
 
 <!--
 SPDX-SnippetBegin
@@ -160,15 +239,15 @@ forum_curl -X POST \
     -H 'Content-Type: application/json' \
     https://forum.example.com/categories.json \
     -d '{"name":"Widget","slug":"widget","color":"A2C93E","text_color":"000000","style_type":"emoji","emoji":"link"}' \
-  | jq '.category | {id, slug}'
+  | jq '.category | {id, slug, topic_url}'
 ```
 <!-- SPDX-SnippetEnd -->
 
-It prints the category's id. Discourse also makes an "About the Widget category" topic, whose first post becomes the category's description in step 3.
+It prints the category's id. Discourse also makes an "About the Widget category" topic, whose first post is the category's description, and gives the topic's path as `topic_url`.
 
-### 2. Set the topic template and the incoming address
+#### 2. Set the topic template and the incoming address
 
-Build the request from the template file with `jq`, which escapes the text, then send it with the category's id (`ID` here):
+Build the request's body from the template file with `jq`, which escapes the text, then send it, with the category's id in place of `ID`:
 
 <!--
 SPDX-SnippetBegin
@@ -176,7 +255,7 @@ SPDX-License-Identifier: MIT-0
 SPDX-SnippetCopyrightText: 2026 setdef
 -->
 ```zsh
-jq -n --rawfile t template.md \
+jq -n --rawfile t projects/widget/template.md \
   '{topic_template: $t,
     email_in: "replies+widget@forum.example.com",
     email_in_allow_strangers: true}' > category.json
@@ -189,7 +268,9 @@ forum_curl -X PUT \
 ```
 <!-- SPDX-SnippetEnd -->
 
-CrossLint's template asks for what a bug report needs:
+With `email_in_allow_strangers` on, Discourse takes mail for the category from addresses with no forum account (see [How email reaches a category](#how-email-reaches-a-category)).
+
+CrossLint's template, `projects/crosslint/template.md`, has a heading for each thing a bug report needs:
 
 <!--
 SPDX-SnippetBegin
@@ -207,9 +288,9 @@ SPDX-SnippetCopyrightText: 2026 setdef
 ```
 <!-- SPDX-SnippetEnd -->
 
-### 3. Replace the description
+#### 3. Replace the description
 
-The description is the first post of the category's "About" topic. The category from step 1 has a `topic_url` such as `/t/about-the-widget-category/60`, and the topic's id (`TOPIC_ID` here) is the number at the end. Find that topic's first post, then replace its text:
+The description is the first post of the category's "About" topic. Its `topic_url`, from step 1, is a path such as `/t/about-the-widget-category/60`, and the number at the end is the topic's id, `TOPIC_ID` here. Find the topic's first post, then replace its text, with that post's id in place of `POST_ID`:
 
 <!--
 SPDX-SnippetBegin
@@ -220,7 +301,7 @@ SPDX-SnippetCopyrightText: 2026 setdef
 forum_curl https://forum.example.com/t/TOPIC_ID.json \
   | jq '.post_stream.posts[0].id'
 
-jq -n --rawfile r about.md \
+jq -n --rawfile r projects/widget/about.md \
   '{post: {raw: $r, edit_reason: "Describe the Widget category"}}' > about.json
 
 forum_curl -X PUT \
@@ -231,23 +312,9 @@ forum_curl -X PUT \
 ```
 <!-- SPDX-SnippetEnd -->
 
-## Send a test patch
+#### 4. Ask GitHub about the repository
 
-From a clone of the project, send one commit worth having to the category's address:
-
-<!--
-SPDX-SnippetBegin
-SPDX-License-Identifier: MIT-0
-SPDX-SnippetCopyrightText: 2026 setdef
--->
-```zsh
-git send-email --to=replies+widget@forum.example.com -1
-```
-<!-- SPDX-SnippetEnd -->
-
-The topic appears after Discourse's next POP3 poll, posted as the forum account whose address sent it.
-
-Discourse trims every incoming email (`EmailReplyTrimmer`, called from `lib/email/receiver.rb`), so the post shows only the commit message: the trimmer stops at the `---` line where the diffstat and the diff begin, and it drops the `From:` line that gives a commit's author when the sender isn't the author. The whole email is kept with the post, and staff can read it. To apply a patch, fetch the raw email of the topic's first post and give it to `git am`, which keeps the commit's author:
+When the project file has a `github` part, the script asks GitHub's API about the repository in that part, with no key and no forum header:
 
 <!--
 SPDX-SnippetBegin
@@ -255,19 +322,43 @@ SPDX-License-Identifier: MIT-0
 SPDX-SnippetCopyrightText: 2026 setdef
 -->
 ```zsh
-forum_curl https://forum.example.com/t/TOPIC_ID.json \
-  | jq '.post_stream.posts[0].id'
-
-forum_curl https://forum.example.com/posts/POST_ID/raw-email.json \
-  | jq -r .raw_email > patch.eml
-
-git am patch.eml
+curl -sS -o /dev/null -w '%{http_code}\n' https://api.github.com/repos/setdef/widget
 ```
 <!-- SPDX-SnippetEnd -->
 
-Then push it.
+It prints a "To do" line for any answer but `200`, and sets nothing from the answer.
 
-## Afterward
+### What the script leaves alone
 
-- Link the category from the project: its README, its `--help`, and anywhere it tells people where to report a problem.
-- Revoke the API key in Admin → Advanced → API keys when the setup is done, unless another setup follows soon.
+- Once the category exists, the script never changes its name, colors, style, or emoji. Change those in the category's settings on the forum.
+- It changes none of the forum's site settings, such as `email_in` or `email_in_allowed_groups`.
+- It doesn't use Discourse's form templates (the `enable_form_templates` site setting). They can require fields, but they replace the composer for every topic in the category, questions and patches included.
+
+### How email reaches a category
+
+Discourse polls one mailbox over POP3, or receives mail directly, and files each message by the address it was sent to. The Discourse documentation covers the setup: [Configuring Incoming Email to Create Category Topics or Group Messages](https://meta.discourse.org/t/configuring-incoming-email-to-create-category-topics-or-group-messages/380577) and [Set up reply by email with POP3 polling](https://meta.discourse.org/t/set-up-reply-by-email-with-pop3-support/14003).
+
+Beyond that setup, the mail server has to accept `+suffix` sub-addressing on the forum's reply address, such as `replies@forum.example.com`, and deliver the mail for `replies+anything@forum.example.com` to the mailbox that Discourse polls. Discourse itself sends replies to `replies+KEY@forum.example.com`, where the key is 32 hexadecimal digits. A category's incoming address is `replies+SLUG@forum.example.com`, so a mail server that already delivers reply mail needs no change.
+
+Discourse checks an incoming address for a group, then for a category, and only then tries it as a reply key (`Email::Receiver.check_address` in [`lib/email/receiver.rb`](https://github.com/discourse/discourse/blob/727f7566295ea82e955371ea1a45af9c77115df0/lib/email/receiver.rb)), so it never takes a slug for a key. It checks groups and categories only when the site setting `email_in` is on.
+
+Discourse rejects mail from an address that has no forum account unless the category's `email_in_allow_strangers` is on. Patches by email come from people who have never signed up, so the script turns it on. Such a sender becomes a staged user, a placeholder account that Discourse creates when the site setting `enable_staged_users` is on (its default). Discourse takes mail from someone who does have an account only if they are in a group that the site setting `email_in_allowed_groups` lists. Its default is admins, moderators, and trust level 2. To take mail from every account, add the group Everyone to it.
+
+To print the site's email settings, with the `forum_curl` function defined (this prints no key):
+
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
+```zsh
+forum_curl https://forum.example.com/admin/site_settings.json \
+| jq -r '.site_settings[]
+    | select(.setting | test("^(reply_by_email_enabled|reply_by_email_address|email_in|email_in_allowed_groups|enable_staged_users|pop3_polling_enabled|pop3_polling_host|pop3_polling_username)$"))
+    | "\(.setting)=\(.value)"'
+```
+<!-- SPDX-SnippetEnd -->
+
+### What a patch looks like on the forum
+
+Discourse trims every incoming email (`EmailReplyTrimmer`, called from `lib/email/receiver.rb`), so the post shows only the commit message. The trimmer stops at the `---` line where the diffstat and the diff begin, and it drops the `From:` line with a commit's author when the sender isn't the author. Discourse keeps the whole email with the post, where staff can read it, and the forum returns it at `raw-email.json`, as in step 6 of [Set up the category](#set-up-the-category).

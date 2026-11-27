@@ -62,11 +62,11 @@
 #     op://VAULT/ITEM/FIELD, the script runs `op read` on it, without a
 #     shell, and takes the key from its standard output. With file, it
 #     reads the key from that file, which only its owner may be able to
-#     read (chmod 600): it exits with 2 when the file's mode lets its
-#     group or other users read it. An environment variable is not a
-#     source, since every child process inherits the environment. The key
-#     goes only in the Api-Key request header. The script never prints
-#     it, and puts it in no process's arguments.
+#     read (chmod 600): it exits with 2 when the file's group or other
+#     users can read it. An environment variable is not a source, since
+#     every child process inherits the environment. The key goes only in
+#     the Api-Key request header. The script never prints it, and puts it
+#     in no process's arguments.
 #
 # OPTIONS
 #     -n, --dry-run     Print each request to the forum, with the key
