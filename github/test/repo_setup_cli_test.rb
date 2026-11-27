@@ -438,6 +438,30 @@ class RepoSetupCliTest < Minitest::Test
     refute(@machine.writes.any? { |c| c.include?("branch") })
   end
 
+  def test_an_existing_folder_on_another_branch_with_a_local_trunk_is_told_to_switch_to_it
+    FileUtils.mkdir_p(File.join(folder, ".git"))
+    @machine.with_remote(folder, "https://github.com/setdef/widget.git").with_local_branch(folder, "stable")
+    @machine.with_local_trunk(folder).with_remote_trunk(folder)
+
+    run_cli
+
+    assert_includes @out.string, "To do: #{folder} is on the branch stable, not trunk. " \
+                                 "Switch to it: git -C #{Shellwords.escape(folder)} switch trunk"
+    refute_includes @out.string, "branch -m"
+  end
+
+  def test_an_existing_folder_on_another_branch_with_only_origin_trunk_is_told_to_track_it
+    FileUtils.mkdir_p(File.join(folder, ".git"))
+    @machine.with_remote(folder, "https://github.com/setdef/widget.git").with_local_branch(folder, "stable")
+    @machine.with_remote_trunk(folder)
+
+    run_cli
+
+    assert_includes @out.string, "To do: #{folder} is on the branch stable, not trunk. " \
+                                 "Switch to it: git -C #{Shellwords.escape(folder)} switch --track origin/trunk"
+    refute_includes @out.string, "branch -m"
+  end
+
   def test_an_existing_folder_on_trunk_gets_no_branch_to_do
     FileUtils.mkdir_p(File.join(folder, ".git"))
     @machine.with_remote(folder, "https://github.com/setdef/widget.git")

@@ -34,7 +34,10 @@ module RepoSetup
     end
 
     # Reports, as a "To do" that counts as drift, a checked-out branch that
-    # isn't trunk, with the command that renames it. Changes nothing, and says
+    # isn't trunk, with the command that gets the folder onto trunk: a switch
+    # to the local trunk when there is one, a switch that creates it from
+    # origin/trunk when only that exists, and a rename of the branch when
+    # neither does. Changes nothing, and says
     # nothing when the folder isn't a Git repository, has no branch checked out,
     # or isn't one whose branch is checked.
     def check_branch
@@ -47,11 +50,21 @@ module RepoSetup
       return if branch.empty?
       return @report.unchanged("#{@path} is on the branch #{TRUNK}") if branch == TRUNK
 
-      rename = Shellwords.join(["git", "-C", @path, "branch", "-m", branch, TRUNK])
-      @report.todo("#{@path} is on the branch #{branch}, not #{TRUNK}. Rename it: #{rename}", drift: true)
+      @report.todo("#{@path} is on the branch #{branch}, not #{TRUNK}. #{advice(branch)}", drift: true)
     end
 
     private
+
+    def advice(branch)
+      return "Switch to it: #{command('switch', TRUNK)}" if ref?("refs/heads/#{TRUNK}")
+      return "Switch to it: #{command('switch', '--track', "origin/#{TRUNK}")}" if ref?("refs/remotes/origin/#{TRUNK}")
+
+      "Rename it: #{command('branch', '-m', branch, TRUNK)}"
+    end
+
+    def command(*args) = Shellwords.join(["git", "-C", @path, *args])
+
+    def ref?(name) = @runner.call(["git", "-C", @path, "rev-parse", "--verify", "--quiet", name]).success?
 
     def git_repository? = File.exist?(File.join(@path, ".git"))
 

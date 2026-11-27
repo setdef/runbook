@@ -131,7 +131,7 @@ The script can run again at any time. It creates only what is missing, and sends
 
 - If the report says to run the forum setup, run it ([Setting up a project's category on a Discourse forum](../../forum/new_project_setup/README.md)).
 - Add anyone that `github.yml` doesn't list under Settings, Collaborators, since only collaborators can open issues. To give someone the same role on every repository, add them to `github.yml` instead.
-- When the report says the clone is on another branch than `trunk`, run the rename command it prints. A repository with a tag of 1.0.0 or later gets no such line.
+- When the report says the clone is on another branch than `trunk`, run the command it prints, a `switch` to `trunk` or a rename. A repository with a tag of 1.0.0 or later gets no such line.
 
 ## Reference
 
@@ -383,7 +383,7 @@ git -C ~/code/setdef/widget remote add origin git@github.com:setdef/widget.git  
 
 An `origin` is right when it is the same repository's address, in any form: `https://github.com/ORG/NAME`, `git@github.com:ORG/NAME`, or `ssh://git@github.com/ORG/NAME`, with or without `.git`, in any letter case. The script adds the SSH form.
 
-It never renames the branch. Before 1.0.0, when the branch isn't `trunk`, it prints a "To do" line with the command that renames it, and the audit counts it as drift:
+It never renames or switches the branch. Before 1.0.0, when the branch isn't `trunk`, it prints a "To do" line with the command that puts the clone on `trunk`, and the audit counts it as drift. The command is `git -C PATH switch trunk` when the clone has a local `trunk`, `git -C PATH switch --track origin/trunk` when it has only `origin/trunk`, and a rename (shown here) when it has neither:
 
 <!--
 SPDX-SnippetBegin

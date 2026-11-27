@@ -65,9 +65,11 @@
 #        or without .git, in any letter case) is right, and is left
 #        alone. An origin that points elsewhere is left alone too, and
 #        the script exits with 1. In a Git repository on a branch other
-#        than trunk, it prints a "To do" line with the command that
-#        renames the branch (git -C PATH branch -m OLD trunk), and renames
-#        nothing. It changes nothing else in an existing folder, whatever
+#        than trunk, it prints a "To do" line with the command that puts
+#        the folder on trunk: git -C PATH switch trunk when the folder
+#        has a local trunk, git -C PATH switch --track origin/trunk when
+#        it has only origin/trunk, and git -C PATH branch -m OLD trunk
+#        when it has neither. It runs none of them. It changes nothing else in an existing folder, whatever
 #        its history.
 #
 #     It can run again at any time: it creates only what is missing, and

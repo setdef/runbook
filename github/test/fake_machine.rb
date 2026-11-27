@@ -26,6 +26,7 @@ class FakeMachine
     @remotes = {}
     @local_branches = {}
     @committed = []
+    @remote_trunks = []
     @failures = {}
     @next_id = 0
   end
@@ -73,6 +74,16 @@ class FakeMachine
   # A local folder that has a commit on trunk. A folder this has not heard of has none.
   def with_commit(path)
     @committed << path
+    self
+  end
+
+  # A local folder with a local branch named trunk, which is what a commit on
+  # trunk means to this fake.
+  alias with_local_trunk with_commit
+
+  # A local folder whose clone has the remote-tracking branch origin/trunk.
+  def with_remote_trunk(path)
+    @remote_trunks << path
     self
   end
 
@@ -243,6 +254,8 @@ class FakeMachine
       done("Initialized empty Git repository in #{path}/.git/\n")
     in ["-C", path, "rev-parse", "--verify", "--quiet", "refs/heads/trunk"]
       @committed.include?(path) ? done("0123abc\n") : failed("")
+    in ["-C", path, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/trunk"]
+      @remote_trunks.include?(path) ? done("0123abc\n") : failed("")
     in ["-C", path, "branch", "--show-current"] then done("#{@local_branches.fetch(path, 'trunk')}\n")
     in ["-C", path, "remote", "get-url", "origin"]
       @remotes.key?(path) ? done("#{@remotes[path]}\n") : failed("error: No such remote 'origin'")

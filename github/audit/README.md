@@ -73,7 +73,7 @@ Setting a repository up once doesn't keep it set up. Anyone with admin access ca
    ```
    <!-- SPDX-SnippetEnd -->
 
-4. Do what each "To do" line says. A clone on another branch than `trunk`, in a repository before 1.0.0, gets a line with the command that renames it, `git -C PATH branch -m OLD trunk`, which you run yourself.
+4. Do what each "To do" line says. A clone on another branch than `trunk`, in a repository before 1.0.0, gets a line with the command that puts it on `trunk`, which you run yourself: `git -C PATH switch trunk` when the clone has a local `trunk`, `git -C PATH switch --track origin/trunk` when it has only `origin/trunk`, and `git -C PATH branch -m OLD trunk` when it has neither.
 
 When you add a repository, add its project file to `projects/`, so that the audit covers it.
 
