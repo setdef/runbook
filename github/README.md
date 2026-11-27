@@ -1,6 +1,6 @@
 # GitHub
 
-Runbooks for setdef's GitHub repositories.
+Runbooks for setdef's GitHub repositories. setdef gives every repository the same settings and collaborators, so that someone who works on one project finds the same settings, roles, and default branch in the next. One runbook's script sets a repository up that way, and the other's checks every repository later for settings that someone has changed by hand.
 
 - [Setting up a new repository](new_repo_setup/README.md): create a repository with setdef's settings and collaborators, and a local clone whose `origin` is the repository.
 - [Checking repositories for drift](audit/README.md): compare every project's repository with the same settings, and report each difference.

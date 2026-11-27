@@ -1,8 +1,8 @@
 # Checking repositories for drift
 
-Compare every setdef repository with the settings that [Setting up a new repository](../new_repo_setup/README.md) gives it, and report each difference. `github/audit/audit.rb` does the comparison, and changes nothing.
+Compare every setdef repository with the settings that the new-repository script gives it, as [Setting up a new repository](../new_repo_setup/README.md) describes them, and report each difference. `github/audit/audit.rb` does the comparison, and changes nothing.
 
-Anyone with admin access can change a repository's settings in GitHub's web interface or through the API, and the new-repository script sees the change only when it runs again. Run the audit from time to time to find each difference.
+Setting a repository up once doesn't keep it set up. Anyone with admin access can change a repository's settings in GitHub's web interface or through the API, and the new-repository script finds the change only when someone runs it again on that repository. A repository that has drifted no longer has the settings every setdef project shares, such as issues that only collaborators can open. Run the audit from time to time to find each difference.
 
 ## Before you start
 
