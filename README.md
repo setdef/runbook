@@ -1,16 +1,14 @@
 # runbook
 
-Runbooks for setdef's infrastructure, with the scripts that carry them out. Each runbook is a folder whose `README.md` is the runbook, with its script beside it.
+Runbooks, with Ruby scripts that carry them out, for setting up a project's GitHub repository and its category on a Discourse forum, and for checking the repositories later for drift.
 
-- [`new_project/`](new_project/README.md): the order to run the others in for a new project, and the project file they share.
-- [`forum/`](forum/README.md): setdef's Discourse forum.
-- [`github/`](github/README.md): setdef's GitHub repositories.
+setdef runs its projects this way: each repository has the same settings and collaborators, only collaborators open issues, `trunk` is the default branch, and people outside the project ask questions and send patches by email to the project's category on a Discourse forum. These runbooks are how setdef sets that up. They suit any admin of a GitHub organization or a Discourse forum who runs projects the same way.
 
-The project files in [`projects/`](projects) each describe one project for the runbooks that read them.
+Each runbook is a Markdown page that does two jobs. Its steps run a script that makes every change, and that can run again at any time without making anything twice. Its reference part gives each change as the `gh`, `git`, or `curl` command to type by hand, with links to the GitHub and Discourse documentation behind it, so you can check what a script does, or do it without the script.
 
-Run the scripts with Ruby 3.2 or later. They use only the standard library. Each script's `--help` prints its manual, and `--dry-run` prints what it would do and changes nothing.
+## A first look
 
-## Tests
+The audit compares each project's repository with the settings the new-repository script gives it. Here `setdef/widget` has its wiki on, lets anyone open issues, and gives a role to an account that the site file doesn't list:
 
 <!--
 SPDX-SnippetBegin
@@ -18,18 +16,92 @@ SPDX-License-Identifier: MIT-0
 SPDX-SnippetCopyrightText: 2026 setdef
 -->
 ```zsh
-rake
+ruby github/audit/audit.rb projects/widget.yml
 ```
 <!-- SPDX-SnippetEnd -->
 
-The tests use Minitest and in-memory fakes of GitHub and Discourse. They never reach the network.
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
+```text
+setdef/widget
+  Would change: turned the wiki off
+  Would change: limited who can open issues to collaborators
+  To do: carol has the role write, which github.yml doesn't list. Add carol to github.yml, or remove them under Settings, Collaborators. new_repo_setup.rb removes no one.
+```
+<!-- SPDX-SnippetEnd -->
+
+Running the new-repository script on the same project file makes the two "Would change" changes, and the "To do" line is yours to act on.
+
+## Requirements
+
+| What | For |
+| --- | --- |
+| Ruby 3.2 or later | Every script. The scripts use only Ruby's standard library, so there are no gems to install. |
+| The GitHub CLI, `gh`, signed in | The GitHub scripts. Setting up a repository needs a person's account that can create repositories in the organization. |
+| Git 2.28 or later | Setting up a repository's local clone, which uses `git init -b`. |
+| curl | The new-repository script's check of the forum category. The commands by hand also need curl 7.55 or later, jq 1.6 or later, and zsh or bash. |
+| An admin API key for the forum | The forum script, which reads the key from a file only you can read, or from the 1Password CLI, `op`. |
+
+## Install
+
+Clone the repository. There is nothing else to install:
+
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
+```zsh
+git clone https://github.com/setdef/runbook.git
+cd runbook
+```
+<!-- SPDX-SnippetEnd -->
+
+Run every script from the repository's root.
+
+## Usage
+
+[Setting up a new project](new_project/README.md) walks through the whole path, in order:
+
+1. Copy each site file, `github/github.example.yml` and `forum/forum.example.yml`, to the same name without `.example`, and edit it. A site file holds what differs from one site or computer to the next: the collaborators and their roles, the forum's address, where the API key is, and where this computer keeps its clones. Git ignores both copies.
+2. Write the project file, `projects/NAME.yml`, which describes the repository and, when the project takes patches on the forum, its category. The files in [`projects/`](projects) are setdef's projects, to copy from.
+3. Run the new-repository script, then the forum script, then push the first commit and run the new-repository script again.
+4. Send a test patch by email to the new category.
+5. From time to time, run the audit.
+
+Every script prints its manual with `--help`. The two scripts that change things take `--dry-run`, which prints what the script would change and changes nothing. The audit changes nothing on every run.
+
+## Documentation
+
+- [Setting up a new project](new_project/README.md): the order to run the other runbooks in, and the project file they share.
+- [Setting up a new repository](github/new_repo_setup/README.md): create a GitHub repository with the shared settings, collaborators, and a local clone, with every command by hand.
+- [Checking repositories for drift](github/audit/README.md): report each repository's differences from those settings.
+- [Setting up a project's category on a Discourse forum](forum/new_project_setup/README.md): give a project a category that takes questions, problem reports, and patches by email, with every API call by hand, and how incoming email reaches a category.
+- [`forum/`](forum/README.md) and [`github/`](github/README.md): what else each folder holds.
+
+## Questions and problems
+
+Ask a question or report a problem in the repository's [Discussions](https://github.com/setdef/runbook/discussions). Only collaborators can open issues, as on every repository these runbooks set up.
+
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) holds the rules for every change. Run the tests with `rake`, from the repository's root. They use Minitest and in-memory fakes of GitHub and Discourse, and never reach the network.
 
 ## License
 
 Copyright 2026 setdef. Three licenses apply, by kind of file:
 
-- The code is [MIT](LICENSES/MIT.txt): the Ruby scripts, their tests, the `Rakefile`, and the example config and project files.
-- The documentation is [CC BY 4.0](LICENSES/CC-BY-4.0.txt): every Markdown file.
-- The code examples in the documentation are [MIT-0](LICENSES/MIT-0.txt): every fenced code block in a Markdown file. Copy them without attribution.
+- The code is [MIT](LICENSES/MIT.txt): the Ruby scripts, their tests, the `Rakefile`, and the example site files and the project files.
+- The documentation is [CC BY 4.0](LICENSES/CC-BY-4.0.txt): every Markdown file, the descriptions and templates in `projects/` included. Copying it means giving credit.
+- The examples in the documentation are [MIT-0](LICENSES/MIT-0.txt): every fenced code block in a Markdown file. Copy them into your scripts and files without giving credit.
 
 The project follows the [REUSE Specification](https://reuse.software/spec-3.3/). `REUSE.toml` gives each file's license, and `reuse lint` checks it.
+
+## How this was made
+
+I use four words for how code and prose comes to exist. Code or prose I wrote, I typed by hand, with nothing generated. Code or prose I wrought, an AI agent generated while I iterated with it, and I reviewed every change before committing it, so I own every diff. Code or prose I requested, an agent built with little or no review from me, but I take ownership of the outcome or product because I tested and iterated. Code or prose I rushed, an agent built with little or no feedback from me, and may or may not be useful (or safe).
+
+All of runbook (its scripts, tests, project files, and documentation, this README included) was requested. Agents built it from my goals and decisions. In place of review, the project's rules require a test written first and seen failing for every change in behavior, tests that run against in-memory fakes of GitHub and Discourse and never reach the network, a dry run before any run against a live system, and `reuse lint` before each push. [declare-ai.org](https://declare-ai.org/1.0.0/total.html)
