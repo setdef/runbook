@@ -100,9 +100,25 @@ The examples set up a project named Widget, with the slug `widget`, on the forum
    -->
    ```text
    About to look for the category widget: GET /c/widget/show.json
-   About to set the template and incoming address of category CATEGORY_ID: PUT /categories/CATEGORY_ID.json
+   About to update the settings of category CATEGORY_ID: PUT /categories/CATEGORY_ID.json
    About to find the first post of topic TOPIC_ID: GET /t/TOPIC_ID.json
+   About to read the text of post POST_ID: GET /posts/POST_ID.json
    About to replace the text of post POST_ID: PUT /posts/POST_ID.json
+   ```
+   <!-- SPDX-SnippetEnd -->
+
+   After the requests, it prints the report on standard output. A dry run reads none of the category's settings or text, so the report lists each one as a change:
+
+   <!--
+   SPDX-SnippetBegin
+   SPDX-License-Identifier: MIT-0
+   SPDX-SnippetCopyrightText: 2026 setdef
+   -->
+   ```text
+   Would change: set the topic template
+   Would change: set the incoming address to replies+widget@forum.example.com
+   Would change: turned on mail from addresses with no forum account
+   Would change: replaced the text of the About post
    ```
    <!-- SPDX-SnippetEnd -->
 
@@ -120,7 +136,39 @@ The examples set up a project named Widget, with the slug `widget`, on the forum
    ```
    <!-- SPDX-SnippetEnd -->
 
-   Before each request, the script prints the same "About to" line as in the dry run, with the forum's ids, and with an extra `POST /categories.json` line when it creates the category. Each request has a time limit of 30 seconds.
+   Before each request, the script prints the same "About to" line as in the dry run, with the forum's ids, and with an extra `POST /categories.json` line when it creates the category, on standard error. Each request has a time limit of 30 seconds.
+
+   On standard output it prints the report: "Already" for each setting and text that is right, "Changed" for each change, "Nothing to change." when there is none, and "To do" for each thing it leaves to you. For a new category:
+
+   <!--
+   SPDX-SnippetBegin
+   SPDX-License-Identifier: MIT-0
+   SPDX-SnippetCopyrightText: 2026 setdef
+   -->
+   ```text
+   Changed: created the category widget
+   Changed: set the topic template
+   Changed: set the incoming address to replies+widget@forum.example.com
+   Changed: turned on mail from addresses with no forum account
+   Changed: replaced the text of the About post
+   ```
+   <!-- SPDX-SnippetEnd -->
+
+   Run again on the same category, it sends nothing but the lookups, and prints:
+
+   <!--
+   SPDX-SnippetBegin
+   SPDX-License-Identifier: MIT-0
+   SPDX-SnippetCopyrightText: 2026 setdef
+   -->
+   ```text
+   Already: the topic template is right
+   Already: the incoming address is replies+widget@forum.example.com
+   Already: mail from addresses with no forum account is on
+   Already: the About post is right
+   Nothing to change.
+   ```
+   <!-- SPDX-SnippetEnd -->
 
    It exits with status 0 when the category is set up. When a request fails, it prints the HTTP status and the errors Discourse gave, and exits with 1. A bad site or project file, a missing Markdown file, or no key makes it exit with 2.
 
@@ -160,7 +208,7 @@ The examples set up a project named Widget, with the slug `widget`, on the forum
 
    `TOPIC_ID` is the number at the end of the topic's address, and `POST_ID` is the number the first command prints. Then push the commit.
 
-To change the template or the description later, edit the project's Markdown files and run the script again. To change the incoming address, edit `address_pattern` and run it again. A second run creates no second category: it finds the one with the slug, and sets the template, the address, and the description again.
+To change the template or the description later, edit the project's Markdown files and run the script again. To change the incoming address, edit `address_pattern` and run it again. A second run creates no second category: it finds the one with the slug, reads its template, address, strangers setting, and description, and sends only what differs from the files.
 
 ## Afterward
 
@@ -247,7 +295,9 @@ It prints the category's id. Discourse also makes an "About the Widget category"
 
 #### 2. Set the topic template and the incoming address
 
-Build the request's body from the template file with `jq`, which escapes the text, then send it, with the category's id in place of `ID`:
+The script first compares the category's settings with the files. `GET /c/widget/show.json`, made with an admin key, answers with the category's `topic_template`, `email_in`, and `email_in_allow_strangers`. The script sends only the settings that differ. It compares the incoming address after trimming it and making it lower case, since Discourse saves it that way ([`Category#downcase_email`](https://github.com/discourse/discourse/blob/main/app/models/category.rb)). It compares the topic template as it is.
+
+To send them, build the request's body from the template file with `jq`, which escapes the text, then send it, with the category's id in place of `ID`:
 
 <!--
 SPDX-SnippetBegin
@@ -290,7 +340,7 @@ SPDX-SnippetCopyrightText: 2026 setdef
 
 #### 3. Replace the description
 
-The description is the first post of the category's "About" topic. Its `topic_url`, from step 1, is a path such as `/t/about-the-widget-category/60`, and the number at the end is the topic's id, `TOPIC_ID` here. Find the topic's first post, then replace its text, with that post's id in place of `POST_ID`:
+The description is the first post of the category's "About" topic. Its `topic_url`, from step 1, is a path such as `/t/about-the-widget-category/60`, and the number at the end is the topic's id, `TOPIC_ID` here. Find the topic's first post, and read its text from the `raw` field of `GET /posts/POST_ID.json`. The script replaces the text only when it differs from the file. It compares the two without trailing whitespace, since Discourse removes that from a post when it saves it ([`PostRevisor#cleanup_whitespaces`](https://github.com/discourse/discourse/blob/main/lib/post_revisor.rb)). To replace the text, with that post's id in place of `POST_ID`:
 
 <!--
 SPDX-SnippetBegin
@@ -300,6 +350,8 @@ SPDX-SnippetCopyrightText: 2026 setdef
 ```zsh
 forum_curl https://forum.example.com/t/TOPIC_ID.json \
   | jq '.post_stream.posts[0].id'
+
+forum_curl https://forum.example.com/posts/POST_ID.json | jq -r .raw
 
 jq -n --rawfile r projects/widget/about.md \
   '{post: {raw: $r, edit_reason: "Describe the Widget category"}}' > about.json

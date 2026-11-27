@@ -7,7 +7,8 @@ module ForumSetup
   # A port that sends nothing. It prints each request, with the key masked,
   # and answers as though the category exists, so the later requests show
   # too. The ids it answers with are the words CATEGORY_ID, TOPIC_ID, and
-  # POST_ID.
+  # POST_ID. It knows nothing of the category's settings or text, so a dry
+  # run reports each of them as a change.
   class DryRunGateway
     def initialize(out)
       @out = out

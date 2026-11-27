@@ -13,13 +13,19 @@
 #
 #     1. Looks for the category by its slug (GET /c/SLUG/show.json), and
 #        creates it (POST /categories.json) only when none has the slug.
-#     2. Sets the category's topic template, its incoming email address,
+#     2. Compares the category's topic template, incoming email address,
 #        and whether it takes mail from addresses with no forum account
-#        (PUT /categories/ID.json). The address is the site file's
-#        address_pattern, with %{slug} replaced by the slug.
-#     3. Replaces the first post of the category's "About" topic with the
-#        project's description (GET /t/TOPIC_ID.json, then
-#        PUT /posts/POST_ID.json).
+#        (the category's answer to GET /c/SLUG/show.json) with what the
+#        files give, and sends the ones that differ (PUT
+#        /categories/ID.json). The address is the site file's
+#        address_pattern, with %{slug} replaced by the slug. The script
+#        compares the address without surrounding spaces and in lower
+#        case, which is how Discourse saves it.
+#     3. Compares the first post of the category's "About" topic (GET
+#        /t/TOPIC_ID.json, then GET /posts/POST_ID.json) with the
+#        project's description, without trailing whitespace, which
+#        Discourse removes when it saves a post, and replaces the post
+#        (PUT /posts/POST_ID.json) only when they differ.
 #     4. When the project file has a github part, asks GitHub whether the
 #        repository it names exists (GET https://api.github.com/repos/ORG/NAME,
 #        with no key), and prints a "To do" line on standard output when
@@ -27,9 +33,12 @@
 #        repository to a request with no key. The answer changes nothing
 #        and does not fail the script.
 #
-#     Running it again gives the same result as running it once. It
-#     creates no second category, and it sets the template, the address,
-#     and the description again from the files.
+#     It prints a report on standard output: "Already:" for each setting
+#     and text that is right, "Changed:" for each change, "Nothing to
+#     change." when there is none, and "To do:" for each thing it leaves
+#     to you. Running it again on a category it set up prints only
+#     "Already:" lines and "Nothing to change.", and sends no request but
+#     the lookups. It creates no second category.
 #
 #     Before each request to the forum, it says on standard error what it
 #     is about to do. Each request has a time limit of 30 seconds.
@@ -73,9 +82,11 @@
 #                       masked, and send none of them. A dry run still
 #                       gets the API key, and still asks GitHub about the
 #                       repository. It answers the forum lookups itself, as
-#                       though the category exists, so it never prints the
-#                       POST, and it shows CATEGORY_ID, TOPIC_ID, and
-#                       POST_ID where the forum would give ids.
+#                       though the category exists and has no settings and
+#                       no text, so it never prints the POST, it shows
+#                       CATEGORY_ID, TOPIC_ID, and POST_ID where the forum
+#                       would give ids, and its report lists every setting
+#                       and the About post as "Would change:".
 #     --site FILE       The site file (default: forum.yml in the folder
 #                       above this script's). A relative FILE is taken from
 #                       the current folder, and one that starts with ~/

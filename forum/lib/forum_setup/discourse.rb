@@ -28,12 +28,17 @@ module ForumSetup
     end
 
     def update_category(id, body)
-      send_request("PUT", "/categories/#{id}.json", body, "set the template and incoming address of category #{id}")
+      send_request("PUT", "/categories/#{id}.json", body, "update the settings of category #{id}")
     end
 
     def first_post_id(topic_id)
       send_request("GET", "/t/#{topic_id}.json", nil, "find the first post of topic #{topic_id}")
         .json.fetch("post_stream").fetch("posts").first.fetch("id")
+    end
+
+    # The text of a post as Discourse stores it, or nil when the answer has none.
+    def post_raw(post_id)
+      send_request("GET", "/posts/#{post_id}.json", nil, "read the text of post #{post_id}").json["raw"]
     end
 
     def replace_post(post_id, raw:, edit_reason:)

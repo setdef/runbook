@@ -9,6 +9,7 @@ require_relative "dry_run_gateway"
 require_relative "github_repository"
 require_relative "http_gateway"
 require_relative "project_config"
+require_relative "report"
 require_relative "request_failed"
 require_relative "site_config"
 
@@ -42,8 +43,10 @@ module ForumSetup
       return SUCCESS if options[:help]
 
       project = ProjectConfig.load(options[:project])
-      setup(options, project).call
-      report_github_repository(project, options[:project])
+      report = Report.new(dry_run: options[:dry_run])
+      setup(options, project, report).call
+      report_github_repository(project, options[:project], report)
+      @out.puts report
       SUCCESS
     rescue OptionParser::ParseError, ConfigError => error
       @err.puts "#{error.message}\nRun with --help for usage."
@@ -78,21 +81,21 @@ module ForumSetup
       file.start_with?("~/") ? File.join(@home, file.delete_prefix("~/")) : File.expand_path(file, @cwd)
     end
 
-    def setup(options, project)
+    def setup(options, project, report)
       site = SiteConfig.load(options[:site])
       key = ApiKey.new(site, runner: @key_runner).value
       gateway = options[:dry_run] ? DryRunGateway.new(@out) : @gateway
       discourse = Discourse.new(site: site, api_key: key, gateway: gateway, log: @err)
-      CategorySetup.new(site: site, project: project, discourse: discourse)
+      CategorySetup.new(site: site, project: project, discourse: discourse, report: report)
     end
 
     # Asks GitHub whether the repository the project file declares exists, to
     # report it. The answer changes nothing and fails nothing.
-    def report_github_repository(project, project_file)
+    def report_github_repository(project, project_file, report)
       return unless project.github_repository
 
       line = GithubRepository.new(project.github_repository, gateway: @github_gateway, project_file: File.expand_path(project_file, @cwd)).to_do
-      @out.puts "To do: #{line}" if line
+      report.todo(line) if line
     end
   end
 end

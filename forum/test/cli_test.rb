@@ -28,8 +28,9 @@ class CliTest < Minitest::Test
   def test_creates_a_missing_category_and_sets_it_up
     assert_equal 0, run_cli(path("widget.yml"))
 
+    post_id = @forum.posts[topic_id][:id]
     assert_equal ["GET /c/widget/show.json", "POST /categories.json", "PUT /categories/#{widget['id']}.json",
-                  "GET /t/#{topic_id}.json", "PUT /posts/#{@forum.posts[topic_id][:id]}.json"],
+                  "GET /t/#{topic_id}.json", "GET /posts/#{post_id}.json", "PUT /posts/#{post_id}.json"],
                  @forum.verbs
     assert_equal "Widget", widget["name"]
     assert_equal "emoji", widget["style_type"]
@@ -58,12 +59,80 @@ class CliTest < Minitest::Test
     assert_equal 1, @forum.verbs.count("POST /categories.json")
   end
 
+  def test_reports_each_change_on_a_new_category
+    run_cli(path("widget.yml"))
+
+    assert_equal <<~REPORT, @out.string
+      Changed: created the category widget
+      Changed: set the topic template
+      Changed: set the incoming address to replies+widget@forum.example.com
+      Changed: turned on mail from addresses with no forum account
+      Changed: replaced the text of the About post
+    REPORT
+  end
+
+  def test_running_again_reports_what_is_already_right_and_sends_no_change
+    run_cli(path("widget.yml"))
+    @out.truncate(0)
+    @out.rewind
+    @forum.requests.clear
+
+    assert_equal 0, run_cli(path("widget.yml"))
+
+    assert_equal <<~REPORT, @out.string
+      Already: the topic template is right
+      Already: the incoming address is replies+widget@forum.example.com
+      Already: mail from addresses with no forum account is on
+      Already: the About post is right
+      Nothing to change.
+    REPORT
+    assert(@forum.requests.all? { |r| r.verb == "GET" })
+  end
+
+  def test_sets_only_the_settings_that_differ
+    @forum.with_category("widget", "topic_template" => "**What I ran:**\n\n**What happened:**\n",
+                                   "email_in" => "Replies+Widget@forum.example.com ", "email_in_allow_strangers" => false,
+                         topic_raw: "About \"Widget\"\n\nSecond paragraph.")
+
+    run_cli(path("widget.yml"))
+
+    assert_includes @out.string, "Already: the topic template is right\n"
+    assert_includes @out.string, "Already: the incoming address is replies+widget@forum.example.com\n"
+    assert_includes @out.string, "Changed: turned on mail from addresses with no forum account\n"
+    assert_includes @out.string, "Already: the About post is right\n"
+    refute_includes @out.string, "Nothing to change."
+    assert_equal({ "email_in_allow_strangers" => true },
+                 JSON.parse(@forum.requests.find { |r| r.verb == "PUT" }.body))
+    assert_equal ["PUT /categories/#{widget['id']}.json"], @forum.verbs.grep(/\APUT/)
+  end
+
+  def test_a_changed_template_and_description_are_reported_and_sent
+    @forum.with_category("widget", "topic_template" => "old", "email_in" => "replies+widget@forum.example.com",
+                                   "email_in_allow_strangers" => true, topic_raw: "Old text")
+
+    run_cli(path("widget.yml"))
+
+    assert_equal <<~REPORT, @out.string
+      Already: the incoming address is replies+widget@forum.example.com
+      Already: mail from addresses with no forum account is on
+      Changed: set the topic template
+      Changed: replaced the text of the About post
+    REPORT
+  end
+
+  def test_a_dry_run_reports_what_it_would_change
+    run_cli("--dry-run", path("widget.yml"))
+
+    assert_includes @out.string, "Would change: set the topic template\n"
+    assert_includes @out.string, "Would change: replaced the text of the About post\n"
+  end
+
   def test_replaces_the_first_post_of_the_about_topic
     @forum.with_category("widget", topic_raw: "Old text")
 
     run_cli(path("widget.yml"))
 
-    assert_equal "About \"Widget\"\n\nSecond paragraph.\n", @forum.posts[topic_id][:raw]
+    assert_equal "About \"Widget\"\n\nSecond paragraph.", @forum.posts[topic_id][:raw]
   end
 
   def test_sends_the_key_and_user_in_headers
@@ -76,7 +145,7 @@ class CliTest < Minitest::Test
     run_cli(path("widget.yml"))
 
     assert_equal @forum.requests.size, @err.string.lines.grep(/\AAbout to /).size
-    assert_empty @out.string
+    refute_includes @out.string, "About to"
   end
 
   def test_never_prints_the_key
@@ -201,7 +270,7 @@ class CliTest < Minitest::Test
 
     assert_equal 0, run_cli(path("widget.yml"))
 
-    assert_empty @out.string
+    refute_includes @out.string, "To do"
     assert_equal ["GET https://api.github.com/repos/setdef/widget"], @github.requests.map { |r| "#{r.verb} #{r.url}" }
   end
 
@@ -210,9 +279,9 @@ class CliTest < Minitest::Test
 
     assert_equal 0, run_cli(path("widget.yml"))
 
-    assert_equal "To do: GitHub answered 404, not 200, for https://api.github.com/repos/setdef/widget. If setdef/widget " \
+    assert_includes @out.string, "To do: GitHub answered 404, not 200, for https://api.github.com/repos/setdef/widget. If setdef/widget " \
                  "doesn't exist yet, run the repository setup: ruby #{ROOT}/github/new_repo_setup/new_repo_setup.rb " \
-                 "#{path('widget.yml')}\n", @out.string
+                 "#{path('widget.yml')}\n"
     assert_equal "Widget", widget["name"]
   end
 

@@ -4,7 +4,9 @@ require "json"
 
 # A Discourse that lives in memory and answers the calls the setup makes. It
 # is the gateway port: `call(request)` returns a Response. `requests` lists
-# what it received, and `fail_with` makes the next matching call fail.
+# what it received, and `fail_with` makes the next matching call fail. It
+# stores a post's text and a category's incoming address as Discourse does:
+# without trailing whitespace, and in lower case.
 class FakeDiscourse
   attr_reader :requests, :categories, :posts
 
@@ -17,8 +19,10 @@ class FakeDiscourse
     @next_id = 100
   end
 
-  def with_category(slug, topic_raw: "Default description")
-    create_category("slug" => slug, "name" => slug.capitalize)
+  # A category that exists already, with these settings, such as
+  # "email_in" => "a@b.example", and this About text.
+  def with_category(slug, topic_raw: "Default description", **settings)
+    create_category("slug" => slug, "name" => slug.capitalize, **settings.transform_keys(&:to_s))
     topic_id = topic_id_of(categories.values.last)
     @posts[topic_id][:raw] = topic_raw
     self
@@ -56,6 +60,7 @@ class FakeDiscourse
     in ["POST", "/categories.json"] then post_category(body)
     in ["PUT", %r{\A/categories/(\d+)\.json\z}] then update_category(Regexp.last_match(1).to_i, body)
     in ["GET", %r{\A/t/(\d+)\.json\z}] then show_topic(Regexp.last_match(1).to_i)
+    in ["GET", %r{\A/posts/(\d+)\.json\z}] then show_post(Regexp.last_match(1).to_i)
     in ["PUT", %r{\A/posts/(\d+)\.json\z}] then update_post(Regexp.last_match(1).to_i, body)
     else respond(404, errors: ["not found"])
     end
@@ -84,6 +89,7 @@ class FakeDiscourse
     return respond(404, errors: ["not found"]) unless category
 
     category.merge!(body)
+    category["email_in"] = category["email_in"].to_s.strip.downcase if body.key?("email_in")
     respond(200, category: category)
   end
 
@@ -92,11 +98,16 @@ class FakeDiscourse
     post ? respond(200, post_stream: { posts: [{ id: post[:id] }] }) : respond(404, errors: ["not found"])
   end
 
+  def show_post(post_id)
+    post = posts.values.find { |p| p[:id] == post_id }
+    post ? respond(200, id: post_id, raw: post[:raw]) : respond(404, errors: ["not found"])
+  end
+
   def update_post(post_id, body)
     post = posts.values.find { |p| p[:id] == post_id }
     return respond(404, errors: ["not found"]) unless post
 
-    post[:raw] = body.dig("post", "raw")
+    post[:raw] = body.dig("post", "raw").rstrip
     respond(200, post: { id: post_id })
   end
 
