@@ -1,0 +1,161 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+
+class CliTest < Minitest::Test
+  include ConfigFiles
+
+  KEY = "secret-key"
+
+  def setup
+    super
+    @out = StringIO.new
+    @err = StringIO.new
+    @forum = FakeDiscourse.new(api_key: KEY)
+  end
+
+  def run_cli(*argv, env: { "FORUM_API_KEY" => KEY }, gateway: @forum)
+    ForumSetup::Cli.new(argv, default_site: path("forum.yml"), help: "HELP TEXT\n",
+                              out: @out, err: @err, env: env, gateway: gateway).run
+  end
+
+  def widget = @forum.categories["widget"]
+  def topic_id = @forum.topic_id_of(widget)
+
+  def test_creates_a_missing_category_and_sets_it_up
+    assert_equal 0, run_cli(path("widget.yml"))
+
+    assert_equal ["GET /c/widget/show.json", "POST /categories.json", "PUT /categories/#{widget['id']}.json",
+                  "GET /t/#{topic_id}.json", "PUT /posts/#{@forum.posts[topic_id][:id]}.json"],
+                 @forum.verbs
+    assert_equal "Widget", widget["name"]
+    assert_equal "emoji", widget["style_type"]
+    assert_equal "replies+widget@forum.example.com", widget["email_in"]
+    assert_equal true, widget["email_in_allow_strangers"]
+    assert_equal "**What I ran:**\n\n**What happened:**\n", widget["topic_template"]
+  end
+
+  def test_updates_an_existing_category_without_creating_another
+    @forum.with_category("widget")
+
+    assert_equal 0, run_cli(path("widget.yml"))
+
+    refute_includes @forum.verbs, "POST /categories.json"
+    assert_equal 1, @forum.categories.size
+    assert_equal "replies+widget@forum.example.com", widget["email_in"]
+  end
+
+  def test_running_twice_leaves_the_same_forum
+    run_cli(path("widget.yml"))
+    first = Marshal.load(Marshal.dump([@forum.categories, @forum.posts]))
+
+    assert_equal 0, run_cli(path("widget.yml"))
+
+    assert_equal first, [@forum.categories, @forum.posts]
+    assert_equal 1, @forum.verbs.count("POST /categories.json")
+  end
+
+  def test_replaces_the_first_post_of_the_about_topic
+    @forum.with_category("widget", topic_raw: "Old text")
+
+    run_cli(path("widget.yml"))
+
+    assert_equal "About \"Widget\"\n\nSecond paragraph.\n", @forum.posts[topic_id][:raw]
+  end
+
+  def test_sends_the_key_and_user_in_headers
+    run_cli(path("widget.yml"))
+
+    assert(@forum.requests.all? { |r| r.headers["Api-Key"] == KEY && r.headers["Api-Username"] == "admin" })
+  end
+
+  def test_says_on_stderr_what_it_is_about_to_do_before_each_request
+    run_cli(path("widget.yml"))
+
+    assert_equal @forum.requests.size, @err.string.lines.grep(/\AAbout to /).size
+    assert_empty @out.string
+  end
+
+  def test_never_prints_the_key
+    run_cli(path("widget.yml"))
+    run_cli("--dry-run", path("widget.yml"))
+
+    refute_includes @out.string + @err.string, KEY
+  end
+
+  def test_dry_run_sends_nothing_and_masks_the_key
+    assert_equal 0, run_cli("--dry-run", path("widget.yml"))
+
+    assert_empty @forum.requests
+    assert_includes @out.string, "GET https://forum.example.com/c/widget/show.json"
+    assert_includes @out.string, "PUT https://forum.example.com/posts/POST_ID.json"
+    assert_includes @out.string, "Api-Key: ********"
+    refute_includes @out.string, KEY
+  end
+
+  def test_a_failed_request_exits_1_with_the_status_and_discourse_errors
+    @forum.fail_with("POST /categories.json", 422, JSON.generate(errors: ["Name has already been taken", "Slug is invalid"]))
+
+    assert_equal 1, run_cli(path("widget.yml"))
+
+    assert_includes @err.string, "POST /categories.json failed with HTTP 422"
+    assert_includes @err.string, "Name has already been taken"
+    assert_includes @err.string, "Slug is invalid"
+  end
+
+  def test_a_failed_request_that_is_not_json_still_reports_its_status
+    @forum.fail_with("GET /c/widget/show.json", 502, "<html>Bad Gateway</html>")
+
+    assert_equal 1, run_cli(path("widget.yml"))
+    assert_includes @err.string, "HTTP 502"
+    assert_includes @err.string, "Bad Gateway"
+  end
+
+  def test_a_wrong_key_is_a_failed_request
+    assert_equal 1, run_cli(path("widget.yml"), env: { "FORUM_API_KEY" => "wrong" })
+    assert_includes @err.string, "HTTP 403"
+  end
+
+  def test_a_missing_site_file_exits_2
+    File.delete(path("forum.yml"))
+
+    assert_equal 2, run_cli(path("widget.yml"))
+    assert_includes @err.string, "forum.yml: no such file"
+    assert_empty @forum.requests
+  end
+
+  def test_a_site_file_without_a_url_exits_2
+    write("forum.yml", ConfigFiles::SITE.sub(/^url:.*\n/, ""))
+
+    assert_equal 2, run_cli(path("widget.yml"))
+    assert_includes @err.string, "missing url"
+  end
+
+  def test_an_unset_key_variable_exits_2
+    assert_equal 2, run_cli(path("widget.yml"), env: {})
+    assert_includes @err.string, "FORUM_API_KEY is not set"
+  end
+
+  def test_an_address_pattern_without_the_slug_placeholder_exits_2
+    write("forum.yml", ConfigFiles::SITE.sub("%{slug}", "%{name}"))
+
+    assert_equal 2, run_cli(path("widget.yml"))
+    assert_includes @err.string, "%{slug}"
+  end
+
+  def test_a_missing_markdown_file_exits_2
+    File.delete(path("widget/about.md"))
+
+    assert_equal 2, run_cli(path("widget.yml"))
+  end
+
+  def test_no_project_file_and_unknown_options_exit_2
+    assert_equal 2, run_cli
+    assert_equal 2, run_cli("--bogus", path("widget.yml"))
+  end
+
+  def test_help_prints_the_man_page_and_exits_0
+    assert_equal 0, run_cli("--help")
+    assert_equal "HELP TEXT\n", @out.string
+  end
+end
