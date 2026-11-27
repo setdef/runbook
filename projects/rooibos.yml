@@ -1,0 +1,14 @@
+github:
+  repository: setdef/Rooibos
+  visibility: public
+  description: "☕ The Elm Architecture for RatatuiRuby 💎 👨‍🍳🐀."
+
+forum:
+  name: Rooibos
+  slug: rooibos
+  color: "25AAE2"
+  text_color: "000000"
+  style: emoji
+  emoji: hot_beverage
+  about: rooibos/about.md
+  template: rooibos/template.md

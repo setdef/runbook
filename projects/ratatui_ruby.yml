@@ -1,0 +1,14 @@
+github:
+  repository: setdef/RatatuiRuby
+  visibility: public
+  description: "💎 Unofficial Ruby wrapper for Ratatui 👨‍🍳🐀."
+
+forum:
+  name: RatatuiRuby
+  slug: ratatui-ruby
+  color: "BF1E2E"
+  text_color: "FFFFFF"
+  style: emoji
+  emoji: rat
+  about: ratatui_ruby/about.md
+  template: ratatui_ruby/template.md

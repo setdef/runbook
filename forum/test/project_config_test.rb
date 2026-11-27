@@ -90,4 +90,46 @@ class ProjectConfigTest < Minitest::Test
     assert_includes config.about, "https://github.com/setdef/stryker_for_ruby"
     assert_includes config.template, "stryker --version"
   end
+
+  def project(name) = ForumSetup::ProjectConfig.load(File.expand_path("../../projects/#{name}.yml", __dir__))
+
+  def test_the_ratatui_ruby_rooibos_and_tokra_categories_have_the_values_the_forum_has
+    { "ratatui_ruby" => %w[RatatuiRuby ratatui-ruby BF1E2E FFFFFF emoji rat],
+      "rooibos" => %w[Rooibos rooibos 25AAE2 000000 emoji hot_beverage],
+      "tokra" => %w[Tokra tokra F1592A FFFFFF emoji flying_saucer] }.each do |file, values|
+      config = project(file)
+
+      assert_equal values, [config.name, config.slug, config.color, config.text_color, config.style, config.emoji]
+      assert_match(/\AThis is the community home of \[#{config.name}\]\(https:\/\/www\./, config.about)
+      assert_includes config.about, "https://github.com/setdef/#{config.name}"
+      assert_equal "", config.template
+    end
+  end
+
+  def test_those_about_texts_are_the_forums_texts_down_to_the_last_link
+    assert_includes project("ratatui_ruby").about, "- [Ruby Gem](https://rubygems.org/gems/ratatui_ruby)"
+    assert_includes project("rooibos").about, "- [Ruby Gem](https://rubygems.org/gems/rooibos)"
+    assert_includes project("tokra").about, "- [Ruby Gem](https://rubygems.org/gems/tokra)"
+    refute_predicate project("tokra").about, :end_with?, "\n"
+  end
+
+  def test_the_ferro_category_is_complete_and_its_texts_give_the_email_address
+    config = project("ferro")
+
+    assert_equal %w[Ferro ferro B7410E FFFFFF emoji crab],
+                 [config.name, config.slug, config.color, config.text_color, config.style, config.emoji]
+    assert_match(/\AThis is the community home of Ferro\./, config.about)
+    assert_operator config.about.lines.first.size, :<, 200
+    assert_includes config.about, "replies+ferro@forum.setdef.com"
+    assert_includes config.about, "https://github.com/setdef/Ferro"
+    refute_includes config.about, "SECURITY.md"
+    assert_includes config.template, "ruby --version"
+  end
+
+  def test_no_two_projects_share_a_category_color
+    files = Dir[File.expand_path("../../projects/*.yml", __dir__)].select { |file| YAML.safe_load_file(file)["forum"] }
+    colors = files.map { |file| ForumSetup::ProjectConfig.load(file).color }
+
+    assert_equal colors.uniq, colors
+  end
 end

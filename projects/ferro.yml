@@ -1,0 +1,14 @@
+github:
+  repository: setdef/Ferro
+  visibility: public
+  description: Ferro binds popular Rust crates to Ruby gems, one to one. Ferro is currently in a pre-alpha, technical preview stage.
+
+forum:
+  name: Ferro
+  slug: ferro
+  color: "B7410E"
+  text_color: "FFFFFF"
+  style: emoji
+  emoji: crab
+  about: ferro/about.md
+  template: ferro/template.md

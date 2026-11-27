@@ -1,0 +1,14 @@
+github:
+  repository: setdef/Tokra
+  visibility: public
+  description: "Tokra is a port of [Tauri](https://tauri.app) to Ruby. Tokra is currently in a pre-alpha, technical preview stage."
+
+forum:
+  name: Tokra
+  slug: tokra
+  color: "F1592A"
+  text_color: "FFFFFF"
+  style: emoji
+  emoji: flying_saucer
+  about: tokra/about.md
+  template: tokra/template.md

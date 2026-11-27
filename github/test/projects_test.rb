@@ -50,4 +50,20 @@ class ProjectsTest < Minitest::Test
                  project.description
     assert_equal "discourse-git-patches", project.forum_slug
   end
+
+  def test_ratatui_ruby_rooibos_tokra_and_ferro_are_public_with_the_description_github_has_and_a_forum_category
+    { "ratatui_ruby" => ["setdef/RatatuiRuby", "ratatui-ruby", "💎 Unofficial Ruby wrapper for Ratatui 👨‍🍳🐀."],
+      "rooibos" => ["setdef/Rooibos", "rooibos", "☕ The Elm Architecture for RatatuiRuby 💎 👨‍🍳🐀."],
+      "tokra" => ["setdef/Tokra", "tokra", "Tokra is a port of [Tauri](https://tauri.app) to Ruby. " \
+                                           "Tokra is currently in a pre-alpha, technical preview stage."],
+      "ferro" => ["setdef/Ferro", "ferro", "Ferro binds popular Rust crates to Ruby gems, one to one. " \
+                                           "Ferro is currently in a pre-alpha, technical preview stage."] }.each do |file, (repository, slug, description)|
+      project = RepoSetup::ProjectConfig.load(File.join(PROJECTS, "#{file}.yml"))
+
+      assert_equal repository, project.repository.to_s
+      assert_equal "public", project.visibility
+      assert_equal description, project.description
+      assert_equal slug, project.forum_slug
+    end
+  end
 end
