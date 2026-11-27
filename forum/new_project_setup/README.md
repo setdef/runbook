@@ -251,7 +251,7 @@ From the file's `github` part, when there is one, the script reads `repository` 
 
 ### What the script does
 
-Each step is one API call, shown here as `curl` and `jq`. Every call sends the same two headers, so these examples call a function, `forum_curl`, that adds them. Define it in your shell, with the key's source, and replace `admin` with the user who made the key:
+Each step is one API call, shown here as `curl` and `jq`. Every call sends the same two headers, so these examples call a function, `forum_curl`, that adds them. Define it in your shell. It takes its two values from the site file, `forum/forum.yml`: replace `USER` with its `api_user`, the user who made the key, since a key works for one user only, and replace `op://VAULT/ITEM/FIELD` with its `op_reference`. Keep the single quotes, which a reference with spaces in it, such as `op://Private/forum.example.com API key/credential`, needs. Each definition is one line, so it pastes whole:
 
 <!--
 SPDX-SnippetBegin
@@ -259,13 +259,12 @@ SPDX-License-Identifier: MIT-0
 SPDX-SnippetCopyrightText: 2026 setdef
 -->
 ```zsh
-forum_curl() {
-  curl -sS -H @<(printf 'Api-Key: %s\nApi-Username: %s\n' "$(op read op://VAULT/ITEM/FIELD)" admin) "$@"
-}
+forum_key() { op read 'op://VAULT/ITEM/FIELD'; }
+forum_curl() { curl -sS -H @<(printf 'Api-Key: %s\nApi-Username: USER\n' "$(forum_key)") "$@"; }
 ```
 <!-- SPDX-SnippetEnd -->
 
-To read the key from a file instead, replace `op read op://VAULT/ITEM/FIELD` with `cat ~/.config/forum/api-key`. Either way the shell holds the key in memory, never in an environment variable. `printf` is a shell builtin, so the key is in no process's arguments, and `-H @FILE` makes curl read the headers from a file, here a process substitution. The function reads the key again on each call.
+To read the key from a file instead, give `forum_key` the site file's `file`: `forum_key() { cat ~/.config/forum/api-key; }`. Either way the shell holds the key in memory, never in an environment variable. `printf` is a shell builtin, so the key is in no process's arguments, and `-H @FILE` makes curl read the headers from a file, here a process substitution. The function reads the key again on each call.
 
 #### 1. Find the category, and create it when it is missing
 
