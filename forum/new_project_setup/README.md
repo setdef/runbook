@@ -189,9 +189,11 @@ The examples set up a project named Widget, with the slug `widget`, on the forum
 
    `--8bit-encoding=UTF-8` declares the encoding of a patch with non-ASCII text, such as curly quotes in a license file or an accented author name. Without it, `git send-email` stops to ask for the encoding. `--suppress-cc=all` stops `git send-email` from copying the mail to the addresses in the patch, such as its author and the addresses in its trailers, so that the test patch goes to the category's address alone ([`git send-email`](https://git-scm.com/docs/git-send-email)).
 
-   The topic appears once Discourse has the mail (with POP3, after its next poll), posted as the forum account whose address sent it. The post shows only the commit message (see [What a patch looks like on the forum](#what-a-patch-looks-like-on-the-forum)).
+   The topic appears once Discourse has the mail (with POP3, after its next poll), posted as the forum account whose address sent it. On a forum that runs the discourse-git-patches plugin, the post shows the commit message and the diff, with a link to download the patch. On a forum without it, the post shows only the commit message (see [What a patch looks like on the forum](#what-a-patch-looks-like-on-the-forum)).
 
-6. Apply the patch, in the same clone. It still has the commit you sent as its branch tip, and `git am` can't apply it a second time, so first move the branch back to the remote's. `git reset --keep` keeps your uncommitted changes, and stops without changing anything if one of them would be overwritten ([`git reset`](https://git-scm.com/docs/git-reset)). The commit stays in the reflog. Then fetch the raw email of the topic's first post, and give it to `git am`, which keeps the commit's author. These commands use the `forum_curl` function from [What the script does](#what-the-script-does), so define it first:
+6. Apply the patch, in the same clone. It still has the commit you sent as its branch tip, and `git am` can't apply it a second time, so first move the branch back to the remote's. `git reset --keep` keeps your uncommitted changes, and stops without changing anything if one of them would be overwritten ([`git reset`](https://git-scm.com/docs/git-reset)). The commit stays in the reflog. Then give the patch to `git am`, which keeps the commit's author.
+
+   Apply it first from the public link under the topic's first post. The [discourse-git-patches](https://github.com/setdef/discourse-git-patches) plugin, which posts a patch sent by email whole and offers it for download, puts the link there as "Download this patch", with the command that applies it. The link, `/git-patches/POST_ID.patch`, needs no API key and works for anyone who can see the post, so it comes first:
 
    <!--
    SPDX-SnippetBegin
@@ -201,6 +203,20 @@ The examples set up a project named Widget, with the slug `widget`, on the forum
    ```zsh
    git reset --keep origin/trunk
 
+   curl -sL https://forum.example.com/git-patches/POST_ID.patch | git am
+   ```
+   <!-- SPDX-SnippetEnd -->
+
+   `POST_ID` is the number in that link. `curl` fetches as a visitor who isn't signed in, so in a category that only some people can see it gets a 404.
+
+   When the forum doesn't run the plugin, or `curl` gets a 404, fall back to the raw email of the topic's first post, which needs the admin API key. These commands use the `forum_curl` function from [What the script does](#what-the-script-does), so define it first:
+
+   <!--
+   SPDX-SnippetBegin
+   SPDX-License-Identifier: MIT-0
+   SPDX-SnippetCopyrightText: 2026 setdef
+   -->
+   ```zsh
    forum_curl https://forum.example.com/t/TOPIC_ID.json \
      | jq '.post_stream.posts[0].id'
 
@@ -211,7 +227,7 @@ The examples set up a project named Widget, with the slug `widget`, on the forum
    ```
    <!-- SPDX-SnippetEnd -->
 
-   `TOPIC_ID` is the number at the end of the topic's address, and `POST_ID` is the number the second command prints. Check that the applied commit is the one you sent, then push it.
+   `TOPIC_ID` is the number at the end of the topic's address, and `POST_ID` is the number the first command prints. Check that the applied commit is the one you sent, then push it.
 
 To change the template or the description later, edit the project's Markdown files and run the script again. To change the incoming address, edit `address_pattern` and run it again. A second run creates no second category: it finds the one with the slug, reads its template, address, strangers setting, and description, and sends only what differs from the files.
 
