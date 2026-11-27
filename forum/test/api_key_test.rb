@@ -35,6 +35,16 @@ class ApiKeyTest < Minitest::Test
     assert_equal OP_COMMAND, seen
   end
 
+  def test_the_default_runner_gives_the_command_the_callers_standard_input
+    path = File.join(@dir, "in")
+    File.write(path, "from the caller")
+    File.open(path) do |file|
+      out, ok = ForumSetup::ApiKey.default_runner(file).call(["ruby", "-e", "print STDIN.read"])
+
+      assert_equal ["from the caller", true], [out, ok]
+    end
+  end
+
   def test_a_failing_command_is_a_config_error_that_does_not_echo_its_output
     runner = ->(_argv) { ["leaked-secret", false] }
 

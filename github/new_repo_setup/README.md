@@ -190,7 +190,7 @@ The check runs in a dry run too. It ignores letter case, as GitHub does in accou
 
 ### What the script does
 
-Each step is one `gh`, `git`, or `curl` command, here in the form to type by hand. The script runs each as an argument array, without a shell, and sends `gh api` its fields as JSON on standard input.
+Each step is one `gh`, `git`, or `curl` command, here in the form to type by hand. The script runs each as an argument array, without a shell, gives each command the standard input of the terminal you ran the script from, and hands `gh api` its JSON fields in a temporary file.
 
 #### 1. Check who is signed in
 

@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "open3"
 require_relative "config_error"
 
 module ForumSetup
@@ -11,12 +10,20 @@ module ForumSetup
   # the port to the operating system: it takes an argument array and returns
   # [standard output, success].
   class ApiKey
-    DEFAULT_RUNNER = lambda do |argv|
-      out, _err, status = Open3.capture3(*argv)
-      [out, status.success?]
-    rescue SystemCallError => error
-      [error.message, false]
+    # The default runner gives the command the caller's own standard input,
+    # never a pipe, so that `op` can ask the person to sign in at their
+    # terminal. Its standard output is captured; its standard error goes to
+    # the caller's, where the person can read it.
+    def self.default_runner(stdin = $stdin)
+      lambda do |argv|
+        out = IO.popen(argv, in: stdin, &:read)
+        [out, $?.success?]
+      rescue SystemCallError => error
+        [error.message, false]
+      end
     end
+
+    DEFAULT_RUNNER = default_runner
 
     def initialize(site, runner: DEFAULT_RUNNER)
       @site = site
