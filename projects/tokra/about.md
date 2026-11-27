@@ -2,7 +2,7 @@ This is the community home of [Tokra](https://www.tokra.app). Tokra is a port of
 
 You can post here with bug reports, feature requests, support requests, patches, requests for comment, or open discussion. Please use a tag to categorize your discussion accordingly.
 
-More about Rooibos:
+More about Tokra:
 
 - [tokra.app](https://www.tokra.app) (coming soon)
 - [Tokra Documentation](https://www.tokra.app/docs/) (coming soon)
