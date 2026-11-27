@@ -1,6 +1,6 @@
 # Setting up a project's category on a Discourse forum
 
-Give a project a category on a Discourse forum, where people outside the project ask questions, report problems, and send patches by email. This runbook is for a Discourse admin. `forum/new_project_setup/new_project_setup.rb` sets the category up, and [What the script does](#what-the-script-does) gives each of its API calls as a `curl` command, for doing it by hand or for seeing what the script changes.
+Give a project a category on a Discourse forum, where people outside the project ask questions, report problems, and send patches by email. This runbook is for a Discourse admin. A category that people send email to needs settings beyond its name and colors, and it's easy to miss one: unless the category's `email_in_allow_strangers` is on, Discourse rejects mail from anyone with no forum account, and patches by email come from people who have never signed up. `forum/new_project_setup/new_project_setup.rb` sets the category up the same way every time, and [What the script does](#what-the-script-does) shows each of its API calls as a `curl` command, for doing it by hand or for seeing what the script changes.
 
 The examples set up a project named Widget, with the slug `widget`, on the forum `forum.example.com`. Run every command from the root of this repository.
 
