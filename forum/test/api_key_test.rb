@@ -58,7 +58,7 @@ class ApiKeyTest < Minitest::Test
     config = site(key_command: nil, key_file: key_file("leaked-secret", mode: 0o640))
 
     error = assert_raises(ForumSetup::ConfigError) { ForumSetup::ApiKey.new(config).value }
-    assert_includes error.message, "chmod 600"
+    assert_includes error.message, "has mode 0640, so other users can read the API key. Run: chmod 600"
     refute_includes error.message, "leaked-secret"
   end
 

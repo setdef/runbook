@@ -57,8 +57,8 @@ module ForumSetup
     def self.exactly_one_key_source!(fields, path)
       return if fields[:key_command].nil? ^ fields[:key_file].nil?
 
-      raise ConfigError, "#{path}: api_key needs exactly one of op_reference or file (an environment variable is not a source: " \
-                         "every child process inherits it)"
+      raise ConfigError, "#{path}: under api_key, give op_reference or file, not both. An environment variable is not a " \
+                         "source, since every child process inherits it."
     end
 
     # The incoming address of the category with this slug.

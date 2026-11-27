@@ -41,7 +41,7 @@ module ForumSetup
 
       project = ProjectConfig.load(options[:project])
       setup(options, project).call
-      report_github_repository(project)
+      report_github_repository(project, options[:project])
       SUCCESS
     rescue OptionParser::ParseError, ConfigError => error
       @err.puts "#{error.message}\nRun with --help for usage."
@@ -80,10 +80,10 @@ module ForumSetup
 
     # Asks GitHub whether the repository the project file declares exists, to
     # report it. The answer changes nothing and fails nothing.
-    def report_github_repository(project)
+    def report_github_repository(project, project_file)
       return unless project.github_repository
 
-      line = GithubRepository.new(project.github_repository, gateway: @github_gateway).to_do
+      line = GithubRepository.new(project.github_repository, gateway: @github_gateway, project_file: project_file).to_do
       @out.puts "To do: #{line}" if line
     end
   end

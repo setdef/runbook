@@ -35,6 +35,7 @@ class SiteConfigTest < Minitest::Test
 
     error = assert_raises(ForumSetup::ConfigError) { ForumSetup::SiteConfig.load(path("forum.yml")) }
     assert_includes error.message, "op_reference or file"
+    assert_includes error.message, "under api_key, give op_reference or file, not both. An environment variable is not a source"
   end
 
   def test_giving_no_key_source_is_a_config_error

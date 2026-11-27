@@ -10,17 +10,19 @@ module ForumSetup
   class GithubRepository
     API = "https://api.github.com/repos"
 
-    def initialize(name, gateway:)
+    # `project_file` is the project file's name, for the command in the hint.
+    def initialize(name, gateway:, project_file:)
       @name = name
       @gateway = gateway
+      @project_file = project_file
     end
 
     # A line for the report when GitHub does not answer 200, or nil.
     def to_do
       status = @gateway.call(request).status
-      "#{request.url} answered #{status}. #{hint}" unless status == 200
+      "GitHub answered #{status}, not 200, for #{request.url}. #{hint}" unless status == 200
     rescue RequestFailed => error
-      "#{@name} was not checked: #{error.message}. #{hint}"
+      "The repository #{@name} was not checked: #{error.message}. #{hint}"
     end
 
     private
@@ -30,7 +32,7 @@ module ForumSetup
     end
 
     def hint
-      "Run the repository setup if #{@name} has not been created: ruby github/new_repo_setup/new_repo_setup.rb PROJECT_FILE"
+      "If #{@name} doesn't exist yet, run the repository setup: ruby github/new_repo_setup/new_repo_setup.rb #{@project_file}"
     end
   end
 end

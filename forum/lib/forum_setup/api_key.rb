@@ -36,7 +36,7 @@ module ForumSetup
       file = @site.key_file
       mode = File.stat(file).mode & 0o777
       unless (mode & 0o077).zero?
-        raise ConfigError, format("%<file>s has mode %<mode>04o, so others can read the API key. Run: chmod 600 %<file>s",
+        raise ConfigError, format("%<file>s has mode %<mode>04o, so other users can read the API key. Run: chmod 600 %<file>s",
                                   file: file, mode: mode)
       end
 

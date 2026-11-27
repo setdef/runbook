@@ -194,7 +194,9 @@ class CliTest < Minitest::Test
 
     assert_equal 0, run_cli(path("widget.yml"))
 
-    assert_match(%r{To do: .*setdef/widget.*404.*new_repo_setup}m, @out.string)
+    assert_equal "To do: GitHub answered 404, not 200, for https://api.github.com/repos/setdef/widget. If setdef/widget " \
+                 "doesn't exist yet, run the repository setup: ruby github/new_repo_setup/new_repo_setup.rb " \
+                 "#{path('widget.yml')}\n", @out.string
     assert_equal "Widget", widget["name"]
   end
 
@@ -205,6 +207,7 @@ class CliTest < Minitest::Test
     assert_equal 0, run_cli(path("widget.yml"))
 
     assert_match(/To do: .*setdef\/widget.*connection refused/m, @out.string)
+    assert_includes @out.string, "To do: The repository setdef/widget was not checked: connection refused. If setdef/widget"
   end
 
   def test_the_forum_key_is_never_sent_to_github
