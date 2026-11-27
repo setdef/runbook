@@ -9,11 +9,24 @@ module RepoSetup
       @changes = []
       @unchanged = []
       @todo = []
+      @drift = []
     end
 
     def changed(text) = @changes << text
     def unchanged(text) = @unchanged << text
-    def todo(text) = @todo << text
+
+    # `drift` says the line reports a difference from the right state, as
+    # opposed to a job left for you or a clue.
+    def todo(text, drift: false)
+      @todo << text
+      @drift << text if drift
+    end
+
+    # The lines the audit prints: each change that would be made, and each
+    # "To do" that reports a difference.
+    def differences
+      @changes.map { |t| "Would change: #{t}" } + @drift.map { |t| "To do: #{t}" }
+    end
 
     def to_s
       lines = @unchanged.map { |t| "Already: #{t}" }

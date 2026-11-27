@@ -36,14 +36,20 @@ module RepoSetup
 
     def call
       @roles.check_signed_in_account
+      converge
+      report_forum_category
+      LocalRepository.new(runner: @runner, path: @path, url: @name.https_url, report: @report).call
+      @report
+    end
+
+    # The repository's state on GitHub: creation, settings, default branch, and
+    # roles. The audit runs this alone, over a runner that writes nothing.
+    def converge
       repo = existing_or_created
       apply_rest_settings(repo)
       apply_graphql_settings(repo)
       set_default_branch(repo)
       @roles.call
-      report_forum_category
-      LocalRepository.new(runner: @runner, path: @path, url: @name.https_url, report: @report).call
-      @report
     end
 
     private
@@ -69,7 +75,7 @@ module RepoSetup
       return if @project.visibility == actual
 
       @report.todo("Visibility is #{actual}, not #{@project.visibility} as the project file says; not changed. " \
-                   "Change it in Settings, under Danger Zone, if you mean to.")
+                   "Change it in Settings, under Danger Zone, if you mean to.", drift: true)
     end
 
     def apply_rest_settings(repo)
@@ -145,7 +151,7 @@ module RepoSetup
         @report.changed("made #{TRUNK} the default branch")
       else
         @report.todo("Push #{TRUNK} (git push -u origin #{TRUNK}), then run this script again to make it " \
-                     "the default branch#{" instead of #{repo['default_branch']}" if repo['default_branch']}.")
+                     "the default branch#{" instead of #{repo['default_branch']}" if repo['default_branch']}.", drift: true)
       end
     end
 

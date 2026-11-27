@@ -56,7 +56,7 @@ module RepoSetup
         next if same?(login, signed_in) || @wanted.keys.any? { |listed| same?(listed, login) }
 
         @report.todo("#{login} has the role #{role}, which github.yml doesn't list. Add #{login} to github.yml, " \
-                     "or remove them under Settings, Collaborators. This script removes no one.")
+                     "or remove them under Settings, Collaborators. This script removes no one.", drift: true)
       end
     end
   end

@@ -1,0 +1,174 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+
+class RepoSetupAuditTest < Minitest::Test
+  CONFIG = "forum_url: https://forum.example.com\ncollaborators:\n  widget-bot: maintain\n"
+  RIGHT = { "has_wiki" => false, "has_projects" => false, "has_pull_requests" => false, "has_discussions" => false,
+            "default_branch" => "trunk", "issue_creation_policy" => "COLLABORATORS_ONLY" }.freeze
+
+  def setup
+    @home = Dir.mktmpdir
+    @projects = File.join(@home, "projects")
+    FileUtils.mkdir_p(@projects)
+    @config = File.join(@home, "github.yml")
+    File.write(@config, CONFIG)
+    @out = StringIO.new
+    @err = StringIO.new
+    @machine = FakeMachine.new
+  end
+
+  def teardown
+    FileUtils.remove_entry(@home)
+  end
+
+  def project(name, forum: true, visibility: "public")
+    lines = ["github:", "  repository: setdef/#{name}", "  visibility: #{visibility}"]
+    lines += ["forum:", "  slug: #{name}"] if forum
+    File.write(File.join(@projects, "#{name}.yml"), "#{lines.join("\n")}\n")
+    File.join(@projects, "#{name}.yml")
+  end
+
+  # A repository in the state the new-repository script leaves one in.
+  def tidy(name, **overrides)
+    slug = "setdef/#{name}"
+    @machine.with_repository(slug, **RIGHT, **overrides)
+    @machine.branch(slug, "trunk")
+    @machine.with_collaborator(slug, "widget-bot", "maintain")
+  end
+
+  def run_audit(*argv, machine: @machine)
+    RepoSetup::AuditCli.new(argv, help: "HELP TEXT\n", default_config: @config, default_projects: @projects,
+                                  out: @out, err: @err, runner: machine).run
+  end
+
+  def test_a_repository_in_the_right_state_has_not_drifted
+    project("widget")
+    tidy("widget")
+
+    assert_equal 0, run_audit
+
+    assert_includes @out.string, "setdef/widget: nothing has drifted."
+  end
+
+  def test_every_setting_that_differs_is_reported_and_exits_1
+    project("widget")
+    tidy("widget", "has_wiki" => true, "has_projects" => true, "has_pull_requests" => true, "has_discussions" => true,
+                   "issue_creation_policy" => "ALL")
+
+    assert_equal 1, run_audit
+
+    %w[the\ wiki Projects pull\ requests Discussions].each { |what| assert_match(/#{what}/, @out.string) }
+    assert_includes @out.string, "limited who can open issues to collaborators"
+  end
+
+  def test_a_default_branch_that_is_not_trunk_when_trunk_exists_is_drift
+    project("widget")
+    tidy("widget")
+    @machine.repositories["setdef/widget"]["default_branch"] = "main"
+
+    assert_equal 1, run_audit
+    assert_includes @out.string, "made trunk the default branch"
+  end
+
+  def test_a_role_that_differs_and_a_collaborator_no_file_lists_are_drift
+    project("widget")
+    tidy("widget")
+    @machine.with_collaborator("setdef/widget", "widget-bot", "admin").with_collaborator("setdef/widget", "carol", "write")
+
+    assert_equal 1, run_audit
+
+    assert_match(/set widget-bot to maintain \(was admin\)/, @out.string)
+    assert_match(/carol has the role write/, @out.string)
+  end
+
+  def test_a_visibility_that_differs_from_the_project_file_is_drift
+    project("widget", visibility: "private")
+    tidy("widget")
+
+    assert_equal 1, run_audit
+    assert_match(/Visibility is public, not private/, @out.string)
+  end
+
+  def test_pull_requests_on_are_not_drift_for_a_project_without_a_forum_category
+    project("widget", forum: false)
+    tidy("widget", "has_pull_requests" => true, "has_discussions" => true)
+
+    assert_equal 0, run_audit
+  end
+
+  def test_a_missing_repository_is_drift_and_is_not_created
+    project("widget")
+
+    assert_equal 1, run_audit
+
+    assert_includes @out.string, "setdef/widget does not exist on GitHub"
+    assert_empty @machine.repositories
+  end
+
+  def test_each_project_file_under_the_default_folder_is_checked_and_reported_apart
+    project("widget")
+    project("gadget")
+    tidy("widget")
+    tidy("gadget", "has_wiki" => true)
+
+    assert_equal 1, run_audit
+
+    assert_includes @out.string, "setdef/widget: nothing has drifted."
+    assert_match(/setdef\/gadget\n.*the wiki/, @out.string)
+  end
+
+  def test_project_files_named_on_the_command_line_replace_the_folder
+    project("widget")
+    tidy("widget")
+    only = project("gadget")
+    tidy("gadget", "has_wiki" => true)
+
+    assert_equal 1, run_audit(only)
+    refute_includes @out.string, "setdef/widget"
+  end
+
+  def test_the_audit_never_writes_and_never_touches_the_folder_or_the_forum
+    project("widget")
+    tidy("widget", "has_wiki" => true, "issue_creation_policy" => "ALL")
+    before = Marshal.load(Marshal.dump(@machine.repositories))
+
+    run_audit
+
+    assert_empty @machine.writes
+    assert_equal before, @machine.repositories
+    assert(@machine.commands.none? { |c| c.first == "git" || c.first == "curl" })
+  end
+
+  def test_an_account_the_config_lists_below_admin_may_run_it
+    project("widget")
+    tidy("widget")
+
+    @machine.user = "widget-bot"
+
+    assert_equal 0, run_audit
+  end
+
+  def test_a_failing_command_exits_1_with_its_message
+    project("widget")
+    @machine.fail_with(["gh", "api", "repos/setdef/widget"], "HTTP 500")
+
+    assert_equal 1, run_audit
+    assert_includes @err.string, "HTTP 500"
+  end
+
+  def test_bad_usage_exits_2
+    assert_equal 2, run_audit
+    assert_includes @err.string, "no project files"
+    project("widget")
+    assert_equal 2, run_audit("--bogus")
+    assert_equal 2, run_audit(File.join(@home, "none.yml"))
+    File.write(@config, "collaborators: 3\n")
+    assert_equal 2, run_audit
+  end
+
+  def test_help_prints_the_man_page_and_exits_0
+    assert_equal 0, run_audit("--help")
+    assert_equal "HELP TEXT\n", @out.string
+  end
+end

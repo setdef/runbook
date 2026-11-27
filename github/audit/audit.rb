@@ -1,0 +1,65 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# ======================================================================
+# audit - Check setdef's repositories on GitHub for drift
+# ======================================================================
+#
+# SYNOPSIS
+#     ruby github/audit/audit.rb [OPTIONS] [PROJECT_FILE...]
+#
+# DESCRIPTION
+#     Compares the repository that each PROJECT_FILE declares with the
+#     state new_repo_setup.rb brings a repository to, and reports each
+#     difference. It uses the same code to read and to compare, so the two
+#     scripts cannot disagree about what is correct, and it sends no write
+#     to GitHub: it changes nothing. For each repository it reports:
+#
+#     - a repository that does not exist
+#     - a visibility that differs from the project file
+#     - the wiki, Projects, and pull requests (pull requests only for a
+#       project with a forum part), Discussions, and the issue creation
+#       policy, when they differ
+#     - a default branch that is not trunk when a trunk branch exists
+#     - each collaborator whose role differs from github.yml
+#     - each collaborator that github.yml does not list (the account gh is
+#       signed in as is not reported)
+#
+#     It never touches a local folder, asks the forum, or refuses an
+#     account. It reads one page of up to 100 direct collaborators.
+#
+#     Without PROJECT_FILE it checks every projects/*.yml.
+#
+# FILES
+#     PROJECT_FILE    YAML, one per project (see projects/crosslint.yml).
+#                     Its github part holds repository, visibility, and
+#                     description (optional). A forum part, when present,
+#                     holds slug.
+#     github.yml      The site file (see github/github.example.yml).
+#
+# OPTIONS
+#     --config FILE     The site file (default: github.yml in the folder
+#                       above this script's)
+#     --gh COMMAND      The command to run instead of gh, with any leading
+#                       arguments, split like a shell would split them
+#                       and run without one (default: gh)
+#     -h, --help        Print this page
+#
+# EXIT STATUS
+#     0    Nothing has drifted
+#     1    Something has drifted, or a command failed
+#     2    Bad usage, or a bad config or project file
+#
+# EXAMPLES
+#     ruby github/audit/audit.rb
+#     ruby github/audit/audit.rb projects/crosslint.yml
+# ======================================================================
+
+require_relative "../lib/repo_setup"
+
+exit RepoSetup::AuditCli.new(
+  ARGV,
+  default_config: File.join(__dir__, "..", "github.yml"),
+  default_projects: File.join(__dir__, "..", "..", "projects"),
+  help: RepoSetup::ManPage.new(__FILE__).to_s
+).run

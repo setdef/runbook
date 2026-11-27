@@ -1,0 +1,79 @@
+# frozen_string_literal: true
+
+require "optparse"
+require "shellwords"
+require_relative "audit"
+require_relative "command_failed"
+require_relative "command_runner"
+require_relative "config_error"
+require_relative "dry_run_runner"
+require_relative "project_config"
+require_relative "site_config"
+require_relative "usage_error"
+
+module RepoSetup
+  # The audit's command line: reads the options, builds the objects, runs the
+  # audit, and turns what goes wrong into a message on `err` and an exit
+  # status. Every command runs through a runner that sends no write.
+  class AuditCli
+    CLEAN = 0
+    DRIFTED = 1
+    USAGE = 2
+
+    def initialize(argv, help:, default_config:, default_projects:, out: $stdout, err: $stderr,
+                   runner: CommandRunner.new)
+      @argv = argv
+      @help = help
+      @default_config = default_config
+      @default_projects = default_projects
+      @out = out
+      @err = err
+      @runner = runner
+    end
+
+    def run
+      options = parse
+      return CLEAN if options[:help]
+
+      result = audit(options).call
+      @out.puts result.lines
+      result.drifted ? DRIFTED : CLEAN
+    rescue OptionParser::ParseError, UsageError, ConfigError => error
+      @err.puts "#{error.message}\nRun with --help for usage."
+      USAGE
+    rescue CommandFailed => error
+      @err.puts error.message
+      DRIFTED
+    end
+
+    private
+
+    def parse
+      options = { gh: ["gh"], config: @default_config, help: false }
+      rest = parser(options).parse(@argv)
+      return options if options[:help]
+
+      options.merge(files: rest.empty? ? Dir[File.join(@default_projects, "*.yml")].sort : rest)
+    end
+
+    def parser(options)
+      OptionParser.new do |o|
+        o.on("--config FILE") { |file| options[:config] = file }
+        o.on("--gh COMMAND") { |command| options[:gh] = Shellwords.split(command) }
+        o.on("-h", "--help") do
+          options[:help] = true
+          @out.puts @help
+        end
+      end
+    end
+
+    def audit(options)
+      raise UsageError, "no project files: give some, or put them in #{@default_projects}" if options[:files].empty?
+
+      config = SiteConfig.load(options[:config])
+      Audit.new(projects: options[:files].map { |file| ProjectConfig.load(file) },
+                wanted_collaborators: config.collaborators, gh: options[:gh],
+                runner: DryRunRunner.new(@runner, StringIO.new))
+    end
+  end
+end

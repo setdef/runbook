@@ -27,4 +27,12 @@ class RepoSetupManPageTest < Minitest::Test
     assert_includes page, "forum part"
     %w[--discussions --forum-category --public --private --description].each { |option| refute_includes page, option }
   end
+
+  def test_the_audit_script_has_a_man_page_that_says_it_changes_nothing
+    script = File.expand_path("../audit/audit.rb", __dir__)
+
+    page = RepoSetup::ManPage.new(script).to_s
+    assert_includes page, "EXIT STATUS"
+    assert_includes page, "changes nothing"
+  end
 end

@@ -9,6 +9,7 @@ require "fileutils"
 # ones sent with write: true.
 class FakeMachine
   attr_reader :commands, :writes, :repositories, :remotes
+  attr_accessor :user
 
   ROLE_NAMES = { "pull" => "read", "push" => "write" }.freeze
 
