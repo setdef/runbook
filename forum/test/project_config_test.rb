@@ -40,4 +40,16 @@ class ProjectConfigTest < Minitest::Test
     error = assert_raises(ForumSetup::ConfigError) { ForumSetup::ProjectConfig.load(path("widget.yml")) }
     assert_includes error.message, "forum.slug"
   end
+
+  def test_the_discourse_git_patches_category_is_complete_and_its_texts_give_the_email_address
+    file = File.expand_path("../../projects/discourse-git-patches.yml", __dir__)
+    config = ForumSetup::ProjectConfig.load(file)
+
+    assert_equal %w[discourse-git-patches discourse-git-patches 3D7BFD FFFFFF emoji page_facing_up],
+                 [config.name, config.slug, config.color, config.text_color, config.style, config.emoji]
+    assert_match(/\AThis is the community home of discourse-git-patches\./, config.about)
+    assert_includes config.about, "replies+discourse-git-patches@forum.setdef.com"
+    assert_includes config.about, "https://github.com/setdef/discourse-git-patches"
+    assert_includes config.template, "/admin"
+  end
 end

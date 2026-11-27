@@ -30,4 +30,14 @@ class ProjectsTest < Minitest::Test
     refute_nil project.description
     assert_nil project.forum_slug
   end
+
+  def test_discourse_git_patches_is_public_with_a_description_and_a_forum_category
+    project = RepoSetup::ProjectConfig.load(File.join(PROJECTS, "discourse-git-patches.yml"))
+
+    assert_equal "setdef/discourse-git-patches", project.repository.to_s
+    assert_equal "public", project.visibility
+    assert_equal "A Discourse plugin that shows patches sent with git send-email as readable diffs, with a download for git am",
+                 project.description
+    assert_equal "discourse-git-patches", project.forum_slug
+  end
 end

@@ -1,0 +1,14 @@
+github:
+  repository: setdef/discourse-git-patches
+  visibility: public
+  description: A Discourse plugin that shows patches sent with git send-email as readable diffs, with a download for git am
+
+forum:
+  name: discourse-git-patches
+  slug: discourse-git-patches
+  color: 3D7BFD
+  text_color: FFFFFF
+  style: emoji
+  emoji: page_facing_up
+  about: discourse-git-patches/about.md
+  template: discourse-git-patches/template.md
