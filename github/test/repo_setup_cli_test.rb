@@ -22,7 +22,7 @@ class RepoSetupCliTest < Minitest::Test
   end
 
   # Writes the site config, with the folder of the widget project appended.
-  def write_config(yaml, folders: "local_folders:\n  #{SLUG}: #{File.join(@home, 'Developer', 'setdef', 'widget')}\n")
+  def write_config(yaml, folders: "local_folders:\n  #{SLUG}: #{File.join(@home, 'code', 'setdef', 'widget')}\n")
     File.write(@config, "#{yaml}#{folders}")
   end
 
@@ -42,7 +42,7 @@ class RepoSetupCliTest < Minitest::Test
   end
 
   def repo = @machine.repositories.fetch(SLUG)
-  def folder = File.join(@home, "Developer", "setdef", "widget")
+  def folder = File.join(@home, "code", "setdef", "widget")
 
   def test_creates_a_missing_public_repository_and_applies_every_setting
     write_project(description: "A widget", forum: true)

@@ -48,7 +48,7 @@ class RepoSetupAuditTest < Minitest::Test
                                   out: @out, err: @err, runner: machine).run
   end
 
-  def folder(name) = File.join(@home, "Developer", "setdef", name)
+  def folder(name) = File.join(@home, "code", "setdef", name)
 
   def clone(name, branch)
     FileUtils.mkdir_p(File.join(folder(name), ".git"))
@@ -87,7 +87,7 @@ class RepoSetupAuditTest < Minitest::Test
   def test_the_local_root_gives_a_folder_to_a_project_the_map_does_not_list
     project("widget")
     tidy("widget")
-    File.write(@config, "#{CONFIG}local_root: #{@home}/Developer\n")
+    File.write(@config, "#{CONFIG}local_root: #{@home}/code\n")
     clone_without_config("widget", "main")
 
     assert_equal 1, run_audit
