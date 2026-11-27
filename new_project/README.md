@@ -41,7 +41,7 @@ The examples set up a project named Widget, with the repository `setdef/widget` 
 
 3. For a project with a `forum` part, create the category with [Setting up a project's category on a Discourse forum](../forum/new_project_setup/README.md), through step 4 of its "Set up the category".
 
-4. Make the first commit in the clone, push `trunk`, and run the repository script again, so that it makes `trunk` the default branch (steps 5 and 6 of [Set up the repository](../github/new_repo_setup/README.md#set-up-the-repository)).
+4. Make the first commit in the clone, push `trunk`, and run the repository script again, so that it makes `trunk` the default branch (steps 5 and 6 of [Set up the repository](../github/new_repo_setup/README.md#set-up-the-repository)). The push needs the commit first. Before the commit, check that `git status` lists no file that mustn't be public, and put the private files that a project keeps beside its code in `.git/info/exclude`.
 
 5. For a project with a `forum` part, send a test patch from the clone to the category, and apply it (steps 5 and 6 of [Set up the category](../forum/new_project_setup/README.md#set-up-the-category)).
 

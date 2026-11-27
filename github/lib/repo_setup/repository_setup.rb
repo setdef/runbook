@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "shellwords"
 require_relative "local_repository"
 require_relative "private_vulnerability_reporting"
 require_relative "report"
@@ -170,9 +171,26 @@ module RepoSetup
         change_default_branch
         @report.changed("made #{TRUNK} the default branch")
       else
-        @report.todo("Push #{TRUNK} (git push -u origin #{TRUNK}), then run new_repo_setup.rb again to make it " \
-                     "the default branch#{" instead of #{repo['default_branch']}" if repo['default_branch']}.", drift: true)
+        @report.todo(push_step(repo["default_branch"]), drift: true)
       end
+    end
+
+    # What to do before the default branch can change. A folder that has no
+    # commit on trunk needs the first commit before the push, and the folder
+    # may hold files that must not be public, so the step says to look first.
+    def push_step(default_branch)
+      instead = " instead of #{default_branch}" if default_branch
+      return "Push #{TRUNK} (git push -u origin #{TRUNK}), then run new_repo_setup.rb again to make it " \
+             "the default branch#{instead}." if @path.nil? || commit_on_trunk?
+
+      git = "git -C #{Shellwords.escape(@path)}"
+      "Make the first commit, then push #{TRUNK}, then run new_repo_setup.rb again to make it the default " \
+        "branch#{instead}. First check that #{git} status lists no file that mustn't be public. Then run: " \
+        "#{git} add -A, #{git} commit -m \"chore: first commit\", #{git} push -u origin #{TRUNK}"
+    end
+
+    def commit_on_trunk?
+      @runner.call(["git", "-C", @path, "rev-parse", "--verify", "--quiet", "refs/heads/#{TRUNK}"]).success?
     end
 
     def change_default_branch

@@ -504,11 +504,24 @@ class RepoSetupCliTest < Minitest::Test
                                  "github.yml, or remove them under Settings, Collaborators. new_repo_setup.rb removes no one."
   end
 
-  def test_the_push_to_do_names_the_script_to_run_again
+  def test_the_push_to_do_names_the_script_to_run_again_when_trunk_has_a_commit
+    @machine.with_commit(folder)
+
     run_cli
 
     assert_includes @out.string, "To do: Push trunk (git push -u origin trunk), then run new_repo_setup.rb again " \
                                  "to make it the default branch"
+  end
+
+  def test_the_push_to_do_asks_for_the_first_commit_when_trunk_has_none
+    run_cli
+
+    path = Shellwords.escape(folder)
+    assert_includes @out.string, "To do: Make the first commit, then push trunk, then run new_repo_setup.rb again " \
+                                 "to make it the default branch instead of main. First check that " \
+                                 "git -C #{path} status lists no file that mustn't be public. Then run: " \
+                                 "git -C #{path} add -A, git -C #{path} commit -m \"chore: first commit\", " \
+                                 "git -C #{path} push -u origin trunk"
   end
 
   def test_a_project_file_with_no_github_part_exits_2

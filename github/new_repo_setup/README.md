@@ -88,7 +88,7 @@ The examples set up a public repository, `setdef/widget`, with its clone in `~/c
    Would change: set widget-bot to maintain (was none)
    Would change: ran git init -b trunk in /Users/you/code/setdef/widget
    Would change: set origin to git@github.com:setdef/widget.git
-   To do: Push trunk (git push -u origin trunk), then run new_repo_setup.rb again to make it the default branch.
+   To do: Make the first commit, then push trunk, then run new_repo_setup.rb again to make it the default branch. First check that git -C /Users/you/code/setdef/widget status lists no file that mustn't be public. Then run: git -C /Users/you/code/setdef/widget add -A, git -C /Users/you/code/setdef/widget commit -m "chore: first commit", git -C /Users/you/code/setdef/widget push -u origin trunk
    ```
    <!-- SPDX-SnippetEnd -->
 
@@ -108,7 +108,7 @@ The examples set up a public repository, `setdef/widget`, with its clone in `~/c
 
    It exits with status 0 when the repository is set up. It exits with 1 when a command fails, or when the clone's `origin` points at another repository, which it leaves alone. When step 4, 5, 6, or 7 of [What the script does](#what-the-script-does) fails, the script also prints the place in Settings to do it by hand. It exits with 2, and changes nothing, for bad usage, a bad site or project file, no folder for the clone, or `gh` signed in as an account that `github.yml` lists with a role below `admin`.
 
-5. Make the first commit in `~/code/setdef/widget`, with the repository's license and README, then push `trunk`:
+5. Make the first commit in `~/code/setdef/widget`, with the repository's license and README, then push `trunk`. `git push` has nothing to push until there is a commit. Before the commit, run `git status` and check that it lists no file that mustn't be public. Private files that a project keeps beside its code belong in `.git/info/exclude`, which Git reads like `.gitignore` but which no commit carries.
 
    <!--
    SPDX-SnippetBegin
@@ -116,6 +116,9 @@ The examples set up a public repository, `setdef/widget`, with its clone in `~/c
    SPDX-SnippetCopyrightText: 2026 setdef
    -->
    ```zsh
+   git -C ~/code/setdef/widget status
+   git -C ~/code/setdef/widget add -A
+   git -C ~/code/setdef/widget commit -m "chore: first commit"
    git -C ~/code/setdef/widget push -u origin trunk
    ```
    <!-- SPDX-SnippetEnd -->
@@ -308,7 +311,7 @@ gh api -X PATCH repos/setdef/widget -f default_branch=trunk
 ```
 <!-- SPDX-SnippetEnd -->
 
-The script sends this call only when the default branch isn't `trunk` and `gh api repos/setdef/widget/branches/trunk` finds the branch. Without a `trunk` branch, it prints the "To do" line that says to push `trunk`. GitHub's page on changing the default branch says the repository "must have more than one branch", and that an organization's rulesets can require an organization administrator ([Changing the default branch](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-branches-in-your-repository/changing-the-default-branch)). When the call fails, the script prints the place in the web interface: Settings, then "Default branch". To have new repositories in an organization start on `trunk`, an organization owner can set the organization's default branch name ([Managing the default branch name for repositories in your organization](https://docs.github.com/en/organizations/managing-organization-settings/managing-the-default-branch-name-for-repositories-in-your-organization)).
+The script sends this call only when the default branch isn't `trunk` and `gh api repos/setdef/widget/branches/trunk` finds the branch. Without a `trunk` branch, it prints the "To do" line that says to push `trunk`. When the local clone has no commit on `trunk` either, the line says to make the first commit before the push, with the commands, and to check first that `git status` lists no file that mustn't be public. GitHub's page on changing the default branch says the repository "must have more than one branch", and that an organization's rulesets can require an organization administrator ([Changing the default branch](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-branches-in-your-repository/changing-the-default-branch)). When the call fails, the script prints the place in the web interface: Settings, then "Default branch". To have new repositories in an organization start on `trunk`, an organization owner can set the organization's default branch name ([Managing the default branch name for repositories in your organization](https://docs.github.com/en/organizations/managing-organization-settings/managing-the-default-branch-name-for-repositories-in-your-organization)).
 
 #### 7. Set the collaborators' roles
 
