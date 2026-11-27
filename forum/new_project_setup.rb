@@ -39,9 +39,9 @@
 #                     variable's name), address_pattern.
 #
 #     The API key is an admin key made in Admin > Advanced > API keys. With
-#     op_reference, which is a 1Password reference written VAULT/ITEM/FIELD,
-#     the script runs `op read` on the reference, with the op URL scheme
-#     in front, and without a shell.
+#     op_reference, which is a 1Password secret reference written
+#     op://VAULT/ITEM/FIELD, the script runs `op read` on it, without a
+#     shell.
 #     The key goes only in the Api-Key request header. The script never
 #     prints it, and puts it in no process's arguments.
 #

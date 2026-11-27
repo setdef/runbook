@@ -8,9 +8,9 @@ api_user: admin
 
 # Where to get the API key. Give exactly one of these.
 api_key:
-  # A 1Password secret reference, written as VAULT/ITEM/FIELD. The script
-  # runs `op read` on it.
-  op_reference: Vault/Item name/credential
+  # A 1Password secret reference, written op://VAULT/ITEM/FIELD. The
+  # script runs `op read` on it.
+  op_reference: op://VAULT/ITEM/FIELD
   # The name of an environment variable that holds the key.
   # env: FORUM_API_KEY
 

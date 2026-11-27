@@ -23,7 +23,7 @@ The examples use a project named Widget, with the slug `widget`, on the forum `f
    address_pattern: replies+%{slug}@forum.example.com
    ```
 
-   Under `api_key`, give `env` (the name of an environment variable that holds the key) or `op_reference` (a 1Password reference written `VAULT/ITEM/FIELD`, which the script reads by running `op read`). The key goes only in request headers. The script never prints it and puts it in no process's arguments.
+   Under `api_key`, give `env` (the name of an environment variable that holds the key) or `op_reference` (a 1Password secret reference written `op://VAULT/ITEM/FIELD`, which the script reads by running `op read`). The key goes only in request headers. The script never prints it and puts it in no process's arguments.
 
 2. Write the project's files in `forum/projects/`. The YAML file describes the project; its `about` and `template` entries give the paths of two Markdown files, relative to the folder of the YAML file. `forum/projects/crosslint.yml` is an example:
 

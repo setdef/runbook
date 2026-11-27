@@ -6,7 +6,7 @@ require_relative "config_error"
 module ForumSetup
   # The forum: its URL, the user who made the API key, where to get the
   # key, and the pattern of a category's incoming address.
-  OP_SCHEME = "op"
+  OP_PREFIX = "op://"
 
   SiteConfig = Data.define(:url, :api_user, :key_command, :key_env, :address_pattern) do
     def self.load(path)
@@ -24,11 +24,11 @@ module ForumSetup
       key = data["api_key"]
       raise ConfigError, "#{path}: api_key must have op_reference or env" unless key.is_a?(Hash)
 
-      reference = key["op_reference"]
+      reference = op_reference(key["op_reference"], path)
       {
         url: required(data, "url", path).chomp("/"),
         api_user: required(data, "api_user", path),
-        key_command: reference ? ["op", "read", "#{OP_SCHEME}://#{reference}"] : nil,
+        key_command: reference ? ["op", "read", reference] : nil,
         key_env: key["env"],
         address_pattern: required(data, "address_pattern", path)
       }.tap { |f| exactly_one_key_source!(f, path) }
@@ -39,6 +39,12 @@ module ForumSetup
       raise ConfigError, "#{path}: missing #{name}" unless value.is_a?(String) && !value.empty?
 
       value
+    end
+
+    def self.op_reference(reference, path)
+      return reference if reference.nil? || (reference.is_a?(String) && reference.start_with?(OP_PREFIX))
+
+      raise ConfigError, "#{path}: op_reference must be a secret reference such as op://VAULT/ITEM/FIELD"
     end
 
     def self.exactly_one_key_source!(fields, path)

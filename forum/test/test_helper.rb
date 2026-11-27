@@ -10,8 +10,6 @@ require "json"
 require "forum_setup"
 require_relative "fake_discourse"
 
-OP = "op"
-
 # Writes config files into a temporary folder for one test.
 module ConfigFiles
   SITE = <<~YAML

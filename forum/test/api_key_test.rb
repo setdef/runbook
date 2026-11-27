@@ -15,15 +15,15 @@ class ApiKeyTest < Minitest::Test
   def test_runs_the_command_as_an_argument_array_and_strips_its_output
     seen = nil
     runner = ->(argv) { seen = argv; ["abc\n", true] }
-    config = site(key_env: nil, key_command: ["op", "read", "#{OP}://V/I/f"])
+    config = site(key_env: nil, key_command: ["op", "read", "op://V/I/f"])
 
     assert_equal "abc", ForumSetup::ApiKey.new(config, runner: runner).value
-    assert_equal ["op", "read", "#{OP}://V/I/f"], seen
+    assert_equal ["op", "read", "op://V/I/f"], seen
   end
 
   def test_a_failing_command_is_a_config_error_that_does_not_echo_its_output
     runner = ->(_argv) { ["leaked-secret", false] }
-    config = site(key_env: nil, key_command: ["op", "read", "#{OP}://V/I/f"])
+    config = site(key_env: nil, key_command: ["op", "read", "op://V/I/f"])
 
     error = assert_raises(ForumSetup::ConfigError) { ForumSetup::ApiKey.new(config, runner: runner).value }
     refute_includes error.message, "leaked-secret"
