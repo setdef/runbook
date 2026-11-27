@@ -2,3 +2,13 @@ github:
   repository: setdef/Cutter
   visibility: public
   description: Reusable GitHub Actions workflows that keep a project's trunk green and release it from tags on commits its CI has passed
+
+forum:
+  name: Cutter
+  slug: cutter
+  color: "7A3E9D"
+  text_color: "FFFFFF"
+  style: emoji
+  emoji: scissors
+  about: cutter/about.md
+  template: cutter/template.md

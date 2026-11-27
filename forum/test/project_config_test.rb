@@ -52,4 +52,16 @@ class ProjectConfigTest < Minitest::Test
     assert_includes config.about, "https://github.com/setdef/discourse-git-patches"
     assert_includes config.template, "/admin"
   end
+
+  def test_the_cutter_category_is_complete_and_its_texts_give_the_email_address
+    file = File.expand_path("../../projects/cutter.yml", __dir__)
+    config = ForumSetup::ProjectConfig.load(file)
+
+    assert_equal %w[Cutter cutter 7A3E9D FFFFFF emoji scissors],
+                 [config.name, config.slug, config.color, config.text_color, config.style, config.emoji]
+    assert_match(/\AThis is the community home of Cutter\./, config.about)
+    assert_includes config.about, "replies+cutter@forum.setdef.com"
+    assert_includes config.about, "https://github.com/setdef/Cutter"
+    assert_includes config.template, "workflow"
+  end
 end
