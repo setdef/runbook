@@ -315,7 +315,7 @@ It prints the category's id. Discourse also makes an "About the Widget category"
 
 #### 2. Set the topic template and the incoming address
 
-The script first compares the category's settings with the files. `GET /c/widget/show.json`, made with an admin key, answers with the category's `topic_template`, `email_in`, and `email_in_allow_strangers`. The script sends only the settings that differ. It compares the incoming address after trimming it and making it lower case, since Discourse saves it that way ([`Category#downcase_email`](https://github.com/discourse/discourse/blob/main/app/models/category.rb)). It compares the topic template as it is.
+The script first compares the category's settings with the files. `GET /c/widget/show.json`, made with an admin key, answers with the category's `topic_template`, `email_in`, and `email_in_allow_strangers`. The script sends only the settings that differ. It compares the incoming address after trimming it and making it lower case, since Discourse saves it that way ([`Category#downcase_email`](https://github.com/discourse/discourse/blob/main/app/models/category.rb)). It compares the topic template as it is, except that a category with no template (`null`) and one with an empty template (`""`) are the same, since Discourse saves an empty one as it is. A project whose `template.md` is empty therefore gets "Already" for a category with no template.
 
 To send them, build the request's body from the template file with `jq`, which escapes the text, then send it, with the category's id in place of `ID`:
 

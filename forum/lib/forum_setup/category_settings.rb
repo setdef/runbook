@@ -12,7 +12,10 @@ module ForumSetup
     def initialize(site:, project:)
       address = site.address_for(project.slug)
       @all = [
-        Setting.new(key: :topic_template, wanted: project.template, normalize: :itself.to_proc,
+        # A category with no template has a null one, and Discourse stores an
+        # empty one as an empty string, so a missing template and an empty one
+        # are the same.
+        Setting.new(key: :topic_template, wanted: project.template, normalize: :to_s.to_proc,
                     already: "the topic template is right", changed: "set the topic template"),
         # Discourse strips and downcases an incoming address when it saves it.
         Setting.new(key: :email_in, wanted: address, normalize: ->(value) { value.to_s.strip.downcase },

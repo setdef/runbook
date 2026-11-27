@@ -120,6 +120,39 @@ class CliTest < Minitest::Test
     REPORT
   end
 
+  def test_a_missing_template_and_an_empty_one_are_the_same_so_nothing_is_sent
+    write("widget/template.md", "")
+    @forum.with_category("widget", "topic_template" => nil, "email_in" => "replies+widget@forum.example.com",
+                                   "email_in_allow_strangers" => true, topic_raw: "About \"Widget\"\n\nSecond paragraph.")
+
+    assert_equal 0, run_cli(path("widget.yml"))
+
+    assert_includes @out.string, "Already: the topic template is right\n"
+    assert_equal ["GET /c/widget/show.json", "GET /t/#{topic_id}.json", "GET /posts/#{@forum.posts[topic_id][:id]}.json"],
+                 @forum.verbs
+  end
+
+  def test_an_empty_template_is_the_same_as_a_stored_empty_one
+    write("widget/template.md", "")
+    @forum.with_category("widget", "topic_template" => "", "email_in" => "replies+widget@forum.example.com",
+                                   "email_in_allow_strangers" => true)
+
+    run_cli(path("widget.yml"))
+
+    assert_includes @out.string, "Already: the topic template is right\n"
+  end
+
+  def test_an_empty_template_clears_a_template_the_forum_has
+    write("widget/template.md", "")
+    @forum.with_category("widget", "topic_template" => "old", "email_in" => "replies+widget@forum.example.com",
+                                   "email_in_allow_strangers" => true)
+
+    run_cli(path("widget.yml"))
+
+    assert_includes @out.string, "Changed: set the topic template\n"
+    assert_equal({ "topic_template" => "" }, JSON.parse(@forum.requests.find { |r| r.verb == "PUT" }.body))
+  end
+
   def test_a_dry_run_reports_what_it_would_change
     run_cli("--dry-run", path("widget.yml"))
 
