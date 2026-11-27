@@ -1,6 +1,6 @@
 # Setting up a new project
 
-Set up a new setdef project: a repository on GitHub and, when the project takes its patches and questions on the forum, a category on the forum. The scripts of two runbooks do the setting up, and both read one project file that describes the project. This runbook lists the order to run them in.
+Set up a new setdef project: a repository on GitHub and, when the project takes its patches and questions on the forum, a category on the forum. setdef starts every project the same way, so that its collaborators find the same settings in each repository, people outside the project always have somewhere to ask a question, and the audit can check every project against the same settings. The scripts of two runbooks do the setting up, and both read one project file that describes the project. This runbook lists the order to run them in, and why.
 
 The examples set up a project named Widget, with the repository `setdef/widget` and the forum category `widget`. Run every command from the root of this repository.
 
