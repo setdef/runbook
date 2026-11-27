@@ -24,7 +24,7 @@ class ManPageTest < Minitest::Test
   end
 
   def test_the_real_script_has_a_man_page
-    script = File.expand_path("../new_project_setup.rb", __dir__)
+    script = File.expand_path("../new_project_setup/new_project_setup.rb", __dir__)
 
     assert_includes ForumSetup::ManPage.new(script).to_s, "EXIT STATUS"
   end

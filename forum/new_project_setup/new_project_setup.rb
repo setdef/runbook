@@ -2,11 +2,11 @@
 # frozen_string_literal: true
 
 # ======================================================================
-# new_project_setup.rb - Set up a project's category on a Discourse forum
+# new_project_setup - Set up a project's category on a Discourse forum
 # ======================================================================
 #
 # SYNOPSIS
-#     ruby new_project_setup.rb [OPTIONS] PROJECT_FILE
+#     ruby forum/new_project_setup/new_project_setup.rb [OPTIONS] PROJECT_FILE
 #
 # DESCRIPTION
 #     Brings the project's forum category to the state its files describe:
@@ -30,11 +30,11 @@
 #     https://meta.discourse.org/t/configuring-incoming-email-to-create-category-topics-or-group-messages/380577
 #
 # FILES
-#     PROJECT_FILE    YAML, one per project (see projects/crosslint.yml):
+#     PROJECT_FILE    YAML, one per project (see forum/projects/crosslint.yml):
 #                     name, slug, color, text_color, style, emoji (optional),
 #                     about and template (Markdown files, named relative to
 #                     the folder of PROJECT_FILE).
-#     forum.yml       The site file (see forum.example.yml): url, api_user,
+#     forum.yml       The site file (see forum/forum.example.yml): url, api_user,
 #                     api_key (op_reference, or env: an environment
 #                     variable's name), address_pattern.
 #
@@ -51,7 +51,8 @@
 #                       category exists, so it never prints the POST, and
 #                       it shows CATEGORY_ID, TOPIC_ID, and POST_ID where
 #                       the forum would give ids.
-#     --site FILE       The site file (default: forum.yml beside this script)
+#     --site FILE       The site file (default: forum.yml in the folder
+#                       above this script's)
 #     -h, --help        Print this page
 #
 # EXIT STATUS
@@ -61,14 +62,14 @@
 #     2    Bad usage or a bad config file
 #
 # EXAMPLES
-#     ruby new_project_setup.rb --dry-run projects/crosslint.yml
-#     ruby new_project_setup.rb projects/crosslint.yml
+#     ruby forum/new_project_setup/new_project_setup.rb --dry-run forum/projects/crosslint.yml
+#     ruby forum/new_project_setup/new_project_setup.rb forum/projects/crosslint.yml
 # ======================================================================
 
-require_relative "lib/forum_setup"
+require_relative "../lib/forum_setup"
 
 exit ForumSetup::Cli.new(
   ARGV,
-  default_site: File.join(__dir__, "forum.yml"),
+  default_site: File.join(__dir__, "..", "forum.yml"),
   help: ForumSetup::ManPage.new(__FILE__).to_s
 ).run

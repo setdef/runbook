@@ -1,6 +1,6 @@
 # Setting up a project's category on a Discourse forum
 
-Give each project a category on a Discourse forum, where people outside the project ask questions, report problems, and send patches by email. This runbook is for a Discourse admin. Run `forum/new_project_setup.rb` to do it, or follow the API calls under "What the script does" to do it by hand or to see what the script changes.
+Give each project a category on a Discourse forum, where people outside the project ask questions, report problems, and send patches by email. This runbook is for a Discourse admin. Run `forum/new_project_setup/new_project_setup.rb` to do it, or follow the API calls under "What the script does" to do it by hand or to see what the script changes.
 
 The examples use a project named Widget, with the slug `widget`, on the forum `forum.example.com`.
 
@@ -44,7 +44,7 @@ The examples use a project named Widget, with the slug `widget`, on the forum `f
 
    ```zsh
    export FORUM_API_KEY=...   # skip this when api_key names an op_reference
-   ruby forum/new_project_setup.rb --dry-run forum/projects/crosslint.yml
+   ruby forum/new_project_setup/new_project_setup.rb --dry-run forum/projects/crosslint.yml
    ```
 
    A dry run answers the lookups itself, as though the category exists, so it never prints the `POST`, and it shows `CATEGORY_ID`, `TOPIC_ID`, and `POST_ID` where the forum would give ids.
@@ -52,12 +52,12 @@ The examples use a project named Widget, with the slug `widget`, on the forum `f
 4. Run it:
 
    ```zsh
-   ruby forum/new_project_setup.rb forum/projects/crosslint.yml
+   ruby forum/new_project_setup/new_project_setup.rb forum/projects/crosslint.yml
    ```
 
    The script says on standard error what it is about to do before each request. Each request has a time limit of 30 seconds. Running it again gives the same result: it creates the category only when none has the slug, so edit the project's files and run it again to change the template, the description, or the incoming address.
 
-`ruby forum/new_project_setup.rb --help` prints the script's manual. It exits with 0 on success, 1 when a request fails (it prints the HTTP status and the `errors` Discourse gave), and 2 for bad usage or a bad config file. The script does not set the category's color, name, or emoji after creating it, and it changes none of the forum's site settings. Change those in the admin interface.
+`ruby forum/new_project_setup/new_project_setup.rb --help` prints the script's manual. It exits with 0 on success, 1 when a request fails (it prints the HTTP status and the `errors` Discourse gave), and 2 for bad usage or a bad config file. The script does not set the category's color, name, or emoji after creating it, and it changes none of the forum's site settings. Change those in the admin interface.
 
 ## How email reaches a category
 
