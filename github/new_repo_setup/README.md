@@ -63,7 +63,7 @@ The examples set up a public repository, `setdef/widget`, with its clone in `~/c
    ```
    <!-- SPDX-SnippetEnd -->
 
-   A dry run runs the commands that only read, and prints each command that would change something after "Would run", with its input. Then it prints the report, with each change worded as "Would change". For a repository that doesn't exist yet:
+   A dry run runs the commands that only read, and prints each command that would change something after "Would run". Then it prints the report, with each change worded as "Would change". For a repository that doesn't exist yet:
 
    <!--
    SPDX-SnippetBegin
@@ -72,12 +72,9 @@ The examples set up a public repository, `setdef/widget`, with its clone in `~/c
    -->
    ```text
    Would run: gh repo create setdef/widget --public --description A\ widget
-   Would run: gh api -X PATCH repos/setdef/widget --input -
-     input: {"has_wiki":false,"has_projects":false,"has_pull_requests":false}
-   Would run: gh api graphql --input -
-     input: {"query":"mutation($input: UpdateRepositoryInput!) { updateRepository(input: $input) { clientMutationId } }","variables":{"input":{"repositoryId":"REPOSITORY_ID","issueCreationPolicy":"COLLABORATORS_ONLY","hasDiscussionsEnabled":false}}}
-   Would run: gh api -X PUT repos/setdef/widget/collaborators/widget-bot --input -
-     input: {"permission":"maintain"}
+   Would run: gh api -X PATCH repos/setdef/widget -F has_wiki\=false -F has_projects\=false -F has_pull_requests\=false
+   Would run: gh api graphql -f query\=mutation\(\$input:\ UpdateRepositoryInput\!\)\ \{\ updateRepository\(input:\ \$input\)\ \{\ clientMutationId\ \}\ \} -f input\[repositoryId\]\=REPOSITORY_ID -f input\[issueCreationPolicy\]\=COLLABORATORS_ONLY -F input\[hasDiscussionsEnabled\]\=false
+   Would run: gh api -X PUT repos/setdef/widget/collaborators/widget-bot -f permission\=maintain
    Would run: git init -b trunk /Users/you/code/setdef/widget
    Would run: git -C /Users/you/code/setdef/widget remote add origin git@github.com:setdef/widget.git
    Would change: created setdef/widget (public) with the description "A widget"
@@ -190,7 +187,7 @@ The check runs in a dry run too. It ignores letter case, as GitHub does in accou
 
 ### What the script does
 
-Each step is one `gh`, `git`, or `curl` command, here in the form to type by hand. The script runs each as an argument array, without a shell, gives each command the standard input of the terminal you ran the script from, and hands `gh api` its JSON fields in a temporary file.
+Each step is one `gh`, `git`, or `curl` command, here in the form to type by hand. The script runs each as an argument array, without a shell, gives each command the standard input of the terminal you ran the script from, and gives `gh api` each setting as a field: `-f key=value` for a string, and `-F key=value` for `true`, `false`, and numbers, which `-F` turns into JSON values ([`gh api`](https://cli.github.com/manual/gh_api)). It sends no body on standard input.
 
 #### 1. Check who is signed in
 
@@ -265,16 +262,15 @@ SPDX-SnippetCopyrightText: 2026 setdef
 gh api graphql -f query='
   query { repository(owner: "setdef", name: "widget") { id issueCreationPolicy hasDiscussionsEnabled } }'
 
-gh api graphql -f id=REPOSITORY_ID -f query='
-  mutation($id: ID!) {
-    updateRepository(input: {repositoryId: $id, issueCreationPolicy: COLLABORATORS_ONLY, hasDiscussionsEnabled: false}) {
-      clientMutationId
-    }
-  }'
+gh api graphql \
+  -f query='mutation($input: UpdateRepositoryInput!) { updateRepository(input: $input) { clientMutationId } }' \
+  -f 'input[repositoryId]=REPOSITORY_ID' \
+  -f 'input[issueCreationPolicy]=COLLABORATORS_ONLY' \
+  -F 'input[hasDiscussionsEnabled]=false'
 ```
 <!-- SPDX-SnippetEnd -->
 
-`REPOSITORY_ID` is the `id` from the first call. The script reads the repository's id and its Discussions setting from REST, and sends only the values that differ. In the web interface, the issue setting is under Settings, Features, Issues, "Creation allowed by: Collaborators only" ([Restrict issue creation to collaborators only](https://github.blog/changelog/2026-06-29-restrict-issue-creation-to-collaborators-only/), [Disabling issues](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/disabling-issues)). When the mutation fails, the script prints that place, and the Discussions setting to choose.
+`REPOSITORY_ID` is the `id` from the first call. For GraphQL, `gh api` reads "all fields other than `query` and `operationName`" as variables, and `input[key]=value` nests a field under `input`. The script reads the repository's id and its Discussions setting from REST, and sends only the values that differ. In the web interface, the issue setting is under Settings, Features, Issues, "Creation allowed by: Collaborators only" ([Restrict issue creation to collaborators only](https://github.blog/changelog/2026-06-29-restrict-issue-creation-to-collaborators-only/), [Disabling issues](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/disabling-issues)). When the mutation fails, the script prints that place, and the Discussions setting to choose.
 
 The setting has no expiry. People without write access can't create issues from the Issues tab, comments, Discussions, Projects, or Copilot. It limits creating issues, and the sources in this step say nothing about commenting on an existing issue. In an organization's repository, collaborators are people with the triage, write, maintain, or admin role ([the changelog entry of 3 August 2026](https://github.blog/changelog/2026-08-03-triage-role-can-bypass-issue-creation-restrictions/) adds triage; GitHub's pages on pull requests and on issues differ on whether the list includes it). In a personal repository, a collaborator is anyone invited to it.
 
@@ -304,7 +300,7 @@ SPDX-SnippetCopyrightText: 2026 setdef
 ```zsh
 gh api repos/setdef/widget/collaborators/widget-bot/permission --jq .role_name
 
-echo '{"permission":"maintain"}' | gh api -X PUT repos/setdef/widget/collaborators/widget-bot --input -
+gh api -X PUT repos/setdef/widget/collaborators/widget-bot -f permission=maintain
 ```
 <!-- SPDX-SnippetEnd -->
 

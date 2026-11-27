@@ -11,9 +11,9 @@ module RepoSetup
       @err = err
     end
 
-    def call(argv, stdin: nil, write: false)
+    def call(argv, write: false)
       @err.puts "About to run: #{Shellwords.join(argv)}" if write
-      @inner.call(argv, stdin: stdin, write: write)
+      @inner.call(argv, write: write)
     end
   end
 end

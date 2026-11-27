@@ -416,6 +416,18 @@ class RepoSetupCliTest < Minitest::Test
     assert_includes @out.string, "COLLABORATORS_ONLY"
   end
 
+  def test_the_script_sends_each_setting_as_a_gh_api_field
+    assert_equal 0, run_cli
+
+    assert_equal [
+      %w[gh repo create setdef/widget --public],
+      %w[gh api -X PATCH repos/setdef/widget -F has_wiki=false -F has_projects=false],
+      ["gh", "api", "graphql", "-f", "query=#{RepoSetup::Github::UPDATE_REPOSITORY}", "-f", "input[repositoryId]=R_1",
+       "-f", "input[issueCreationPolicy]=COLLABORATORS_ONLY", "-F", "input[hasDiscussionsEnabled]=true"],
+      %w[gh api -X PUT repos/setdef/widget/collaborators/widget-bot -f permission=maintain]
+    ], @machine.writes.first(4)
+  end
+
   def test_dry_run_on_an_existing_repository_prints_the_changes_only
     write_project(forum: true)
     @machine.with_repository(SLUG, "has_wiki" => false, "has_projects" => false, "has_pull_requests" => false)
@@ -462,7 +474,7 @@ class RepoSetupCliTest < Minitest::Test
   end
 
   def test_a_failing_issue_policy_update_prints_the_web_ui_step_and_exits_1
-    @machine.fail_with(["gh", "api", "graphql", "--input", "-"], "GraphQL: not available")
+    @machine.fail_with(["gh", "api", "graphql"], "GraphQL: not available")
 
     assert_equal 1, run_cli
 
@@ -471,7 +483,7 @@ class RepoSetupCliTest < Minitest::Test
   end
 
   def test_the_by_hand_step_for_a_failed_graphql_update_says_how_to_set_discussions
-    @machine.fail_with(["gh", "api", "graphql", "--input", "-"], "GraphQL: not available")
+    @machine.fail_with(["gh", "api", "graphql"], "GraphQL: not available")
     assert_equal 1, run_cli
     assert_includes @err.string, "Do this by hand: In the repository's Settings, under Features, set Issues to " \
                                  "\"Creation allowed by: Collaborators only\", and turn Discussions on."

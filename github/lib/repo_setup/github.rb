@@ -8,6 +8,15 @@ module RepoSetup
   # argument array, so another command that takes the same arguments can
   # stand in for it. Raises CommandFailed when a call fails, except where a
   # missing repository or branch is an answer.
+  #
+  # Every request sends its settings as `gh api` fields, never as a body on
+  # standard input. A String goes with `-f key=value`, which sends it as is. A
+  # true, false, or Integer goes with `-F key=value`, which "converts" the
+  # literal values `true`, `false`, `null`, and integers "to appropriate JSON
+  # types". A nested Hash goes as `key[subkey]=value`. For GraphQL, "all fields
+  # other than `query` and `operationName` are interpreted as GraphQL
+  # variables" (https://cli.github.com/manual/gh_api, "Options" and the
+  # description of `-F/--field`).
   class Github
     UPDATE_REPOSITORY = "mutation($input: UpdateRepositoryInput!) { updateRepository(input: $input) { clientMutationId } }"
     READ_POLICY = "query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { issueCreationPolicy } }"
@@ -53,8 +62,7 @@ module RepoSetup
     # PUT /repos/ORG/NAME/collaborators/LOGIN. True when GitHub answers with an
     # invitation (201), false when it adds or changes the role at once (204).
     def set_collaborator_role(name, login, role)
-      result = run(["api", "-X", "PUT", "repos/#{name}/collaborators/#{login}", "--input", "-"],
-                   stdin: JSON.generate(permission: role), write: true)
+      result = run(["api", "-X", "PUT", "repos/#{name}/collaborators/#{login}", *fields(permission: role)], write: true)
       !result.stdout.strip.empty?
     end
 
@@ -72,7 +80,7 @@ module RepoSetup
 
     # PATCH /repos/ORG/NAME with the settings in `body`.
     def update_repository(name, body)
-      run(["api", "-X", "PATCH", "repos/#{name}", "--input", "-"], stdin: JSON.generate(body), write: true)
+      run(["api", "-X", "PATCH", "repos/#{name}", *fields(body)], write: true)
     end
 
     def branch?(name, branch)
@@ -81,28 +89,39 @@ module RepoSetup
 
     # "ALL" or "COLLABORATORS_ONLY". REST does not return it.
     def issue_creation_policy(name)
-      body = { query: READ_POLICY, variables: { owner: name.owner, name: name.name } }
-      graphql(body).dig("data", "repository", "issueCreationPolicy")
+      graphql(READ_POLICY, { owner: name.owner, name: name.name }).dig("data", "repository", "issueCreationPolicy")
     end
 
     # The GraphQL updateRepository mutation, for the settings REST can't change.
     def update_settings(repository_id, input)
-      graphql({ query: UPDATE_REPOSITORY, variables: { input: { repositoryId: repository_id }.merge(input) } }, write: true)
+      graphql(UPDATE_REPOSITORY, { input: { repositoryId: repository_id }.merge(input) }, write: true)
     end
 
     private
 
-    def graphql(body, write: false)
-      result = run(["api", "graphql", "--input", "-"], stdin: JSON.generate(body), write: write)
+    def graphql(query, variables, write: false)
+      result = run(["api", "graphql", "-f", "query=#{query}", *fields(variables)], write: write)
       answer = result.stdout.empty? ? {} : JSON.parse(result.stdout)
       raise CommandFailed, "GitHub's GraphQL API answered: #{answer['errors'].inspect}" if answer["errors"]
 
       answer
     end
 
-    def run(args, stdin: nil, write: false, missing_ok: false, forbidden_ok: false)
+    # `gh api` field flags for the settings in `values`, nested under `prefix`.
+    def fields(values, prefix = nil)
+      values.flat_map do |key, value|
+        name = prefix ? "#{prefix}[#{key}]" : key.to_s
+        case value
+        when Hash then fields(value, name)
+        when String then ["-f", "#{name}=#{value}"]
+        else ["-F", "#{name}=#{value}"]
+        end
+      end
+    end
+
+    def run(args, write: false, missing_ok: false, forbidden_ok: false)
       argv = [*@gh, *args]
-      result = @runner.call(argv, stdin: stdin, write: write)
+      result = @runner.call(argv, write: write)
       return result if result.success?
       return nil if missing_ok && result.stderr.include?("HTTP 404")
       return nil if forbidden_ok && result.stderr.include?("HTTP 403")

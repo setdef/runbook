@@ -3,7 +3,7 @@
 require "json"
 require "fileutils"
 
-# GitHub and Git, in memory. It is the runner port: `call(argv, stdin:, write:)`
+# GitHub and Git, in memory. It is the runner port: `call(argv, write:)`
 # returns a RepoSetup::CommandResult, answering the `gh` and `git` commands the
 # setup runs. `commands` lists every argument array it received, `writes` the
 # ones sent with write: true.
@@ -68,7 +68,7 @@ class FakeMachine
     @failures[prefix] = message
   end
 
-  def call(argv, stdin: nil, write: false)
+  def call(argv, write: false)
     @commands << argv
     @writes << argv if write
     prefix, message = @failures.find { |p, _| argv.first(p.size) == p }
@@ -76,7 +76,7 @@ class FakeMachine
 
     return curl(argv.last) if argv.first == "curl"
 
-    argv.first(@gh.size) == @gh ? gh(argv.drop(@gh.size), stdin) : git(argv.drop(1))
+    argv.first(@gh.size) == @gh ? gh(argv.drop(@gh.size)) : git(argv.drop(1))
   end
 
   def branch(slug, name)
@@ -92,19 +92,19 @@ class FakeMachine
       "issue_creation_policy" => "ALL", "branches" => [], "collaborators" => {}, "invitations" => {} }.merge(extra)
   end
 
-  def gh(args, stdin)
+  def gh(args)
     case args
     in ["api", "user", "--jq", ".login"] then done("#{@user}\n")
-    in ["api", "-X", "PUT", %r{\Arepos/(.+)/collaborators/([^/]+)\z}, "--input", "-"]
-      put_collaborator(Regexp.last_match(1), Regexp.last_match(2), JSON.parse(stdin).fetch("permission"))
+    in ["api", "-X", "PUT", %r{\Arepos/(.+)/collaborators/([^/]+)\z}, *fields]
+      put_collaborator(Regexp.last_match(1), Regexp.last_match(2), fields_hash(fields).fetch("permission"))
     in ["api", %r{\Arepos/(.+)/invitations\?per_page=100\z}] then list_invitations(Regexp.last_match(1))
     in ["api", %r{\Arepos/(.+)/collaborators/([^/]+)/permission\z}]
       show_permission(Regexp.last_match(1), Regexp.last_match(2))
     in ["api", %r{\Arepos/(.+)/collaborators\?affiliation=direct&per_page=100\z}]
       list_collaborators(Regexp.last_match(1))
     in ["repo", "create", slug, *flags] then create(slug, flags)
-    in ["api", "graphql", "--input", "-"] then graphql(JSON.parse(stdin))
-    in ["api", "-X", "PATCH", %r{\Arepos/(.+)\z}, "--input", "-"] then patch(Regexp.last_match(1), JSON.parse(stdin))
+    in ["api", "graphql", *fields] then graphql(fields_hash(fields))
+    in ["api", "-X", "PATCH", %r{\Arepos/(.+)\z}, *fields] then patch(Regexp.last_match(1), fields_hash(fields))
     in ["api", %r{\Arepos/(.+)/branches/(.+)\z}] then show_branch(Regexp.last_match(1), Regexp.last_match(2))
     in ["api", %r{\Arepos/(.+)\z}] then show(Regexp.last_match(1))
     else failed("unexpected gh #{args.inspect}")
@@ -167,8 +167,21 @@ class FakeMachine
     done(JSON.generate(@repositories[slug]))
   end
 
+  # What `gh api` sends for `-f key=value` (a string) and `-F key=value` (true,
+  # false, null, and integers become JSON values), with `key[sub]` nesting.
+  def fields_hash(fields)
+    fields.each_slice(2).with_object({}) do |(flag, pair), hash|
+      raise ArgumentError, "unexpected gh api flag #{flag}" unless %w[-f -F].include?(flag)
+
+      key, value = pair.split("=", 2)
+      value = JSON.parse(value) if flag == "-F" && value.match?(/\A(true|false|null|\d+)\z/)
+      path = key.scan(/[^\[\]]+/)
+      path[0..-2].reduce(hash) { |level, name| level[name] ||= {} }[path.last] = value
+    end
+  end
+
   def graphql(request)
-    variables = request.fetch("variables")
+    variables = request.fetch("variables", request.except("query"))
     if request.fetch("query").start_with?("mutation")
       apply_mutation(variables.fetch("input"))
     else

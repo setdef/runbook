@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "tempfile"
 require_relative "command_result"
 
 module RepoSetup
@@ -12,34 +11,18 @@ module RepoSetup
   # command which insists on a terminal (the maintainer's `gh` refuses a caller
   # with no terminal on standard input or output) sees the person's terminal.
   # Standard output and standard error are captured apart.
-  #
-  # `stdin`, when given, is data for the command. A pipe would hide the
-  # terminal, so the data reaches the command as a private temporary file
-  # instead, named by each argument that is exactly `-`, as in `--input -`.
   class CommandRunner
     def initialize(stdin: $stdin)
       @stdin = stdin
     end
 
-    def call(argv, stdin: nil, write: false) # rubocop:disable Lint/UnusedMethodArgument
-      with_data_file(stdin) do |path|
-        run(argv.map { |arg| arg == "-" && path ? path : arg })
-      end
+    def call(argv, write: false) # rubocop:disable Lint/UnusedMethodArgument
+      run(argv)
     rescue SystemCallError => error
       CommandResult.new(stdout: "", stderr: "#{argv.first}: #{error.message}\n", success: false)
     end
 
     private
-
-    def with_data_file(data, &)
-      return yield(nil) if data.nil?
-
-      Tempfile.create("command-input") do |file|
-        file.write(data)
-        file.flush
-        yield file.path
-      end
-    end
 
     def run(argv)
       out_reader, out_writer = IO.pipe

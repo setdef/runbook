@@ -45,11 +45,11 @@ class CommandRunnerTest < Minitest::Test
     refute run_ruby("exit 3").success?
   end
 
-  def test_stdin_data_reaches_the_command_as_the_file_named_by_a_lone_dash
-    runner = RepoSetup::CommandRunner.new(stdin: File.open(caller_input("caller")))
-    result = runner.call(["ruby", "-e", "print File.read(ARGV.first), STDIN.read", "-"], stdin: "payload")
+  def test_a_lone_dash_argument_reaches_the_command_unchanged
+    runner = RepoSetup::CommandRunner.new(stdin: File.open(caller_input("")))
+    result = runner.call(["ruby", "-e", "print ARGV.inspect", "-"])
 
-    assert_equal "payloadcaller", result.stdout
+    assert_equal '["-"]', result.stdout
   end
 
   def test_a_missing_command_is_a_failed_result
