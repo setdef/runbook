@@ -2,7 +2,12 @@
 
 Runbooks for setdef's GitHub repositories.
 
-- [`new_repo_setup/`](new_repo_setup/README.md): create a repository with setdef's settings and collaborators, and a local folder whose `origin` points at it.
-- [`audit/`](audit/README.md): check every project's repository against the same settings, and report drift.
+- [Setting up a new repository](new_repo_setup/README.md): create a repository with setdef's settings and collaborators, and a local clone whose `origin` is the repository.
+- [Checking repositories for drift](audit/README.md): compare every project's repository with the same settings, and report each difference.
 
-The runbooks share `lib/` (the Ruby code), `test/`, and `github.example.yml` (the site config, which you copy to `github.yml`).
+This folder also holds:
+
+- `github.example.yml`, the site file to copy to `github.yml`, which Git ignores;
+- `lib/`, the Ruby code the two scripts share, and `test/`, its tests.
+
+The project files the scripts read are in [`../projects/`](../projects), one YAML file per project, shared with the forum runbook.
