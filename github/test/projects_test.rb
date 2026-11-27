@@ -31,6 +31,15 @@ class ProjectsTest < Minitest::Test
     assert_nil project.forum_slug
   end
 
+  def test_cutter_is_a_public_repository_with_a_description_and_no_forum_category
+    project = RepoSetup::ProjectConfig.load(File.join(PROJECTS, "cutter.yml"))
+
+    assert_equal "setdef/Cutter", project.repository.to_s
+    assert_equal "public", project.visibility
+    refute_nil project.description
+    assert_nil project.forum_slug
+  end
+
   def test_discourse_git_patches_is_public_with_a_description_and_a_forum_category
     project = RepoSetup::ProjectConfig.load(File.join(PROJECTS, "discourse-git-patches.yml"))
 
