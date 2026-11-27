@@ -20,7 +20,8 @@ forum_url: https://forum.example.com
 # folder that holds ORG/NAME for each repository that local_folders leaves
 # out. The new-repository script uses the folder, or --path, and stops with
 # exit status 2 when it has neither. The audit checks the branch of each
-# project that has a folder, and says "not checked" for the others.
+# project that has a folder and no tag of 1.0.0 or later, and says "not checked"
+# for a project with no folder.
 local_folders:
   SOME-ORG/SOME-REPOSITORY: ~/code/some-repository
 local_root: ~/code
