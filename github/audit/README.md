@@ -44,10 +44,11 @@ It runs the new-repository script's comparison, with every write replaced by not
 - Only collaborators can open issues.
 - The default branch is `trunk` when a `trunk` branch exists.
 - Each collaborator in `github.yml` has the listed role, and no one else holds a role on the repository itself. The account that runs the audit isn't reported. A listed account with an open invitation for the right role is no drift, and the audit adds a "To do" line that it hasn't accepted. Only an account with admin rights can list invitations, so another account sees none, and the audit then reports the role as differing. The audit reads one page of up to 100 direct collaborators.
+- The local folder, `~/Developer/ORG/NAME`, when it exists on the computer that runs the audit and is a Git repository: its branch is `trunk`. A branch other than `trunk` is drift, and the audit adds a "To do" line with the command that renames it (`git -C PATH branch -m OLD trunk`). A folder that doesn't exist on this computer is no drift, since the audit may run where the project was never cloned.
 
-It does not touch a local folder, and it does not ask the forum. Use the forum runbook's script for the forum.
+It changes no local folder, and it does not ask the forum. Use the forum runbook's script for the forum.
 
 ## Afterward
 
-- Fix a difference by running the new-repository script on that project file, except for the "To do" lines, which need you.
+- Fix a difference by running the new-repository script on that project file, except for the "To do" lines, which need you. Run the rename command in a local folder's "To do" line yourself.
 - Add a project file to `projects/` for each new repository, so that the audit covers it.

@@ -98,7 +98,13 @@ The script can run again at any time. It creates only what is missing and sends 
 
 `ruby github/new_repo_setup/new_repo_setup.rb --help` prints the script's manual. It exits with 0 on success, 1 when a command fails or `origin` points at another repository (the script leaves `origin` alone), and 2 for bad usage, a bad config or project file, or a `gh` signed in as an account that `github.yml` lists below `admin`.
 
-When the local folder already holds a Git repository, the script leaves its branch and history alone, and only checks `origin`. The script runs `git init -b trunk` only when the folder has no `.git`.
+When the local folder already holds a Git repository, the script leaves its branch and history alone. It checks `origin`, and it checks the branch with `git -C PATH branch --show-current`. A branch other than `trunk` gets a "To do" line with the rename command, which you run yourself:
+
+```text
+To do: /Users/you/Developer/setdef/widget is on the branch main, not trunk. Rename it: git -C /Users/you/Developer/setdef/widget branch -m main trunk
+```
+
+The script runs `git init -b trunk` only when the folder has no `.git`.
 
 ### Why this order
 
@@ -235,7 +241,15 @@ git init -b trunk ~/Developer/setdef/widget
 git -C ~/Developer/setdef/widget remote add origin https://github.com/setdef/widget.git
 ```
 
-`git init` creates the folder when it is missing. The script checks for `.git` first, and checks `origin` with `git remote get-url origin`.
+`git init` creates the folder when it is missing. The script checks for `.git` first. In a folder that has one, it reads the branch and `origin` and changes nothing but a missing `origin`:
+
+```zsh
+git -C ~/Developer/setdef/widget branch --show-current
+git -C ~/Developer/setdef/widget remote get-url origin
+git -C ~/Developer/setdef/widget remote add origin https://github.com/setdef/widget.git   # only when origin is missing
+```
+
+It never renames the branch. When the branch isn't `trunk`, it prints the rename command as a "To do" line, and the audit counts it as drift.
 
 ## What the API can't do
 

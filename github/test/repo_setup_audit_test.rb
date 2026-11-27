@@ -38,8 +38,59 @@ class RepoSetupAuditTest < Minitest::Test
   end
 
   def run_audit(*argv, machine: @machine)
-    RepoSetup::AuditCli.new(argv, help: "HELP TEXT\n", default_config: @config, default_projects: @projects,
+    RepoSetup::AuditCli.new(argv, help: "HELP TEXT\n", default_config: @config, default_projects: @projects, home: @home,
                                   out: @out, err: @err, runner: machine).run
+  end
+
+  def folder(name) = File.join(@home, "Developer", "setdef", name)
+
+  def clone(name, branch)
+    FileUtils.mkdir_p(File.join(folder(name), ".git"))
+    @machine.with_local_branch(folder(name), branch)
+  end
+
+  def test_a_local_folder_on_another_branch_is_drift_with_the_rename_command
+    project("widget")
+    tidy("widget")
+    clone("widget", "main")
+
+    assert_equal 1, run_audit
+
+    assert_includes @out.string, "To do: #{folder('widget')} is on the branch main, not trunk. " \
+                                 "Rename it: git -C #{Shellwords.escape(folder('widget'))} branch -m main trunk"
+    assert_empty @machine.writes
+  end
+
+  def test_a_local_folder_on_trunk_has_not_drifted
+    project("widget")
+    tidy("widget")
+    clone("widget", "trunk")
+
+    assert_equal 0, run_audit
+
+    assert_includes @out.string, "setdef/widget: nothing has drifted."
+  end
+
+  def test_a_missing_local_folder_is_no_drift
+    project("widget")
+    tidy("widget")
+
+    assert_equal 0, run_audit
+
+    refute(@machine.commands.any? { |c| c.include?("--show-current") })
+  end
+
+  def test_each_project_with_a_local_folder_is_checked_apart
+    project("widget")
+    project("gadget")
+    tidy("widget")
+    tidy("gadget")
+    clone("gadget", "main")
+
+    assert_equal 1, run_audit
+
+    assert_includes @out.string, "setdef/widget: nothing has drifted."
+    assert_includes @out.string, "branch -m main trunk"
   end
 
   def test_a_repository_in_the_right_state_has_not_drifted

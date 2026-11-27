@@ -24,9 +24,12 @@
 #     - each collaborator whose role differs from github.yml
 #     - each collaborator that github.yml does not list (the account gh is
 #       signed in as is not reported)
+#     - a local folder, ~/Developer/ORG/NAME, that is a Git repository on a
+#       branch other than trunk, with the command that renames it. A
+#       folder that does not exist on this computer is no drift.
 #
-#     It never touches a local folder, asks the forum, or refuses an
-#     account. It reads one page of up to 100 direct collaborators.
+#     It changes no local folder, asks no forum, and refuses no account.
+#     It reads one page of up to 100 direct collaborators.
 #
 #     Without PROJECT_FILE it checks every projects/*.yml.
 #

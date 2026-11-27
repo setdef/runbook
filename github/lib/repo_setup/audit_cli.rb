@@ -20,12 +20,13 @@ module RepoSetup
     DRIFTED = 1
     USAGE = 2
 
-    def initialize(argv, help:, default_config:, default_projects:, out: $stdout, err: $stderr,
+    def initialize(argv, help:, default_config:, default_projects:, home: Dir.home, out: $stdout, err: $stderr,
                    runner: CommandRunner.new)
       @argv = argv
       @help = help
       @default_config = default_config
       @default_projects = default_projects
+      @home = home
       @out = out
       @err = err
       @runner = runner
@@ -72,7 +73,7 @@ module RepoSetup
 
       config = SiteConfig.load(options[:config])
       Audit.new(projects: options[:files].map { |file| ProjectConfig.load(file) },
-                wanted_collaborators: config.collaborators, gh: options[:gh],
+                wanted_collaborators: config.collaborators, gh: options[:gh], home: @home,
                 runner: DryRunRunner.new(@runner, StringIO.new))
     end
   end

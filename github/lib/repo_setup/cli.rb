@@ -82,7 +82,7 @@ module RepoSetup
       report = Report.new(dry_run: options[:dry_run])
       RepositorySetup.new(
         project: project, github: github, runner: runner, report: report,
-        path: options.fetch(:path) { File.join(@home, "Developer", name.owner, name.name) },
+        path: options.fetch(:path) { name.local_folder(@home) },
         roles: CollaboratorRoles.new(name: name, github: github, wanted: config.collaborators, report: report),
         forum: config.forum_url && Forum.new(runner: runner, url: config.forum_url),
         project_file: options[:project]

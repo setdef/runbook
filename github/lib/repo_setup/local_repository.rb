@@ -1,11 +1,15 @@
 # frozen_string_literal: true
 
+require "shellwords"
 require_relative "command_failed"
 
 module RepoSetup
-  # The local folder of a repository: a Git repository whose branch is
-  # trunk and whose origin is the GitHub repository's HTTPS URL.
+  # The local folder of a repository: a Git repository whose origin is the
+  # GitHub repository's HTTPS URL. A new folder starts on trunk. The branch of
+  # a folder that exists is never renamed, only reported when it isn't trunk.
   class LocalRepository
+    TRUNK = "trunk"
+
     def initialize(runner:, path:, url:, report:)
       @runner = runner
       @path = path
@@ -14,17 +18,37 @@ module RepoSetup
     end
 
     def call
-      if File.exist?(File.join(@path, ".git"))
+      if git_repository?
         @report.unchanged("#{@path} is a Git repository")
+        check_branch
         origin_of_existing
       else
-        run(["init", "-b", "trunk", @path], write: true)
-        @report.changed("ran git init -b trunk in #{@path}")
+        run(["init", "-b", TRUNK, @path], write: true)
+        @report.changed("ran git init -b #{TRUNK} in #{@path}")
         add_origin
       end
     end
 
+    # Reports, as a "To do" that counts as drift, a checked-out branch that
+    # isn't trunk, with the command that renames it. Changes nothing, and says
+    # nothing when the folder isn't a Git repository or has no branch checked out.
+    def check_branch
+      return unless git_repository?
+
+      result = @runner.call(["git", "-C", @path, "branch", "--show-current"])
+      return @report.todo("could not read the branch of #{@path}: #{result.stderr.strip}", drift: true) unless result.success?
+
+      branch = result.stdout.strip
+      return if branch.empty?
+      return @report.unchanged("#{@path} is on the branch #{TRUNK}") if branch == TRUNK
+
+      rename = Shellwords.join(["git", "-C", @path, "branch", "-m", branch, TRUNK])
+      @report.todo("#{@path} is on the branch #{branch}, not #{TRUNK}. Rename it: #{rename}", drift: true)
+    end
+
     private
+
+    def git_repository? = File.exist?(File.join(@path, ".git"))
 
     def origin_of_existing
       current = @runner.call(["git", "-C", @path, "remote", "get-url", "origin"])

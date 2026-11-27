@@ -46,7 +46,11 @@
 #     8. Runs git init -b trunk in the local folder when the folder is not
 #        a Git repository, then adds origin, the repository's HTTPS URL.
 #        An origin that points elsewhere is left alone and the script
-#        exits with 1.
+#        exits with 1. When the folder is a Git repository on a branch
+#        other than trunk, it prints a "To do" line with the command that
+#        renames the branch (git -C PATH branch -m OLD trunk) and renames
+#        nothing. It changes nothing else in an existing folder, whatever
+#        its history.
 #
 #     Running it again changes nothing and says "Nothing to change."
 #     It says on standard error what it is about to run before each

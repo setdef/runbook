@@ -9,7 +9,7 @@ module RepoSetup
   # keeps its repositories in. Safe to run again: it creates only what is
   # missing, and sends only the settings that differ.
   class RepositorySetup
-    TRUNK = "trunk"
+    TRUNK = LocalRepository::TRUNK
     REST_SETTINGS = { "has_wiki" => ["the wiki", false], "has_projects" => ["Projects", false] }.freeze
     PULL_REQUESTS = ["has_pull_requests", ["pull requests", false]].freeze
     DEFAULT_BRANCH_STEP = "In the repository's Settings, under \"Default branch\", switch to trunk."

@@ -16,5 +16,8 @@ module RepoSetup
 
     def to_s = "#{owner}/#{name}"
     def https_url = "https://github.com/#{self}.git"
+
+    # Where the project's local folder is by default: ~/Developer/ORG/NAME.
+    def local_folder(home) = File.join(home, "Developer", owner, name)
   end
 end

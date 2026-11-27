@@ -270,6 +270,61 @@ class RepoSetupCliTest < Minitest::Test
     assert_equal "https://github.com/setdef/widget.git", @machine.remotes[folder]
   end
 
+  def test_an_existing_folder_on_another_branch_gets_a_to_do_with_the_rename_command_and_is_not_renamed
+    FileUtils.mkdir_p(File.join(folder, ".git"))
+    @machine.with_remote(folder, "https://github.com/setdef/widget.git").with_local_branch(folder, "main")
+
+    assert_equal 0, run_cli
+
+    assert_includes @out.string, "To do: #{folder} is on the branch main, not trunk. " \
+                                 "Rename it: git -C #{Shellwords.escape(folder)} branch -m main trunk"
+    refute(@machine.writes.any? { |c| c.include?("branch") })
+  end
+
+  def test_an_existing_folder_on_trunk_gets_no_branch_to_do
+    FileUtils.mkdir_p(File.join(folder, ".git"))
+    @machine.with_remote(folder, "https://github.com/setdef/widget.git")
+
+    run_cli
+
+    assert_includes @out.string, "Already: #{folder} is on the branch trunk"
+    refute_includes @out.string, "branch -m"
+  end
+
+  def test_a_dry_run_prints_the_same_branch_to_do
+    FileUtils.mkdir_p(File.join(folder, ".git"))
+    @machine.with_remote(folder, "https://github.com/setdef/widget.git").with_local_branch(folder, "master")
+
+    run_cli("--dry-run")
+
+    assert_includes @out.string, "branch -m master trunk"
+  end
+
+  def test_a_new_folder_is_initialized_on_trunk_without_asking_which_branch_it_is_on
+    run_cli
+
+    refute(@machine.commands.any? { |c| c.include?("--show-current") })
+  end
+
+  def test_a_folder_with_commits_and_no_origin_gets_origin_and_nothing_else_changes_locally
+    FileUtils.mkdir_p(File.join(folder, ".git"))
+
+    assert_equal 0, run_cli
+
+    local_writes = @machine.writes.select { |c| c.first == "git" }
+    assert_equal [["git", "-C", folder, "remote", "add", "origin", "https://github.com/setdef/widget.git"]], local_writes
+  end
+
+  def test_a_branch_that_cannot_be_read_is_reported_as_a_to_do
+    FileUtils.mkdir_p(File.join(folder, ".git"))
+    @machine.with_remote(folder, "https://github.com/setdef/widget.git")
+    @machine.fail_with(["git", "-C", folder, "branch"], "fatal: not a git repository")
+
+    assert_equal 0, run_cli
+
+    assert_includes @out.string, "To do: could not read the branch of #{folder}: fatal: not a git repository"
+  end
+
   def test_dry_run_sends_no_write_and_prints_what_it_would_run
     assert_equal 0, run_cli("--dry-run")
 

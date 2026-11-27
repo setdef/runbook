@@ -24,6 +24,7 @@ class FakeMachine
     @writes = []
     @repositories = {}
     @remotes = {}
+    @local_branches = {}
     @failures = {}
     @next_id = 0
   end
@@ -53,6 +54,12 @@ class FakeMachine
 
   def with_remote(path, url)
     @remotes[path] = url
+    self
+  end
+
+  # The branch a local folder is on. A folder this has not heard of is on trunk.
+  def with_local_branch(path, name)
+    @local_branches[path] = name
     self
   end
 
@@ -182,6 +189,7 @@ class FakeMachine
     in ["init", "-b", "trunk", path]
       FileUtils.mkdir_p(File.join(path, ".git"))
       done("Initialized empty Git repository in #{path}/.git/\n")
+    in ["-C", path, "branch", "--show-current"] then done("#{@local_branches.fetch(path, 'trunk')}\n")
     in ["-C", path, "remote", "get-url", "origin"]
       @remotes.key?(path) ? done("#{@remotes[path]}\n") : failed("error: No such remote 'origin'")
     in ["-C", path, "remote", "add", "origin", url]
