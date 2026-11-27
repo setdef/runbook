@@ -39,6 +39,17 @@ module RepoSetup
       JSON.parse(result.stdout).to_h { |person| [person["login"], person["role_name"]] }
     end
 
+    # GET /repos/ORG/NAME/invitations: the open invitations, as login => role
+    # (read, triage, write, maintain, admin). GitHub lists them only for an
+    # account with admin rights, so an answer of "forbidden" or "not found"
+    # is read as no invitations. One page of up to 100.
+    def pending_invitations(name)
+      result = run(["api", "repos/#{name}/invitations?per_page=100"], missing_ok: true, forbidden_ok: true)
+      return {} unless result
+
+      JSON.parse(result.stdout).to_h { |invitation| [invitation.dig("invitee", "login"), invitation["permissions"]] }
+    end
+
     # PUT /repos/ORG/NAME/collaborators/LOGIN. True when GitHub answers with an
     # invitation (201), false when it adds or changes the role at once (204).
     def set_collaborator_role(name, login, role)
@@ -89,11 +100,12 @@ module RepoSetup
       answer
     end
 
-    def run(args, stdin: nil, write: false, missing_ok: false)
+    def run(args, stdin: nil, write: false, missing_ok: false, forbidden_ok: false)
       argv = [*@gh, *args]
       result = @runner.call(argv, stdin: stdin, write: write)
       return result if result.success?
       return nil if missing_ok && result.stderr.include?("HTTP 404")
+      return nil if forbidden_ok && result.stderr.include?("HTTP 403")
 
       raise CommandFailed, "#{argv.first(4).join(' ')} failed: #{result.stderr.strip}"
     end

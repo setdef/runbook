@@ -82,7 +82,7 @@ class FakeMachine
   def new_repository(slug, extra)
     { "full_name" => slug, "node_id" => "R_#{@next_id += 1}", "default_branch" => "main", "has_wiki" => true,
       "has_projects" => true, "has_pull_requests" => true, "has_discussions" => false, "has_issues" => true,
-      "issue_creation_policy" => "ALL", "branches" => [], "collaborators" => {} }.merge(extra)
+      "issue_creation_policy" => "ALL", "branches" => [], "collaborators" => {}, "invitations" => {} }.merge(extra)
   end
 
   def gh(args, stdin)
@@ -90,6 +90,7 @@ class FakeMachine
     in ["api", "user", "--jq", ".login"] then done("#{@user}\n")
     in ["api", "-X", "PUT", %r{\Arepos/(.+)/collaborators/([^/]+)\z}, "--input", "-"]
       put_collaborator(Regexp.last_match(1), Regexp.last_match(2), JSON.parse(stdin).fetch("permission"))
+    in ["api", %r{\Arepos/(.+)/invitations\?per_page=100\z}] then list_invitations(Regexp.last_match(1))
     in ["api", %r{\Arepos/(.+)/collaborators/([^/]+)/permission\z}]
       show_permission(Regexp.last_match(1), Regexp.last_match(2))
     in ["api", %r{\Arepos/(.+)/collaborators\?affiliation=direct&per_page=100\z}]
@@ -115,7 +116,7 @@ class FakeMachine
 
   def show(slug)
     repo = @repositories[slug]
-    repo ? done(JSON.generate(repo.except("branches", "issue_creation_policy", "collaborators"))) : not_found
+    repo ? done(JSON.generate(repo.except("branches", "issue_creation_policy", "collaborators", "invitations"))) : not_found
   end
 
   def curl(url) = done(@forum_categories.include?(url) ? "200" : "404")
@@ -124,7 +125,8 @@ class FakeMachine
     return not_found unless @repositories.key?(slug)
 
     invited = @outsiders.include?(login)
-    @repositories[slug]["collaborators"][login] = ROLE_NAMES.fetch(permission, permission) unless invited
+    role = ROLE_NAMES.fetch(permission, permission)
+    @repositories[slug][invited ? "invitations" : "collaborators"][login] = role
     invited ? done(JSON.generate(id: 1, invitee: { login: login })) : done("")
   end
 
@@ -133,6 +135,12 @@ class FakeMachine
 
     role = @repositories[slug]["collaborators"].fetch(login, "none")
     done(JSON.generate(permission: role == "none" ? "none" : "write", role_name: role, user: { login: login }))
+  end
+
+  def list_invitations(slug)
+    return not_found unless @repositories.key?(slug)
+
+    done(JSON.generate(@repositories[slug]["invitations"].map { |login, role| { invitee: { login: login }, permissions: role } }))
   end
 
   def list_collaborators(slug)

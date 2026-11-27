@@ -82,6 +82,18 @@ class RepoSetupAuditTest < Minitest::Test
     assert_match(/carol has the role write/, @out.string)
   end
 
+  def test_a_pending_invitation_with_the_right_role_is_no_drift_and_is_reminded
+    project("widget")
+    tidy("widget")
+    @machine.repositories["setdef/widget"]["collaborators"].delete("widget-bot")
+    @machine.repositories["setdef/widget"]["invitations"]["widget-bot"] = "maintain"
+
+    assert_equal 0, run_audit
+
+    assert_includes @out.string, "setdef/widget: nothing has drifted."
+    assert_includes @out.string, "To do: widget-bot hasn't accepted the invitation"
+  end
+
   def test_a_visibility_that_differs_from_the_project_file_is_drift
     project("widget", visibility: "private")
     tidy("widget")

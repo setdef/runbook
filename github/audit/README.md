@@ -43,7 +43,7 @@ It runs the new-repository script's comparison, with every write replaced by not
 - The wiki and Projects are off. Pull requests are off when the project file has a `forum` part, and Discussions are off with it and on without it. Pull requests on a project without a `forum` part are not drift.
 - Only collaborators can open issues.
 - The default branch is `trunk` when a `trunk` branch exists.
-- Each collaborator in `github.yml` has the listed role, and no one else holds a role on the repository itself. The account that runs the audit isn't reported. The audit reads one page of up to 100 direct collaborators.
+- Each collaborator in `github.yml` has the listed role, and no one else holds a role on the repository itself. The account that runs the audit isn't reported. A listed account with an open invitation for the right role is no drift, and the audit adds a "To do" line that it hasn't accepted. Only an account with admin rights can list invitations, so another account sees none, and the audit then reports the role as differing. The audit reads one page of up to 100 direct collaborators.
 
 It does not touch a local folder, and it does not ask the forum. Use the forum runbook's script for the forum.
 

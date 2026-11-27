@@ -34,17 +34,18 @@ module RepoSetup
       github = Github.new(runner: @runner, gh: @gh)
       return [["#{name} does not exist on GitHub"], true] if github.repository(name).nil?
 
-      differences = differences(project, github)
-      [differences.empty? ? ["#{name}: nothing has drifted."] : [name.to_s, *differences.map { |line| "  #{line}" }],
-       !differences.empty?]
+      differences, reminders = differences(project, github)
+      lines = differences.empty? ? ["#{name}: nothing has drifted."] : [name.to_s, *differences.map { |line| "  #{line}" }]
+      [lines + reminders.map { |line| "  #{line}" }, !differences.empty?]
     end
 
+    # The lines that are differences, and the reminders that are not.
     def differences(project, github)
       report = Report.new(dry_run: true)
       roles = CollaboratorRoles.new(name: project.repository, github: github, wanted: @wanted, report: report)
       RepositorySetup.new(project: project, github: github, runner: @runner, path: nil, report: report,
                           roles: roles).converge
-      report.differences
+      [report.differences, report.reminders]
     end
   end
 end

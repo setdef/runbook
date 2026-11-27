@@ -417,6 +417,36 @@ class RepoSetupCliTest < Minitest::Test
     assert_match(/invited widget-bot as maintain.*accept/i, @out.string)
   end
 
+  def test_a_pending_invitation_with_the_right_role_is_not_sent_again_and_is_reported
+    @machine.with_outsider("widget-bot")
+    run_cli
+    @machine.writes.clear
+    @out.truncate(0)
+    @out.rewind
+
+    assert_equal 0, run_cli
+
+    assert(@machine.writes.none? { |c| c.include?("PUT") })
+    assert_match(/To do: widget-bot hasn't accepted the invitation/, @out.string)
+  end
+
+  def test_a_pending_invitation_with_another_role_is_sent_again
+    @machine.with_repository(SLUG)
+    @machine.repositories[SLUG]["invitations"]["widget-bot"] = "triage"
+    @machine.with_outsider("widget-bot")
+
+    run_cli
+
+    assert(@machine.writes.any? { |c| c.include?("PUT") })
+  end
+
+  def test_an_invitation_list_the_account_may_not_read_counts_as_no_invitations
+    @machine.fail_with(["gh", "api", "repos/setdef/widget/invitations?per_page=100"], "HTTP 403")
+
+    assert_equal 0, run_cli
+    assert_equal "maintain", repo["collaborators"]["widget-bot"]
+  end
+
   def test_a_collaborator_the_config_does_not_list_is_reported_and_kept
     @machine.with_repository(SLUG).with_collaborator(SLUG, "carol", "write")
 

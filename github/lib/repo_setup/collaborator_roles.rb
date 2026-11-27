@@ -31,6 +31,7 @@ module RepoSetup
     end
 
     def call
+      @invitations = @github.pending_invitations(@name)
       @wanted.each { |login, role| apply(login, role) }
       report_unlisted
     end
@@ -44,11 +45,21 @@ module RepoSetup
     def apply(login, role)
       current = @github.collaborator_role(@name, login)
       return @report.unchanged("#{login} is #{role}") if current == REPORTED_AS.fetch(role, role)
+      return pending(login, role) if invited_as?(login, role)
 
       invited = @github.set_collaborator_role(@name, login, role)
       @report.changed(invited ? "invited #{login} as #{role}; they must accept the invitation" : "set #{login} to #{role} (was #{current})")
     rescue CommandFailed => error
       raise CommandFailed, "#{error.message}\n#{format(BY_HAND, login: login, role: role)}"
+    end
+
+    def invited_as?(login, role)
+      @invitations.any? { |invited, given| same?(invited, login) && given == REPORTED_AS.fetch(role, role) }
+    end
+
+    def pending(login, role)
+      @report.unchanged("#{login} has an open invitation as #{role}")
+      @report.todo("#{login} hasn't accepted the invitation to be #{role}. It stays open until they do.", audit: true)
     end
 
     def report_unlisted
