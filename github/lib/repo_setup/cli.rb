@@ -87,8 +87,7 @@ module RepoSetup
         project: project, github: github, runner: runner, report: report,
         path: options.fetch(:path) { local_folder(config, name, options[:config]) },
         roles: CollaboratorRoles.new(name: name, github: github, wanted: config.collaborators, report: report),
-        forum: config.forum_url && Forum.new(runner: runner, url: config.forum_url),
-        project_file: options[:project]
+        forum: config.forum_url && Forum.new(runner: runner, url: config.forum_url)
       )
     end
 

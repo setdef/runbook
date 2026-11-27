@@ -88,7 +88,7 @@ The examples set up a public repository, `setdef/widget`, with its clone in `~/c
    Would change: set widget-bot to maintain (was none)
    Would change: ran git init -b trunk in /Users/you/code/setdef/widget
    Would change: set origin to git@github.com:setdef/widget.git
-   To do: Make the first commit, then push trunk, then run new_repo_setup.rb again to make it the default branch. First check that git -C /Users/you/code/setdef/widget status lists no file that mustn't be public. Then run: git -C /Users/you/code/setdef/widget add -A, git -C /Users/you/code/setdef/widget commit -m "chore: first commit", git -C /Users/you/code/setdef/widget push -u origin trunk
+   To do: Make the first commit, then push trunk, then run ruby /Users/you/runbook/github/new_repo_setup/new_repo_setup.rb /Users/you/runbook/projects/widget.yml again to make it the default branch. First check that git -C /Users/you/code/setdef/widget status lists no file that mustn't be public. Then run: git -C /Users/you/code/setdef/widget add -A, git -C /Users/you/code/setdef/widget commit -m "chore: first commit", git -C /Users/you/code/setdef/widget push -u origin trunk
    ```
    <!-- SPDX-SnippetEnd -->
 

@@ -5,6 +5,7 @@ require_relative "test_helper"
 class RepoSetupCliTest < Minitest::Test
   SLUG = "setdef/widget"
   FORUM = "https://forum.example.com"
+  ROOT = File.expand_path("../..", __dir__)
   CONFIG = "forum_url: #{FORUM}\ncollaborators:\n  widget-bot: maintain\n"
 
   def setup
@@ -253,7 +254,7 @@ class RepoSetupCliTest < Minitest::Test
 
     assert_includes @out.string, "To do: The forum answered 404, not 200, for #{FORUM}/c/widget/show.json. " \
                                  "If the forum has no category widget yet, run the forum setup: " \
-                                 "ruby forum/new_project_setup/new_project_setup.rb #{@project}"
+                                 "ruby #{ROOT}/forum/new_project_setup/new_project_setup.rb #{@project}"
     assert_equal false, repo["has_pull_requests"]
     assert_equal false, repo["has_discussions"]
   end
@@ -509,7 +510,8 @@ class RepoSetupCliTest < Minitest::Test
 
     run_cli
 
-    assert_includes @out.string, "To do: Push trunk (git push -u origin trunk), then run new_repo_setup.rb again " \
+    assert_includes @out.string, "To do: Push trunk (git push -u origin trunk), then run " \
+                                 "ruby #{ROOT}/github/new_repo_setup/new_repo_setup.rb #{@project} again " \
                                  "to make it the default branch"
   end
 
@@ -517,8 +519,9 @@ class RepoSetupCliTest < Minitest::Test
     run_cli
 
     path = Shellwords.escape(folder)
-    assert_includes @out.string, "To do: Make the first commit, then push trunk, then run new_repo_setup.rb again " \
-                                 "to make it the default branch instead of main. First check that " \
+    assert_includes @out.string, "To do: Make the first commit, then push trunk, then run " \
+                                 "ruby #{ROOT}/github/new_repo_setup/new_repo_setup.rb #{@project} again to make it the default " \
+                                 "branch instead of main. First check that " \
                                  "git -C #{path} status lists no file that mustn't be public. Then run: " \
                                  "git -C #{path} add -A, git -C #{path} commit -m \"chore: first commit\", " \
                                  "git -C #{path} push -u origin trunk"

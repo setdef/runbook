@@ -26,6 +26,15 @@ class RepoSetupProjectConfigTest < Minitest::Test
     assert_nil project.forum_slug
   end
 
+  def test_the_file_is_the_absolute_path_of_the_project_file_even_when_loaded_by_a_relative_path
+    File.write(@path, "github:\n  repository: setdef/widget\n  visibility: public\n")
+
+    project = Dir.chdir(@dir) { RepoSetup::ProjectConfig.load("widget.yml") }
+
+    assert_equal File.realpath(@path), File.realpath(project.file)
+    assert_equal project.file, File.expand_path(project.file)
+  end
+
   def test_the_forum_part_gives_the_category_slug_and_other_forum_keys_are_ignored
     project = load_project("github:\n  repository: setdef/widget\n  visibility: public\nforum:\n  slug: widget\n  color: A2C93E\n")
 

@@ -4,6 +4,7 @@ require "shellwords"
 require_relative "local_repository"
 require_relative "private_vulnerability_reporting"
 require_relative "report"
+require_relative "scripts"
 require_relative "usage_error"
 
 module RepoSetup
@@ -25,8 +26,7 @@ module RepoSetup
     # questions there, so pull requests and Discussions are off for it.
     # `roles` is a CollaboratorRoles. `forum` is a Forum, or nil when the
     # site config has no forum address; it is asked only to report.
-    # `project_file` is the file's name, for the messages.
-    def initialize(project:, github:, runner:, path:, report:, roles:, forum: nil, project_file: nil)
+    def initialize(project:, github:, runner:, path:, report:, roles:, forum: nil)
       @project = project
       @name = project.repository
       @github = github
@@ -35,7 +35,6 @@ module RepoSetup
       @report = report
       @roles = roles
       @forum = forum
-      @project_file = project_file
     end
 
     def call
@@ -154,7 +153,7 @@ module RepoSetup
       return if answer == "200"
 
       @report.todo("#{forum_answer(slug, answer)} If the forum has no category #{slug} yet, run the forum setup: " \
-                   "ruby forum/new_project_setup/new_project_setup.rb #{@project_file}")
+                   "#{Scripts.command('forum/new_project_setup/new_project_setup.rb', @project.file)}")
     end
 
     # An HTTP status the forum gave, or why it gave none.
@@ -180,11 +179,12 @@ module RepoSetup
     # may hold files that must not be public, so the step says to look first.
     def push_step(default_branch)
       instead = " instead of #{default_branch}" if default_branch
-      return "Push #{TRUNK} (git push -u origin #{TRUNK}), then run new_repo_setup.rb again to make it " \
+      rerun = Scripts.command("github/new_repo_setup/new_repo_setup.rb", @project.file)
+      return "Push #{TRUNK} (git push -u origin #{TRUNK}), then run #{rerun} again to make it " \
              "the default branch#{instead}." if @path.nil? || commit_on_trunk?
 
       git = "git -C #{Shellwords.escape(@path)}"
-      "Make the first commit, then push #{TRUNK}, then run new_repo_setup.rb again to make it the default " \
+      "Make the first commit, then push #{TRUNK}, then run #{rerun} again to make it the default " \
         "branch#{instead}. First check that #{git} status lists no file that mustn't be public. Then run: " \
         "#{git} add -A, #{git} commit -m \"chore: first commit\", #{git} push -u origin #{TRUNK}"
     end

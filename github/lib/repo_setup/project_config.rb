@@ -10,8 +10,9 @@ module RepoSetup
   # (`repository`, `visibility`, and an optional `description`), and, when
   # the project has a category on the forum, that category's slug from the
   # `forum:` part. Other runbooks read the rest of the file. The settings
-  # follow from what the file declares, never from what exists now.
-  ProjectConfig = Data.define(:repository, :visibility, :description, :forum_slug) do
+  # follow from what the file declares, never from what exists now. `file` is
+  # the file's absolute path, for the commands that name it.
+  ProjectConfig = Data.define(:repository, :visibility, :description, :forum_slug, :file) do
     VISIBILITIES = %w[public private].freeze
 
     def self.load(path)
@@ -20,7 +21,8 @@ module RepoSetup
 
       github = part(file, "github", path, required: true)
       new(repository: repository(github, path), visibility: visibility(github, path),
-          description: github["description"], forum_slug: forum_slug(file, path))
+          description: github["description"], forum_slug: forum_slug(file, path),
+          file: File.expand_path(path))
     rescue Errno::ENOENT
       raise ConfigError, "#{path}: no such file"
     rescue Psych::Exception => error
