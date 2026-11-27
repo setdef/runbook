@@ -12,13 +12,14 @@ class ProjectsTest < Minitest::Test
     files.each { |file| RepoSetup::ProjectConfig.load(file) }
   end
 
-  def test_proof_and_stryker_for_ruby_are_public_with_no_forum_category
-    { "proof" => "setdef/Proof", "stryker_for_ruby" => "setdef/stryker_for_ruby" }.each do |file, repository|
+  def test_proof_and_stryker_for_ruby_are_public_with_a_forum_category
+    { "proof" => ["setdef/Proof", "proof"],
+      "stryker_for_ruby" => ["setdef/stryker_for_ruby", "stryker-for-ruby"] }.each do |file, (repository, slug)|
       project = RepoSetup::ProjectConfig.load(File.join(PROJECTS, "#{file}.yml"))
 
       assert_equal repository, project.repository.to_s
       assert_equal "public", project.visibility
-      assert_nil project.forum_slug
+      assert_equal slug, project.forum_slug
     end
   end
 

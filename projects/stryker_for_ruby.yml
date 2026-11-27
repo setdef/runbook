@@ -1,3 +1,13 @@
 github:
   repository: setdef/stryker_for_ruby
   visibility: public
+
+forum:
+  name: Stryker (for Ruby)
+  slug: stryker-for-ruby
+  color: "F2C94C"
+  text_color: "000000"
+  style: emoji
+  emoji: dna
+  about: stryker_for_ruby/about.md
+  template: stryker_for_ruby/template.md

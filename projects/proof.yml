@@ -1,3 +1,13 @@
 github:
   repository: setdef/Proof
   visibility: public
+
+forum:
+  name: Proof
+  slug: proof
+  color: "177245"
+  text_color: "FFFFFF"
+  style: emoji
+  emoji: white_check_mark
+  about: proof/about.md
+  template: proof/template.md

@@ -64,4 +64,30 @@ class ProjectConfigTest < Minitest::Test
     assert_includes config.about, "https://github.com/setdef/Cutter"
     assert_includes config.template, "workflow"
   end
+
+  def test_the_proof_category_is_complete_and_its_texts_give_the_email_address
+    file = File.expand_path("../../projects/proof.yml", __dir__)
+    config = ForumSetup::ProjectConfig.load(file)
+
+    assert_equal %w[Proof proof 177245 FFFFFF emoji white_check_mark],
+                 [config.name, config.slug, config.color, config.text_color, config.style, config.emoji]
+    assert_match(/\AThis is the community home of Proof\./, config.about)
+    assert_includes config.about, "replies+proof@forum.setdef.com"
+    assert_includes config.about, "https://github.com/setdef/Proof/blob/trunk/SECURITY.md"
+    assert_includes config.about, "https://github.com/setdef/Proof"
+    assert_includes config.template, "proof status"
+  end
+
+  def test_the_stryker_for_ruby_category_is_complete_and_its_texts_give_the_email_address
+    file = File.expand_path("../../projects/stryker_for_ruby.yml", __dir__)
+    config = ForumSetup::ProjectConfig.load(file)
+
+    assert_equal ["Stryker (for Ruby)", "stryker-for-ruby", "F2C94C", "000000", "emoji", "dna"],
+                 [config.name, config.slug, config.color, config.text_color, config.style, config.emoji]
+    assert_match(/\AThis is the community home of Stryker \(for Ruby\)\./, config.about)
+    assert_includes config.about, "replies+stryker-for-ruby@forum.setdef.com"
+    assert_includes config.about, "https://github.com/setdef/stryker_for_ruby/blob/trunk/SECURITY.md"
+    assert_includes config.about, "https://github.com/setdef/stryker_for_ruby"
+    assert_includes config.template, "stryker --version"
+  end
 end
