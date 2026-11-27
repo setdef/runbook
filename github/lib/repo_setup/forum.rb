@@ -15,7 +15,7 @@ module RepoSetup
     # What the forum answered for the category: an HTTP status such as "200"
     # or "404", or the error when it gave no answer.
     def category_answer(slug)
-      result = @runner.call(["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", category_address(slug)])
+      result = @runner.call(["curl", "-sS", "-o", "/dev/null", "-w", "%{http_code}", category_address(slug)])
       result.success? ? result.stdout.strip : result.stderr.strip
     end
   end

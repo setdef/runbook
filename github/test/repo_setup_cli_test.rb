@@ -132,6 +132,19 @@ class RepoSetupCliTest < Minitest::Test
     assert_includes @out.string, "Nothing to change."
   end
 
+  def test_the_report_names_each_setting_with_a_verb_that_agrees_with_it
+    write_project(forum: true)
+    run_cli
+    @out.truncate(0)
+    @out.rewind
+
+    run_cli
+
+    assert_includes @out.string, "Already: the wiki is off"
+    assert_includes @out.string, "Already: Projects are off"
+    assert_includes @out.string, "Already: pull requests are off"
+  end
+
   def test_the_first_run_does_not_say_nothing_to_change
     run_cli
 
@@ -201,7 +214,7 @@ class RepoSetupCliTest < Minitest::Test
     run_cli
 
     assert_equal false, repo["has_pull_requests"]
-    assert_includes @machine.commands, ["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "#{FORUM}/c/widget/show.json"]
+    assert_includes @machine.commands, ["curl", "-sS", "-o", "/dev/null", "-w", "%{http_code}", "#{FORUM}/c/widget/show.json"]
   end
 
   def test_without_a_forum_category_pull_requests_stay_as_they_are_and_the_report_says_so
@@ -211,6 +224,7 @@ class RepoSetupCliTest < Minitest::Test
 
     assert_equal true, repo["has_pull_requests"]
     assert_match(/pull requests.*left as they are.*no forum part/i, @out.string)
+    assert_includes @out.string, "Add one when the project takes its patches on the forum."
     assert(@machine.commands.none? { |c| c.first == "curl" })
   end
 
@@ -228,18 +242,22 @@ class RepoSetupCliTest < Minitest::Test
 
     assert_equal 0, run_cli
 
-    assert_match(/To do: .*widget.*404.*forum setup/m, @out.string)
+    assert_includes @out.string, "To do: The forum answered 404, not 200, for #{FORUM}/c/widget/show.json. " \
+                                 "If the forum has no category widget yet, run the forum setup: " \
+                                 "ruby forum/new_project_setup/new_project_setup.rb #{@project}"
     assert_equal false, repo["has_pull_requests"]
     assert_equal false, repo["has_discussions"]
   end
 
   def test_a_forum_that_does_not_answer_is_reported_and_does_not_fail_the_run
     write_project(forum: true)
-    @machine.fail_with(["curl"], "Could not resolve host")
+    @machine.fail_with(["curl"], "curl: (6) Could not resolve host: forum.example.com")
 
     assert_equal 0, run_cli
 
     assert_match(/To do: .*widget.*Could not resolve host.*forum setup/m, @out.string)
+    assert_includes @out.string, "To do: The forum category widget was not checked: " \
+                                 "curl: (6) Could not resolve host: forum.example.com. If the forum has no category widget yet"
     assert_equal false, repo["has_pull_requests"]
   end
 
@@ -441,6 +459,33 @@ class RepoSetupCliTest < Minitest::Test
 
     assert_includes @err.string, "Settings"
     assert_includes @err.string, "Creation allowed by"
+  end
+
+  def test_the_by_hand_step_for_a_failed_graphql_update_says_how_to_set_discussions
+    @machine.fail_with(["gh", "api", "graphql", "--input", "-"], "GraphQL: not available")
+    assert_equal 1, run_cli
+    assert_includes @err.string, "Do this by hand: In the repository's Settings, under Features, set Issues to " \
+                                 "\"Creation allowed by: Collaborators only\", and turn Discussions on."
+
+    write_project(forum: true)
+    assert_equal 1, run_cli
+    assert_includes @err.string, "and turn Discussions off."
+  end
+
+  def test_the_to_do_for_a_collaborator_no_file_lists_names_the_script_that_removes_no_one
+    @machine.with_repository(SLUG).with_collaborator(SLUG, "carol", "write")
+
+    run_cli
+
+    assert_includes @out.string, "To do: carol has the role write, which github.yml doesn't list. Add carol to " \
+                                 "github.yml, or remove them under Settings, Collaborators. new_repo_setup.rb removes no one."
+  end
+
+  def test_the_push_to_do_names_the_script_to_run_again
+    run_cli
+
+    assert_includes @out.string, "To do: Push trunk (git push -u origin trunk), then run new_repo_setup.rb again " \
+                                 "to make it the default branch"
   end
 
   def test_a_project_file_with_no_github_part_exits_2

@@ -173,6 +173,17 @@ class RepoSetupAuditTest < Minitest::Test
     assert_includes @out.string, "made trunk the default branch"
   end
 
+  def test_a_repository_with_no_trunk_branch_is_drift_and_names_the_script_to_run_after_the_push
+    project("widget")
+    @machine.with_repository("setdef/widget", **RIGHT, "default_branch" => "main")
+    @machine.with_collaborator("setdef/widget", "widget-bot", "maintain")
+
+    assert_equal 1, run_audit
+
+    assert_includes @out.string, "  To do: Push trunk (git push -u origin trunk), then run new_repo_setup.rb again " \
+                                 "to make it the default branch instead of main."
+  end
+
   def test_a_role_that_differs_and_a_collaborator_no_file_lists_are_drift
     project("widget")
     tidy("widget")

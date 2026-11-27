@@ -10,11 +10,13 @@ module RepoSetup
   # missing, and sends only the settings that differ.
   class RepositorySetup
     TRUNK = LocalRepository::TRUNK
-    REST_SETTINGS = { "has_wiki" => ["the wiki", false], "has_projects" => ["Projects", false] }.freeze
-    PULL_REQUESTS = ["has_pull_requests", ["pull requests", false]].freeze
+    # Each REST setting: what the report calls it, the verb that agrees with
+    # that name, and the value setdef wants.
+    REST_SETTINGS = { "has_wiki" => ["the wiki", "is", false], "has_projects" => ["Projects", "are", false] }.freeze
+    PULL_REQUESTS = ["has_pull_requests", ["pull requests", "are", false]].freeze
     DEFAULT_BRANCH_STEP = "In the repository's Settings, under \"Default branch\", switch to trunk."
-    ISSUE_CREATION_STEP = "In the repository's Settings, under Features, tick Issues, then choose " \
-                          "\"Creation allowed by: Collaborators only\"."
+    ISSUE_CREATION_STEP = "In the repository's Settings, under Features, set Issues to " \
+                          "\"Creation allowed by: Collaborators only\", and turn Discussions %<discussions>s."
 
     # `project` is a ProjectConfig: what the project's file declares decides
     # the settings. A project with a forum category takes its patches and
@@ -83,7 +85,7 @@ module RepoSetup
       wanted = settings.transform_values(&:last)
       wanted["description"] = @project.description if @project.description && repo.key?("description")
       differing = wanted.reject { |key, value| repo[key] == value }
-      settings.each { |key, (label, value)| report_setting(label, value, differing.key?(key)) }
+      settings.each { |key, (label, verb, value)| report_setting(label, verb, value, differing.key?(key)) }
       return if differing.empty?
 
       @github.update_repository(@name, differing)
@@ -93,13 +95,13 @@ module RepoSetup
       return REST_SETTINGS.merge([PULL_REQUESTS].to_h) if @project.forum_slug
 
       @report.todo("Pull requests are left as they are, because the project file has no forum part. Add one " \
-                   "when the project has a category on the forum, which takes its patches.")
+                   "when the project takes its patches on the forum.")
       REST_SETTINGS
     end
 
-    def report_setting(label, value, differs)
+    def report_setting(label, verb, value, differs)
       state = value ? "on" : "off"
-      differs ? @report.changed("turned #{label} #{state}") : @report.unchanged("#{label} is #{state}")
+      differs ? @report.changed("turned #{label} #{state}") : @report.unchanged("#{label} #{verb} #{state}")
     end
 
     def apply_graphql_settings(repo)
@@ -113,7 +115,8 @@ module RepoSetup
       @github.update_settings(repo.fetch("node_id", "REPOSITORY_ID"), input)
       describe(input)
     rescue CommandFailed => error
-      raise CommandFailed, "#{error.message}\nDo this by hand: #{ISSUE_CREATION_STEP}"
+      raise CommandFailed, "#{error.message}\nDo this by hand: " \
+                           "#{format(ISSUE_CREATION_STEP, discussions: discussions_wanted ? 'on' : 'off')}"
     end
 
     # Questions go to the forum when the project has a category there, and to
@@ -139,8 +142,15 @@ module RepoSetup
       answer = @forum.category_answer(slug)
       return if answer == "200"
 
-      @report.todo("The forum has no category #{slug} yet (#{@forum.category_address(slug)} answered #{answer}). " \
-                   "Run the forum setup: ruby forum/new_project_setup/new_project_setup.rb #{@project_file}")
+      @report.todo("#{forum_answer(slug, answer)} If the forum has no category #{slug} yet, run the forum setup: " \
+                   "ruby forum/new_project_setup/new_project_setup.rb #{@project_file}")
+    end
+
+    # An HTTP status the forum gave, or why it gave none.
+    def forum_answer(slug, answer)
+      return "The forum answered #{answer}, not 200, for #{@forum.category_address(slug)}." if answer.match?(/\A\d{3}\z/)
+
+      "The forum category #{slug} was not checked: #{answer}."
     end
 
     def set_default_branch(repo)
@@ -150,7 +160,7 @@ module RepoSetup
         change_default_branch
         @report.changed("made #{TRUNK} the default branch")
       else
-        @report.todo("Push #{TRUNK} (git push -u origin #{TRUNK}), then run this script again to make it " \
+        @report.todo("Push #{TRUNK} (git push -u origin #{TRUNK}), then run new_repo_setup.rb again to make it " \
                      "the default branch#{" instead of #{repo['default_branch']}" if repo['default_branch']}.", drift: true)
       end
     end

@@ -321,7 +321,7 @@ SPDX-License-Identifier: MIT-0
 SPDX-SnippetCopyrightText: 2026 setdef
 -->
 ```zsh
-curl -s -o /dev/null -w '%{http_code}' https://forum.example.com/c/widget/show.json
+curl -sS -o /dev/null -w '%{http_code}' https://forum.example.com/c/widget/show.json
 ```
 <!-- SPDX-SnippetEnd -->
 
