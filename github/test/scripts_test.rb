@@ -1,0 +1,66 @@
+# frozen_string_literal: true
+
+require "minitest/autorun"
+require "rbconfig"
+require "open3"
+require "shellwords"
+require "tmpdir"
+require "fileutils"
+
+# Runs each GitHub script as a person would, in a fresh Ruby process that
+# loads nothing but what the script requires itself, against a stub in place
+# of `gh`. A constant the code uses without requiring its library passes
+# every other test, because the test helper loads that library, and fails here.
+class GithubScriptsTest < Minitest::Test
+  ROOT = File.expand_path("../..", __dir__)
+  GH = <<~'SH'
+    #!/bin/sh
+    case "$*" in
+      "api user --jq .login") echo some-person ;;
+      "api repos/setdef/widget")
+        echo '{"node_id":"N","private":false,"default_branch":"trunk","has_wiki":false,"has_projects":false,"has_discussions":true}' ;;
+      "api graphql "*) echo '{"data":{"repository":{"issueCreationPolicy":"COLLABORATORS_ONLY"}}}' ;;
+      "api repos/setdef/widget/invitations?per_page=100" | "api repos/setdef/widget/collaborators?affiliation=direct&per_page=100") echo '[]' ;;
+      "api repos/setdef/widget/collaborators/some-account/permission") echo '{"role_name":"maintain"}' ;;
+      *) echo "stub gh: unexpected arguments: $*" >&2; exit 1 ;;
+    esac
+  SH
+
+  def setup
+    @dir = Dir.mktmpdir
+    stub = File.join(@dir, "gh")
+    File.write(stub, GH)
+    File.chmod(0o755, stub)
+    File.write(File.join(@dir, "github.yml"), "collaborators:\n  some-account: maintain\n")
+    File.write(File.join(@dir, "widget.yml"), "github:\n  repository: setdef/widget\n  visibility: public\n")
+    @gh = Shellwords.escape(stub)
+  end
+
+  def teardown
+    FileUtils.remove_entry(@dir)
+  end
+
+  def test_audit_runs_in_a_fresh_process
+    out, err, status = run_script("github/audit/audit.rb", "--gh", @gh, "--config", File.join(@dir, "github.yml"),
+                                  File.join(@dir, "widget.yml"))
+
+    assert_equal ["", 0], [err, status.exitstatus]
+    assert_includes out, "setdef/widget: nothing has drifted."
+  end
+
+  def test_new_repo_setup_runs_in_a_fresh_process
+    out, err, status = run_script("github/new_repo_setup/new_repo_setup.rb", "--dry-run", "--gh", @gh,
+                                  "--config", File.join(@dir, "github.yml"), "--path", File.join(@dir, "clone"),
+                                  File.join(@dir, "widget.yml"))
+
+    assert_equal ["", 0], [err, status.exitstatus]
+    assert_includes out, "Would run: git init -b trunk #{File.join(@dir, 'clone')}"
+  end
+
+  private
+
+  def run_script(script, *args)
+    env = { "RUBYOPT" => nil, "RUBYLIB" => nil }
+    Open3.capture3(env, RbConfig.ruby, File.join(ROOT, script), *args, chdir: @dir)
+  end
+end

@@ -2,6 +2,7 @@
 
 require "optparse"
 require "shellwords"
+require "stringio"
 require_relative "audit"
 require_relative "command_failed"
 require_relative "command_runner"
