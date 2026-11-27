@@ -2,7 +2,6 @@
 
 require_relative "collaborator_roles"
 require_relative "github"
-require_relative "local_repository"
 require_relative "report"
 require_relative "repository_setup"
 
@@ -47,18 +46,18 @@ module RepoSetup
     def differences(project, github)
       report = Report.new(dry_run: true)
       roles = CollaboratorRoles.new(name: project.repository, github: github, wanted: @config.collaborators, report: report)
-      RepositorySetup.new(project: project, github: github, runner: @runner, path: nil, report: report,
-                          roles: roles).converge
-      local_folder(project, report)
+      setup = RepositorySetup.new(project: project, github: github, runner: @runner, path: nil, report: report,
+                                  roles: roles)
+      setup.converge
+      local_folder(project, setup, report)
       [report.differences, report.reminders]
     end
 
-    def local_folder(project, report)
-      name = project.repository
-      path = @config.local_folder(name, home: @home)
+    def local_folder(project, setup, report)
+      path = @config.local_folder(project.repository, home: @home)
       return report.note("not checked: no local folder in github.yml") unless path
 
-      LocalRepository.new(runner: @runner, path: path, name: name, report: report).check_branch
+      setup.local_repository(path).check_branch
     end
   end
 end

@@ -96,6 +96,13 @@ module RepoSetup
       run(["api", "-X", "PUT", "repos/#{name}/private-vulnerability-reporting"], write: true)
     end
 
+    # The names of the repository's tags, or none when there is no such
+    # repository. All pages, which `gh api --paginate` follows.
+    def tags(name)
+      result = run(["api", "--paginate", "repos/#{name}/tags?per_page=100", "--jq", ".[].name"], missing_ok: true)
+      result ? result.stdout.split : []
+    end
+
     def branch?(name, branch)
       !run(["api", "repos/#{name}/branches/#{branch}"], missing_ok: true).nil?
     end

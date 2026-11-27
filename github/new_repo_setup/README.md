@@ -1,6 +1,6 @@
 # Setting up a new repository
 
-Give each new setdef repository the same settings, on GitHub and on your computer: no wiki, no Projects, issues that only collaborators can open, private vulnerability reporting for a public repository, `trunk` as the default branch, the same collaborators in the same roles, and a local clone whose `origin` is the repository. Two more settings follow from whether the project takes patches and questions on the forum: pull requests and Discussions. Made by hand, each of these is a change someone can forget, and you find a forgotten one only later, such as when someone outside the project opens an issue. `github/new_repo_setup/new_repo_setup.rb` makes every change, the same way on every run, and [What the script does](#what-the-script-does) shows each one as a command, with the reasons behind it, for doing it by hand or for seeing what the script changes.
+Give each new setdef repository the same settings, on GitHub and on your computer: no wiki, no Projects, issues that only collaborators can open, private vulnerability reporting for a public repository, `trunk` as the default branch before 1.0.0 and `stable` from then on, the same collaborators in the same roles, and a local clone whose `origin` is the repository. Two more settings follow from whether the project takes patches and questions on the forum: pull requests and Discussions. Made by hand, each of these is a change someone can forget, and you find a forgotten one only later, such as when someone outside the project opens an issue. `github/new_repo_setup/new_repo_setup.rb` makes every change, the same way on every run, and [What the script does](#what-the-script-does) shows each one as a command, with the reasons behind it, for doing it by hand or for seeing what the script changes.
 
 The examples set up a public repository, `setdef/widget`, with its clone in `~/code/setdef/widget`. Run every command from the root of this repository.
 
@@ -123,7 +123,7 @@ The examples set up a public repository, `setdef/widget`, with its clone in `~/c
    ```
    <!-- SPDX-SnippetEnd -->
 
-6. Run the script again. A new repository has no branches, so the first run couldn't check the default branch. Now that `trunk` exists, the script checks that it is the default branch, and makes it the default if it isn't. GitHub says the first branch in a repository is its default branch ([About the default branch](https://docs.github.com/en/pull-requests/reference/branches#about-the-default-branch)), so after your first push the report usually says "Already: the default branch is trunk" and "Nothing to change." That run confirms the state; it changes something only when the default branch is another branch, such as one that GitHub made the default before you pushed `trunk`.
+6. Run the script again. A new repository has no branches, so the first run couldn't check the default branch. Now that `trunk` exists, the script checks that it is the default branch, and makes it the default if it isn't. (For a repository with a tag of 1.0.0 or later, the script checks `stable` instead; see [step 6](#6-check-the-default-branch).) GitHub says the first branch in a repository is its default branch ([About the default branch](https://docs.github.com/en/pull-requests/reference/branches#about-the-default-branch)), so after your first push the report usually says "Already: the default branch is trunk" and "Nothing to change." That run confirms the state; it changes something only when the default branch is another branch, such as one that GitHub made the default before you pushed `trunk`.
 
 The script can run again at any time. It creates only what is missing, and sends only the settings and roles that differ, so on an existing repository it creates nothing and applies the settings. An existing repository keeps its visibility: when that differs from the project file, the report says so under "To do" and the script leaves it, since making a repository public is hard to undo.
 
@@ -131,7 +131,7 @@ The script can run again at any time. It creates only what is missing, and sends
 
 - If the report says to run the forum setup, run it ([Setting up a project's category on a Discourse forum](../../forum/new_project_setup/README.md)).
 - Add anyone that `github.yml` doesn't list under Settings, Collaborators, since only collaborators can open issues. To give someone the same role on every repository, add them to `github.yml` instead.
-- When the report says the clone is on another branch than `trunk`, run the rename command it prints.
+- When the report says the clone is on another branch than `trunk`, run the rename command it prints. A repository with a tag of 1.0.0 or later gets no such line.
 
 ## Reference
 
@@ -299,7 +299,7 @@ These are "Check if private vulnerability reporting is enabled for a repository"
 
 The script sends the `PUT` only when the answer is `enabled: false`. When GitHub answers `403` to the first call, the account may not read the setting, so the script prints a "To do" line that says it wasn't checked, and sends nothing. The audit prints the same line and doesn't count it as drift. In a dry run for a repository that doesn't exist yet, the script reads nothing, and prints the `PUT` it would send. When the `PUT` fails, the script prints the place in the web interface: Settings, then Advanced Security, then "Private vulnerability reporting".
 
-#### 6. Check that trunk is the default branch
+#### 6. Check the default branch
 
 <!--
 SPDX-SnippetBegin
@@ -307,11 +307,14 @@ SPDX-License-Identifier: MIT-0
 SPDX-SnippetCopyrightText: 2026 setdef
 -->
 ```zsh
+gh api --paginate 'repos/setdef/widget/tags?per_page=100' --jq '.[].name'
 gh api -X PATCH repos/setdef/widget -f default_branch=trunk
 ```
 <!-- SPDX-SnippetEnd -->
 
-GitHub's page on branches says that "this first branch in the repository is the default branch" ([About the default branch](https://docs.github.com/en/pull-requests/reference/branches#about-the-default-branch)), so the first push of `trunk` to an empty repository usually makes it the default, and the run after the push finds nothing to change. The script sends this call only when the default branch isn't `trunk` and `gh api repos/setdef/widget/branches/trunk` finds the branch. Without a `trunk` branch, it prints the "To do" line that says to push `trunk`. When the local clone has no commit on `trunk` either, the line says to make the first commit before the push, with the commands, and to check first that `git status` lists no file that mustn't be public. GitHub's page on changing the default branch says the repository "must have more than one branch", and that an organization's rulesets can require an organization administrator ([Changing the default branch](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-branches-in-your-repository/changing-the-default-branch)). When the call fails, the script prints the place in the web interface: Settings, then "Default branch". To have new repositories in an organization start on `trunk`, an organization owner can set the organization's default branch name ([Managing the default branch name for repositories in your organization](https://docs.github.com/en/organizations/managing-organization-settings/managing-the-default-branch-name-for-repositories-in-your-organization)).
+The default branch is `trunk` before 1.0.0, because releases there are tags on `trunk`. From 1.0.0 on it is `stable`, the branch releases come from, while work still happens on `trunk`. The first command lists the repository's tags. A tag counts as 1.0.0 or later when it is exactly `vX.Y.Z` or `X.Y.Z` with X of 1 or more. A prerelease such as `v1.0.0-beta.1` doesn't count, since 1.0.0 isn't cut until its release is. The `PATCH` sets `default_branch=stable` for such a repository.
+
+GitHub's page on branches says that "this first branch in the repository is the default branch" ([About the default branch](https://docs.github.com/en/pull-requests/reference/branches#about-the-default-branch)), so the first push of `trunk` to an empty repository usually makes it the default, and the run after the push finds nothing to change. The script sends this call only when the default branch isn't the wanted one and `gh api repos/setdef/widget/branches/trunk` (or `.../branches/stable`) finds the branch. Without a `trunk` branch, it prints the "To do" line that says to push `trunk`. For a repository with a tag of 1.0.0 or later and no `stable` branch, it prints a "To do" line that says so, which the audit counts as drift, and changes nothing. When the local clone has no commit on `trunk` either, the line says to make the first commit before the push, with the commands, and to check first that `git status` lists no file that mustn't be public. GitHub's page on changing the default branch says the repository "must have more than one branch", and that an organization's rulesets can require an organization administrator ([Changing the default branch](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-branches-in-your-repository/changing-the-default-branch)). When the call fails, the script prints the place in the web interface: Settings, then "Default branch". To have new repositories in an organization start on `trunk`, an organization owner can set the organization's default branch name ([Managing the default branch name for repositories in your organization](https://docs.github.com/en/organizations/managing-organization-settings/managing-the-default-branch-name-for-repositories-in-your-organization)).
 
 #### 7. Set the collaborators' roles
 
@@ -380,7 +383,7 @@ git -C ~/code/setdef/widget remote add origin git@github.com:setdef/widget.git  
 
 An `origin` is right when it is the same repository's address, in any form: `https://github.com/ORG/NAME`, `git@github.com:ORG/NAME`, or `ssh://git@github.com/ORG/NAME`, with or without `.git`, in any letter case. The script adds the SSH form.
 
-It never renames the branch. When the branch isn't `trunk`, it prints a "To do" line with the command that renames it, and the audit counts it as drift:
+It never renames the branch. Before 1.0.0, when the branch isn't `trunk`, it prints a "To do" line with the command that renames it, and the audit counts it as drift:
 
 <!--
 SPDX-SnippetBegin
@@ -391,6 +394,8 @@ SPDX-SnippetCopyrightText: 2026 setdef
 To do: /Users/you/code/setdef/widget is on the branch main, not trunk. Rename it: git -C /Users/you/code/setdef/widget branch -m main trunk
 ```
 <!-- SPDX-SnippetEnd -->
+
+From 1.0.0 on, the script checks no branch of the clone, since work happens on `trunk` and releases on `stable`, and a clone may be on either.
 
 ### Why this order
 

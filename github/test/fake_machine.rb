@@ -35,6 +35,12 @@ class FakeMachine
     self
   end
 
+  # The repository's tags, as GitHub lists them.
+  def with_tags(slug, *names)
+    @repositories.fetch(slug)["tags"].concat(names)
+    self
+  end
+
   # `role_name` is what GitHub reports: read, triage, write, maintain, or admin.
   def with_collaborator(slug, login, role_name)
     @repositories.fetch(slug)["collaborators"][login] = role_name
@@ -96,7 +102,7 @@ class FakeMachine
   def new_repository(slug, extra)
     { "full_name" => slug, "node_id" => "R_#{@next_id += 1}", "default_branch" => "main", "has_wiki" => true,
       "has_projects" => true, "has_pull_requests" => true, "has_discussions" => false, "has_issues" => true,
-      "issue_creation_policy" => "ALL", "private_vulnerability_reporting" => false, "branches" => [], "collaborators" => {}, "invitations" => {} }.merge(extra)
+      "issue_creation_policy" => "ALL", "private_vulnerability_reporting" => false, "branches" => [], "tags" => [], "collaborators" => {}, "invitations" => {} }.merge(extra)
   end
 
   def gh(args)
@@ -116,6 +122,8 @@ class FakeMachine
     in ["repo", "create", slug, *flags] then create(slug, flags)
     in ["api", "graphql", *fields] then graphql(fields_hash(fields))
     in ["api", "-X", "PATCH", %r{\Arepos/(.+)\z}, *fields] then patch(Regexp.last_match(1), fields_hash(fields))
+    in ["api", "--paginate", %r{\Arepos/(.+)/tags\?per_page=100\z}, "--jq", ".[].name"]
+      list_tags(Regexp.last_match(1))
     in ["api", %r{\Arepos/(.+)/branches/(.+)\z}] then show_branch(Regexp.last_match(1), Regexp.last_match(2))
     in ["api", %r{\Arepos/(.+)\z}] then show(Regexp.last_match(1))
     else failed("unexpected gh #{args.inspect}")
@@ -134,7 +142,7 @@ class FakeMachine
 
   def show(slug)
     repo = @repositories[slug]
-    repo ? done(JSON.generate(repo.except("branches", "issue_creation_policy", "private_vulnerability_reporting", "collaborators",
+    repo ? done(JSON.generate(repo.except("branches", "tags", "issue_creation_policy", "private_vulnerability_reporting", "collaborators",
                                  "invitations"))) : not_found
   end
 
@@ -179,6 +187,12 @@ class FakeMachine
 
     @repositories[slug]["private_vulnerability_reporting"] = true
     done("")
+  end
+
+  def list_tags(slug)
+    return not_found unless @repositories.key?(slug)
+
+    done(@repositories[slug]["tags"].map { |name| "#{name}\n" }.join)
   end
 
   def show_branch(slug, name)

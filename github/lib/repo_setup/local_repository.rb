@@ -6,12 +6,15 @@ require_relative "command_failed"
 module RepoSetup
   # The local folder of a repository: a Git repository whose origin is the
   # GitHub repository, as an SSH address, or in any form that names the same
-  # repository. A new folder starts on trunk. The branch of
-  # a folder that exists is never renamed, only reported when it isn't trunk.
+  # repository. A new folder starts on trunk. The branch of a folder that
+  # exists is never renamed, only reported when it isn't trunk, and only when
+  # `branch_checked` is true. From 1.0.0 on, work happens on trunk and releases
+  # on stable, so no one branch is right for the folder.
   class LocalRepository
     TRUNK = "trunk"
 
-    def initialize(runner:, path:, name:, report:)
+    def initialize(runner:, path:, name:, report:, branch_checked: true)
+      @branch_checked = branch_checked
       @runner = runner
       @path = path
       @name = name
@@ -32,9 +35,10 @@ module RepoSetup
 
     # Reports, as a "To do" that counts as drift, a checked-out branch that
     # isn't trunk, with the command that renames it. Changes nothing, and says
-    # nothing when the folder isn't a Git repository or has no branch checked out.
+    # nothing when the folder isn't a Git repository, has no branch checked out,
+    # or isn't one whose branch is checked.
     def check_branch
-      return unless git_repository?
+      return unless @branch_checked && git_repository?
 
       result = @runner.call(["git", "-C", @path, "branch", "--show-current"])
       return @report.todo("could not read the branch of #{@path}: #{result.stderr.strip}", drift: true) unless result.success?

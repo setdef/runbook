@@ -3,6 +3,7 @@
 require "shellwords"
 require_relative "local_repository"
 require_relative "private_vulnerability_reporting"
+require_relative "release_line"
 require_relative "report"
 require_relative "scripts"
 require_relative "usage_error"
@@ -20,7 +21,7 @@ module RepoSetup
     # GitHub makes the first branch pushed to an empty repository its default,
     # so the run after the push often finds nothing to change.
     DEFAULT_BRANCH_CHECK = "the run checks that #{TRUNK} is the default branch and sets it if not"
-    DEFAULT_BRANCH_STEP = "In the repository's Settings, under \"Default branch\", switch to trunk."
+    DEFAULT_BRANCH_STEP = "In the repository's Settings, under \"Default branch\", switch to %<branch>s."
     ISSUE_CREATION_STEP = "In the repository's Settings, under Features, set Issues to " \
                           "\"Creation allowed by: Collaborators only\", and turn Discussions %<discussions>s."
 
@@ -44,8 +45,14 @@ module RepoSetup
       @roles.check_signed_in_account
       converge
       report_forum_category
-      LocalRepository.new(runner: @runner, path: @path, name: @name, report: @report).call
+      local_repository(@path).call
       @report
+    end
+
+    # The local folder at `path`. Its branch is checked only before 1.0.0.
+    def local_repository(path)
+      LocalRepository.new(runner: @runner, path: path, name: @name, report: @report,
+                          branch_checked: release_line.default_branch == TRUNK)
     end
 
     # The repository's state on GitHub: creation, settings, default branch, and
@@ -166,15 +173,30 @@ module RepoSetup
       "The forum category #{slug} was not checked: #{answer}."
     end
 
+    # The default branch follows the release line: trunk before 1.0.0, stable
+    # from 1.0.0 on. A repository that has no such branch is left as it is.
     def set_default_branch(repo)
-      return @report.unchanged("the default branch is #{TRUNK}") if repo["default_branch"] == TRUNK
+      wanted = release_line.default_branch
+      return @report.unchanged("the default branch is #{wanted}") if repo["default_branch"] == wanted
 
-      if @github.branch?(@name, TRUNK)
-        change_default_branch
-        @report.changed("made #{TRUNK} the default branch")
-      else
+      if @github.branch?(@name, wanted)
+        change_default_branch(wanted)
+        @report.changed("made #{wanted} the default branch")
+      elsif wanted == TRUNK
         @report.todo(push_step(repo["default_branch"]), drift: true)
+      else
+        @report.todo(no_stable_branch(repo["default_branch"]), drift: true)
       end
+    end
+
+    def release_line
+      @release_line ||= ReleaseLine.new(tags: @github.tags(@name))
+    end
+
+    def no_stable_branch(default_branch)
+      "The repository has the tag #{release_line.release_tag}, so its default branch should be " \
+        "#{ReleaseLine::STABLE}, but it has no #{ReleaseLine::STABLE} branch. Nothing was changed; " \
+        "the default branch is #{default_branch}."
     end
 
     # What to do before the default branch can change. A folder that has no
@@ -196,10 +218,10 @@ module RepoSetup
       @runner.call(["git", "-C", @path, "rev-parse", "--verify", "--quiet", "refs/heads/#{TRUNK}"]).success?
     end
 
-    def change_default_branch
-      @github.update_repository(@name, { "default_branch" => TRUNK })
+    def change_default_branch(branch)
+      @github.update_repository(@name, { "default_branch" => branch })
     rescue CommandFailed => error
-      raise CommandFailed, "#{error.message}\nDo this by hand: #{DEFAULT_BRANCH_STEP}"
+      raise CommandFailed, "#{error.message}\nDo this by hand: #{format(DEFAULT_BRANCH_STEP, branch: branch)}"
     end
   end
 end

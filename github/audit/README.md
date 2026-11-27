@@ -73,7 +73,7 @@ Setting a repository up once doesn't keep it set up. Anyone with admin access ca
    ```
    <!-- SPDX-SnippetEnd -->
 
-4. Do what each "To do" line says. A clone on another branch than `trunk` gets a line with the command that renames it, `git -C PATH branch -m OLD trunk`, which you run yourself.
+4. Do what each "To do" line says. A clone on another branch than `trunk`, in a repository before 1.0.0, gets a line with the command that renames it, `git -C PATH branch -m OLD trunk`, which you run yourself.
 
 When you add a repository, add its project file to `projects/`, so that the audit covers it.
 
@@ -91,9 +91,9 @@ The audit runs the new-repository script's comparison, through a runner that sen
 - with a `forum` part in the project file, pull requests and Discussions are off, and without one, Discussions are on (pull requests that are on, in a project without a `forum` part, are no drift);
 - only collaborators can open issues;
 - a public repository has private vulnerability reporting on. When GitHub doesn't let the account read the setting, the audit prints a "To do" reminder that it wasn't checked, and counts nothing as drift. A private repository isn't asked;
-- the default branch is `trunk`. When there is no `trunk` branch, the line says to push one;
+- the default branch is `trunk` before 1.0.0 and `stable` from 1.0.0 on, judged by the repository's tags ([why](../new_repo_setup/README.md#6-check-the-default-branch)). When there is no `trunk` branch, the line says to push one, and when a repository from 1.0.0 on has no `stable` branch, the line says so;
 - each account in `github.yml` has its listed role, and no one else holds a role on the repository itself. The account that runs the audit isn't reported. The audit reads one page of up to 100 direct collaborators;
-- the clone that `github.yml` lists for the repository, under `local_folders` or `local_root`, is on the branch `trunk`, when the folder exists on this computer and is a Git repository.
+- the clone that `github.yml` lists for the repository, under `local_folders` or `local_root`, is on the branch `trunk`, when the folder exists on this computer, is a Git repository, and the repository has no tag of 1.0.0 or later.
 
 A listed account with an open invitation for its listed role is no drift, and the audit reminds you that the account hasn't accepted it. GitHub lists invitations only for an account with admin rights, so another account sees none, and the audit reports such a role as differing.
 

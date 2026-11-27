@@ -300,6 +300,81 @@ class RepoSetupCliTest < Minitest::Test
     assert_equal "trunk", repo["default_branch"]
   end
 
+  def test_from_1_0_0_on_stable_is_the_default_branch_when_it_exists
+    @machine.with_repository(SLUG, "default_branch" => "trunk").with_tags(SLUG, "v0.9.0", "v1.0.0")
+    @machine.branch(SLUG, "trunk")
+    @machine.branch(SLUG, "stable")
+
+    run_cli
+
+    assert_equal "stable", repo["default_branch"]
+    assert_includes @out.string, "Changed: made stable the default branch"
+  end
+
+  def test_a_tag_without_the_v_counts_too
+    @machine.with_repository(SLUG).with_tags(SLUG, "2.0.0")
+    @machine.branch(SLUG, "trunk")
+    @machine.branch(SLUG, "stable")
+
+    run_cli
+
+    assert_equal "stable", repo["default_branch"]
+  end
+
+  def test_stable_that_is_already_the_default_is_reported_as_it_is
+    @machine.with_repository(SLUG, "default_branch" => "stable").with_tags(SLUG, "v1.0.0")
+    @machine.branch(SLUG, "stable")
+
+    run_cli
+
+    assert_includes @out.string, "Already: the default branch is stable"
+    refute_includes @out.string, "Push trunk"
+  end
+
+  def test_a_prerelease_of_1_0_0_leaves_trunk_the_default_branch
+    @machine.with_repository(SLUG, "default_branch" => "trunk").with_tags(SLUG, "v0.9.0", "v1.0.0-beta.1")
+    @machine.branch(SLUG, "trunk")
+
+    run_cli
+
+    assert_includes @out.string, "Already: the default branch is trunk"
+  end
+
+  def test_from_1_0_0_on_a_repository_without_a_stable_branch_gets_a_to_do_and_no_change
+    @machine.with_repository(SLUG, "default_branch" => "trunk").with_tags(SLUG, "v1.0.0")
+    @machine.branch(SLUG, "trunk")
+
+    run_cli
+
+    assert_includes @out.string, "To do: The repository has the tag v1.0.0, so its default branch should be stable, " \
+                                 "but it has no stable branch. Nothing was changed; the default branch is trunk."
+    assert_equal "trunk", repo["default_branch"]
+    refute(@machine.writes.any? { |c| c.include?("PATCH") && c.join(" ").include?("default_branch") })
+  end
+
+  def test_from_1_0_0_on_the_local_folder_is_not_checked_for_its_branch
+    FileUtils.mkdir_p(File.join(folder, ".git"))
+    @machine.with_remote(folder, "https://github.com/setdef/widget.git").with_local_branch(folder, "feature")
+    @machine.with_repository(SLUG, "default_branch" => "stable").with_tags(SLUG, "v1.0.0")
+    @machine.branch(SLUG, "stable")
+
+    run_cli
+
+    refute_includes @out.string, "is on the branch"
+    refute(@machine.commands.any? { |c| c.include?("--show-current") })
+  end
+
+  def test_before_1_0_0_the_local_folder_is_still_checked_for_trunk
+    FileUtils.mkdir_p(File.join(folder, ".git"))
+    @machine.with_remote(folder, "https://github.com/setdef/widget.git").with_local_branch(folder, "feature")
+    @machine.with_repository(SLUG).with_tags(SLUG, "v0.9.0")
+    @machine.branch(SLUG, "trunk")
+
+    run_cli
+
+    assert_includes @out.string, "is on the branch feature, not trunk"
+  end
+
   def test_a_refused_default_branch_change_prints_the_web_ui_step_and_exits_1
     write_project(forum: true)
     @machine.with_repository(SLUG, "has_wiki" => false, "has_projects" => false, "has_pull_requests" => false)

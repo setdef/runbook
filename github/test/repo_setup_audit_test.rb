@@ -186,6 +186,56 @@ class RepoSetupAuditTest < Minitest::Test
                                  "the run checks that trunk is the default branch and sets it if not (it is main now)."
   end
 
+  def test_from_1_0_0_on_stable_as_the_default_branch_has_not_drifted
+    project("widget")
+    tidy("widget")
+    @machine.with_tags("setdef/widget", "v1.0.0")
+    @machine.branch("setdef/widget", "stable")
+    @machine.repositories["setdef/widget"]["default_branch"] = "stable"
+
+    assert_equal 0, run_audit
+    assert_includes @out.string, "widget: nothing has drifted."
+  end
+
+  def test_from_1_0_0_on_trunk_as_the_default_branch_is_drift_when_stable_exists
+    project("widget")
+    tidy("widget")
+    @machine.with_tags("setdef/widget", "v1.0.0")
+    @machine.branch("setdef/widget", "stable")
+
+    assert_equal 1, run_audit
+    assert_includes @out.string, "made stable the default branch"
+  end
+
+  def test_from_1_0_0_on_a_repository_without_stable_is_drift_with_a_to_do
+    project("widget")
+    tidy("widget")
+    @machine.with_tags("setdef/widget", "v1.0.0")
+
+    assert_equal 1, run_audit
+    assert_includes @out.string, "To do: The repository has the tag v1.0.0, so its default branch should be stable"
+  end
+
+  def test_a_prerelease_tag_leaves_trunk_the_right_default_branch
+    project("widget")
+    tidy("widget")
+    @machine.with_tags("setdef/widget", "v1.0.0-rc.1")
+
+    assert_equal 0, run_audit
+  end
+
+  def test_from_1_0_0_on_a_local_folder_on_another_branch_is_not_drift
+    project("widget")
+    tidy("widget")
+    @machine.with_tags("setdef/widget", "v1.0.0")
+    @machine.branch("setdef/widget", "stable")
+    @machine.repositories["setdef/widget"]["default_branch"] = "stable"
+    clone("widget", "feature")
+
+    assert_equal 0, run_audit
+    refute_includes @out.string, "is on the branch"
+  end
+
   def test_a_description_that_differs_from_the_project_file_is_drift
     File.write(project("widget"), "github:\n  repository: setdef/widget\n  visibility: public\n  description: New\n")
     tidy("widget", "description" => "Old")
