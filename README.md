@@ -86,7 +86,7 @@ Every script prints its manual with `--help`. The two scripts that change things
 
 ## Questions and problems
 
-Ask a question or report a problem in the repository's [Discussions](https://github.com/setdef/runbook/discussions). Only collaborators can open issues, as on every repository set up with these runbooks.
+Ask a question or report a problem in the repository's [Discussions](https://github.com/setdef/runbook/discussions). Only collaborators can open issues, as on every repository set up with these runbooks. Report a security problem privately, as [SECURITY.md](SECURITY.md) says, never in Discussions.
 
 ## Contributing
 
