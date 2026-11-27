@@ -4,9 +4,13 @@
 
 These are the working rules for everyone who changes this repository: people, and the AI agents they run. They are the project's shared rules, so they apply to every contributor, humans and AI agents alike.
 
+## The Tao of runbook
+
+Running setdef's projects takes steps that someone has to get right every time: making a repository, opening a category on the forum, cutting a release. What setdef learns about those steps belongs somewhere more lasting than one person's memory or one conversation with an agent. Each runbook says how to do one of them and why, and its script carries it out the same way for whoever does the work. Code that every project runs belongs in a shared library; a runbook is for what people do to the projects.
+
 ## What the project is
 
-The repository holds setdef's runbooks and the Ruby scripts that carry them out. A runbook is a Markdown file, the `README.md` of its folder; the script sits beside it. The scripts use only Ruby's standard library, and Minitest runs their tests.
+The repository holds setdef's runbooks and the Ruby scripts that carry them out. A runbook is a Markdown file, the `README.md` of its folder; the script sits beside it.
 
 Write the repository's name as `runbook`, in lowercase.
 
@@ -42,7 +46,8 @@ For example: `feat(github): add an audit that reports drift`, or `docs: describe
 ## Writing code
 
 - **Get each fact from its source.** Run the tool, read the current documentation or source, or read a run's result. This matters most for facts that depend on a version, such as the flags of the `gh` command, the GitHub and Discourse APIs, or how Ruby behaves in a given version, because memory about a dependency goes stale, especially for projects that change often. Never pass on an AI agent's or a tool's claim as fact without checking it, and say which facts you checked and which you didn't.
-- **Reuse before you build.** The project carries as little code as it can. Before you write a parser, protocol, server, format reader, cryptographic primitive, or anything else of that kind, look for reliable code that already exists in the Ruby standard library. The scripts use only the standard library and the repository has no Gemfile, so a gem needs the maintainer's permission. Code written for this repository in place of a library needs a written reason.
+- **Prefer Ruby's standard library and bundled gems, and use Minitest.**
+- **Reuse before you build.** The project carries as little code as it can. Before you write a parser, protocol, server, format reader, cryptographic primitive, or anything else of that kind, look for reliable code that already exists in Ruby's standard library and bundled gems. The repository has no Gemfile, so any other gem needs the maintainer's permission. Code written for this repository in place of a library needs a written reason.
 - **Code is a liability.** The more code the project carries, the more can go wrong and the harder it is to maintain.
 - **Improve software design** according to the Boy Scout Rule, with refactorings in separate commits before implementation. Make the change easy (warning: this may be hard), then make the easy change.
 - **TDD tests every change in behavior.** Confirm that each new test fails without the change: a test that passes either way proves nothing.
