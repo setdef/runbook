@@ -5,8 +5,9 @@ require_relative "request_failed"
 
 module ForumSetup
   # The GitHub repository a project declares, which GitHub answers for
-  # without a key at `GET /repos/ORG/NAME`. A private repository answers 404
-  # to everyone, so the answer is a clue and never a reason to stop.
+  # without a key at `GET /repos/ORG/NAME`. GitHub answers 404 for a private
+  # repository to a request with no key, so the answer is a clue and never a
+  # reason to stop.
   class GithubRepository
     API = "https://api.github.com/repos"
 

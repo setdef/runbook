@@ -23,9 +23,9 @@
 #     4. When the project file has a github part, asks GitHub whether the
 #        repository it names exists (GET https://api.github.com/repos/ORG/NAME,
 #        with no key), and prints a "To do" line on standard output when
-#        GitHub answers anything but 200. A private repository answers 404
-#        to a request with no key. The answer changes nothing and does not
-#        fail the script.
+#        GitHub answers anything but 200. GitHub answers 404 for a private
+#        repository to a request with no key. The answer changes nothing
+#        and does not fail the script.
 #
 #     Running it again gives the same result as running it once. It
 #     creates no second category, and it sets the template, the address,
