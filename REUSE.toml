@@ -1,0 +1,14 @@
+version = 1
+
+[[annotations]]
+path = '**'
+SPDX-FileCopyrightText = "2026 setdef"
+SPDX-License-Identifier = "MIT"
+
+# The code examples in the Markdown carry MIT-0 in snippet comments. Aggregate
+# keeps that beside the file's own license, where the default would drop this one.
+[[annotations]]
+path = '**/*.md'
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 setdef"
+SPDX-License-Identifier = "CC-BY-4.0"

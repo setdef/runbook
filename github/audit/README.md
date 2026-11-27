@@ -12,24 +12,42 @@ GitHub never reports that a repository's settings have changed, so run this from
 
 ## Run the script
 
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
 ```zsh
 ruby github/audit/audit.rb
 ```
+<!-- SPDX-SnippetEnd -->
 
 It checks every `projects/*.yml`. Name project files to check only those:
 
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
 ```zsh
 ruby github/audit/audit.rb projects/crosslint.yml
 ```
+<!-- SPDX-SnippetEnd -->
 
 For each repository it prints either `ORG/NAME: nothing has drifted.` or the repository's name followed by one line for each difference:
 
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
 ```text
 setdef/widget
   Would change: turned the wiki off
   Would change: limited who can open issues to collaborators
   To do: carol has the role write, which github.yml doesn't list. ...
 ```
+<!-- SPDX-SnippetEnd -->
 
 "Would change" is what the new-repository script would change, and running that script with the same project file fixes it. A "To do" line is a difference the script leaves to you, such as a collaborator that `github.yml` doesn't list, which the script never removes.
 

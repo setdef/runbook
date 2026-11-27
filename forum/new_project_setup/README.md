@@ -15,6 +15,11 @@ The examples use a project named Widget, with the slug `widget`, on the forum `f
 
 1. Copy `forum/forum.example.yml` to `forum/forum.yml` (Git ignores it) and edit it. It holds the forum's URL, the user who made the key, where the script gets the key, and the pattern of a category's incoming address:
 
+   <!--
+   SPDX-SnippetBegin
+   SPDX-License-Identifier: MIT-0
+   SPDX-SnippetCopyrightText: 2026 setdef
+   -->
    ```yaml
    url: https://forum.example.com
    api_user: admin
@@ -22,6 +27,7 @@ The examples use a project named Widget, with the slug `widget`, on the forum `f
      op_reference: op://VAULT/ITEM/FIELD
    address_pattern: replies+%{slug}@forum.example.com
    ```
+   <!-- SPDX-SnippetEnd -->
 
    Under `api_key`, give `op_reference` or `file`, and not both:
 
@@ -32,6 +38,11 @@ The examples use a project named Widget, with the slug `widget`, on the forum `f
 
 2. Write the project's files in `projects/`. The YAML file describes the project, and other runbooks read parts of it too. This runbook reads the `forum` part, and its `about` and `template` entries give the paths of two Markdown files, relative to the folder of the YAML file. `projects/crosslint.yml` is an example:
 
+   <!--
+   SPDX-SnippetBegin
+   SPDX-License-Identifier: MIT-0
+   SPDX-SnippetCopyrightText: 2026 setdef
+   -->
    ```yaml
    forum:
      name: CrossLint
@@ -43,6 +54,7 @@ The examples use a project named Widget, with the slug `widget`, on the forum `f
      about: crosslint/about.md
      template: crosslint/template.md
    ```
+   <!-- SPDX-SnippetEnd -->
 
    The file's `github` part, which the repository runbook reads, can name the project's repository (`repository: setdef/CrossLint`). This script asks GitHub whether that repository exists, and prints a "To do" line when GitHub answers anything but 200. A private repository answers 404 to everyone, so read the line as a clue. The answer changes nothing and does not fail the script.
 
@@ -50,17 +62,29 @@ The examples use a project named Widget, with the slug `widget`, on the forum `f
 
 3. Print the requests with the key masked, and send nothing:
 
+   <!--
+   SPDX-SnippetBegin
+   SPDX-License-Identifier: MIT-0
+   SPDX-SnippetCopyrightText: 2026 setdef
+   -->
    ```zsh
    ruby forum/new_project_setup/new_project_setup.rb --dry-run projects/crosslint.yml
    ```
+   <!-- SPDX-SnippetEnd -->
 
    A dry run answers the lookups itself, as though the category exists, so it never prints the `POST`, and it shows `CATEGORY_ID`, `TOPIC_ID`, and `POST_ID` where the forum would give ids.
 
 4. Run it:
 
+   <!--
+   SPDX-SnippetBegin
+   SPDX-License-Identifier: MIT-0
+   SPDX-SnippetCopyrightText: 2026 setdef
+   -->
    ```zsh
    ruby forum/new_project_setup/new_project_setup.rb projects/crosslint.yml
    ```
+   <!-- SPDX-SnippetEnd -->
 
    The script says on standard error what it is about to do before each request. Each request has a time limit of 30 seconds. Running it again gives the same result: it creates the category only when none has the slug, so edit the project's files and run it again to change the template, the description, or the incoming address.
 
@@ -78,12 +102,18 @@ Discourse rejects mail from an address that has no forum account unless the cate
 
 To check the site's email settings (this prints no key):
 
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
 ```zsh
 forum_curl https://forum.example.com/admin/site_settings.json \
 | jq -r '.site_settings[]
     | select(.setting | test("^(reply_by_email_enabled|reply_by_email_address|email_in|email_in_allowed_groups|enable_staged_users|pop3_polling_enabled|pop3_polling_host|pop3_polling_username)$"))
     | "\(.setting)=\(.value)"'
 ```
+<!-- SPDX-SnippetEnd -->
 
 `forum_curl` is the function that "What the script does" defines. Define it before you run this command.
 
@@ -91,23 +121,40 @@ forum_curl https://forum.example.com/admin/site_settings.json \
 
 Each step below is one API call, as a script of `curl` and `jq`. They send the same two headers, so these examples call a function, `forum_curl`, that adds them. Define it in your shell with the key's source, and replace `admin` with the user who made the key:
 
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
 ```zsh
 forum_curl() {
   curl -sS -H @<(printf 'Api-Key: %s\nApi-Username: %s\n' "$(op read op://VAULT/ITEM/FIELD)" admin) "$@"
 }
 ```
+<!-- SPDX-SnippetEnd -->
 
 To read the key from a file instead, replace `op read op://VAULT/ITEM/FIELD` with `cat ~/.config/forum/api-key`. Both read the key into the shell's memory, never into an environment variable. `printf` is a shell builtin, so the key is in no process's argument list, and `-H @FILE` makes curl read the headers from a file, here a process substitution. Use curl 7.55 or later, and zsh or bash, which have process substitution. The function runs the substitution again on each call, so it reads the key again each time. The script builds each JSON body with Ruby's `JSON`, and these examples use `jq`, which escapes the text of a file the same way.
 
 ### 1. Find the category, and create it when it is missing
 
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
 ```zsh
 forum_curl -o /dev/null -w '%{http_code}\n' \
   https://forum.example.com/c/widget/show.json
 ```
+<!-- SPDX-SnippetEnd -->
 
 It prints `200` when a category has the slug and `404` when none does. On `404`, create the category:
 
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
 ```zsh
 forum_curl -X POST \
     -H 'Content-Type: application/json' \
@@ -115,6 +162,7 @@ forum_curl -X POST \
     -d '{"name":"Widget","slug":"widget","color":"A2C93E","text_color":"000000","style_type":"emoji","emoji":"link"}' \
   | jq '.category | {id, slug}'
 ```
+<!-- SPDX-SnippetEnd -->
 
 It prints the category's id. Discourse also makes an "About the Widget category" topic, whose first post becomes the category's description in step 3.
 
@@ -122,6 +170,11 @@ It prints the category's id. Discourse also makes an "About the Widget category"
 
 Build the request from the template file with `jq`, which escapes the text, then send it with the category's id (`ID` here):
 
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
 ```zsh
 jq -n --rawfile t template.md \
   '{topic_template: $t,
@@ -134,9 +187,15 @@ forum_curl -X PUT \
     -d @category.json \
   | jq '.category | {id, email_in, email_in_allow_strangers, topic_template}'
 ```
+<!-- SPDX-SnippetEnd -->
 
 CrossLint's template asks for what a bug report needs:
 
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
 ```markdown
 **What I ran** (the command, and the folder I ran it in):
 
@@ -146,11 +205,17 @@ CrossLint's template asks for what a bug report needs:
 
 **`crosslint --version`, and the system** (such as macOS 26 on Apple silicon):
 ```
+<!-- SPDX-SnippetEnd -->
 
 ### 3. Replace the description
 
 The description is the first post of the category's "About" topic. The category from step 1 has a `topic_url` such as `/t/about-the-widget-category/60`, and the topic's id (`TOPIC_ID` here) is the number at the end. Find that topic's first post, then replace its text:
 
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
 ```zsh
 forum_curl https://forum.example.com/t/TOPIC_ID.json \
   | jq '.post_stream.posts[0].id'
@@ -164,19 +229,31 @@ forum_curl -X PUT \
     -d @about.json \
   | jq '.post | {id, topic_id}'
 ```
+<!-- SPDX-SnippetEnd -->
 
 ## Send a test patch
 
 From a clone of the project, send one commit worth having to the category's address:
 
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
 ```zsh
 git send-email --to=replies+widget@forum.example.com -1
 ```
+<!-- SPDX-SnippetEnd -->
 
 The topic appears after Discourse's next POP3 poll, posted as the forum account whose address sent it.
 
 Discourse trims every incoming email (`EmailReplyTrimmer`, called from `lib/email/receiver.rb`), so the post shows only the commit message: the trimmer stops at the `---` line where the diffstat and the diff begin, and it drops the `From:` line that gives a commit's author when the sender isn't the author. The whole email is kept with the post, and staff can read it. To apply a patch, fetch the raw email of the topic's first post and give it to `git am`, which keeps the commit's author:
 
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
 ```zsh
 forum_curl https://forum.example.com/t/TOPIC_ID.json \
   | jq '.post_stream.posts[0].id'
@@ -186,6 +263,7 @@ forum_curl https://forum.example.com/posts/POST_ID/raw-email.json \
 
 git am patch.eml
 ```
+<!-- SPDX-SnippetEnd -->
 
 Then push it.
 

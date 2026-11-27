@@ -8,6 +8,11 @@ The examples use a project named `widget` in the organization `setdef`.
 
 Write `projects/widget.yml`. The `github` part describes the repository. Add a `forum` part when the project takes its patches and questions on the forum, and leave it out otherwise:
 
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
 ```yaml
 github:
   repository: setdef/widget
@@ -22,6 +27,7 @@ forum:
   about: widget/about.md
   template: widget/template.md
 ```
+<!-- SPDX-SnippetEnd -->
 
 Each runbook reads one part and ignores the other. The `forum` part's `about` and `template` entries give the paths of two Markdown files, relative to the folder of the YAML file.
 

@@ -97,4 +97,6 @@ Ask the maintainer before you change any of these:
 
 Licensing is the maintainer's decision. Don't copy a file or code from another project without the maintainer's permission.
 
+The project follows the [REUSE Specification](https://reuse.software/spec-3.3/). The code is MIT: the Ruby scripts, their tests, the `Rakefile`, and the example config and project files. The documentation is CC BY 4.0: every Markdown file. The examples in the documentation are MIT-0: put every fenced code block in a Markdown file between SPDX snippet comments that give `MIT-0` and the copyright `2026 setdef`, in the form the existing blocks use. SPDX headers in files are only for content under a copyleft or share-alike license, so the project's files have none. `REUSE.toml` holds the license information for them. Run `reuse lint` before you push, and install `reuse` outside the repository (for example, `uv tool run reuse lint`).
+
 Code ported from another project (an algorithm translated into Ruby, a table, a regex, etc.), as opposed to code only inspired by it, goes between `# SPDX-SnippetBegin` and `# SPDX-SnippetEnd` comments in its file. Inside them, give the upstream license as `SPDX-License-Identifier`, the upstream copyright as `SPDX-SnippetCopyrightText`, and an `SPDX-SnippetComment` that gives the upstream project's name and file and says what the port changed.

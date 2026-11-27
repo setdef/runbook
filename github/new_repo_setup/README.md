@@ -10,10 +10,16 @@ A person runs it, signed in to `gh` with their account. GitHub makes whoever cre
 
 The script checks this first. It runs `gh api user --jq .login`, and when that account is one that `github.yml` lists with a role below `admin`, it creates and changes nothing, prints this on standard error, and exits with 2:
 
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
 ```text
 gh is signed in as widget-bot, which github.yml lists as maintain. GitHub makes whoever creates a repository its admin, so sign in with a person's account (gh auth login) to run this.
 Run with --help for usage.
 ```
+<!-- SPDX-SnippetEnd -->
 
 The check runs in a dry run too. The comparison ignores case, since GitHub account names do.
 
@@ -31,6 +37,11 @@ The script reads two files and writes neither.
 
 `projects/widget.yml` describes the project. This runbook reads its `github` part, and its `forum` part only to see whether there is one and what its `slug` is. The forum runbook reads the `forum` part ([Setting up a project's category on a Discourse forum](../../forum/new_project_setup/README.md)).
 
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
 ```yaml
 github:
   repository: setdef/widget
@@ -41,14 +52,21 @@ forum:                    # leave out when the project has no forum category
   name: Widget
   # ...the rest is the forum runbook's
 ```
+<!-- SPDX-SnippetEnd -->
 
 `github/github.yml` is the site config, which differs between sites and is private to them. Copy `github/github.example.yml` to `github/github.yml` (Git ignores it) and edit it:
 
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
 ```yaml
 collaborators:
   SOME-ACCOUNT: maintain
 forum_url: https://forum.example.com   # optional
 ```
+<!-- SPDX-SnippetEnd -->
 
 `collaborators` maps each account to a role: one of GitHub's repository roles `pull`, `triage`, `push`, `maintain`, or `admin` ([Repository roles for an organization](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/repository-roles-for-an-organization)). `forum_url` is the forum's address, with no path.
 
@@ -65,25 +83,43 @@ Both settings follow from the project file and never from what the forum has now
 
 1. Print the commands, and change nothing:
 
+   <!--
+   SPDX-SnippetBegin
+   SPDX-License-Identifier: MIT-0
+   SPDX-SnippetCopyrightText: 2026 setdef
+   -->
    ```zsh
    ruby github/new_repo_setup/new_repo_setup.rb --dry-run projects/widget.yml
    ```
+   <!-- SPDX-SnippetEnd -->
 
    A dry run runs the commands that only read, and prints each command that would change something, after the words "Would run". It lists the changes it would make, worded as "Would change".
 
 2. Run it:
 
+   <!--
+   SPDX-SnippetBegin
+   SPDX-License-Identifier: MIT-0
+   SPDX-SnippetCopyrightText: 2026 setdef
+   -->
    ```zsh
    ruby github/new_repo_setup/new_repo_setup.rb projects/widget.yml
    ```
+   <!-- SPDX-SnippetEnd -->
 
    The script says on standard error what it is about to run before each command that changes something. It prints a report on standard output: a line for each setting that is already right, a line for each change, "Nothing to change." when there was none, and a "To do" line for each thing it leaves to you.
 
 3. Make the first commit in `~/Developer/setdef/widget`, then push `trunk`:
 
+   <!--
+   SPDX-SnippetBegin
+   SPDX-License-Identifier: MIT-0
+   SPDX-SnippetCopyrightText: 2026 setdef
+   -->
    ```zsh
    git push -u origin trunk
    ```
+   <!-- SPDX-SnippetEnd -->
 
 4. Run the script again. A new repository has no branches, so the first run could not make `trunk` its default branch, and said so. Now `trunk` exists, and the second run makes it the default.
 
@@ -100,9 +136,15 @@ The script can run again at any time. It creates only what is missing and sends 
 
 When the local folder already holds a Git repository, the script leaves its branch and history alone. It checks `origin`, and it checks the branch with `git -C PATH branch --show-current`. A branch other than `trunk` gets a "To do" line with the rename command, which you run yourself:
 
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
 ```text
 To do: /Users/you/Developer/setdef/widget is on the branch main, not trunk. Rename it: git -C /Users/you/Developer/setdef/widget branch -m main trunk
 ```
+<!-- SPDX-SnippetEnd -->
 
 The script runs `git init -b trunk` only when the folder has no `.git`.
 
@@ -122,26 +164,44 @@ Each step is one `gh`, `git`, or `curl` command. The script runs them as argumen
 
 ### 1. Check who is signed in
 
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
 ```zsh
 gh api user --jq .login
 ```
+<!-- SPDX-SnippetEnd -->
 
 The script stops with exit status 2 when the login is an account that `github.yml` lists with a role below `admin` (see "Who runs it").
 
 ### 2. Create the repository
 
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
 ```zsh
 gh repo create setdef/widget --public --description "A widget"
 ```
+<!-- SPDX-SnippetEnd -->
 
 `gh repo create` takes `--public`, `--private`, or `--internal`, and `--description`. It gives the repository the default branch name that the account or organization has configured, and no branches until the first push ([`gh repo create`](https://cli.github.com/manual/gh_repo_create)).
 
 ### 3. Turn off the wiki, Projects, and, with a forum category, pull requests
 
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
 ```zsh
 gh api -X PATCH repos/setdef/widget \
   -F has_wiki=false -F has_projects=false -F has_pull_requests=false
 ```
+<!-- SPDX-SnippetEnd -->
 
 The script sends `has_pull_requests=false` only when the project file has a `forum` part. Without one, it leaves the setting alone and prints a "To do" line.
 
@@ -166,6 +226,11 @@ This is the REST call "Update a repository" ([REST API endpoints for repositorie
 
 REST can't set this. GraphQL can: the `updateRepository` mutation takes `issueCreationPolicy`, an enum whose values are `ALL` ("Anyone can create issues.") and `COLLABORATORS_ONLY` ("Only collaborators can create issues."), and `hasDiscussionsEnabled` ([GraphQL schema](https://docs.github.com/public/fpt/schema.docs.graphql), the types `UpdateRepositoryInput` and `IssueCreationPolicy`). Read the current value, which the REST response doesn't carry, then set it:
 
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
 ```zsh
 gh api graphql -f query='
   query { repository(owner: "setdef", name: "widget") { id issueCreationPolicy } }'
@@ -177,6 +242,7 @@ gh api graphql -f id=REPOSITORY_ID -f query='
     }
   }'
 ```
+<!-- SPDX-SnippetEnd -->
 
 `REPOSITORY_ID` is the `id` from the first call. The same setting is under Settings, Features, Issues, "Creation allowed by: Collaborators only" ([Restrict issue creation to collaborators only](https://github.blog/changelog/2026-06-29-restrict-issue-creation-to-collaborators-only/), [Disabling issues](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/disabling-issues)). The script prints that path when the mutation fails.
 
@@ -193,18 +259,30 @@ The REST API also has interaction limits, `PUT /repos/{owner}/{repo}/interaction
 
 To use one anyway, put the call in a calendar, and repeat it before the six months end:
 
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
 ```zsh
 gh api -X PUT repos/setdef/widget/interaction-limits \
   -f limit=collaborators_only -f expiry=six_months
 ```
+<!-- SPDX-SnippetEnd -->
 
 Use the web path when the call is easier by hand: Settings, Moderation options, Interaction limits.
 
 ### 5. Make trunk the default branch
 
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
 ```zsh
 gh api -X PATCH repos/setdef/widget -f default_branch=trunk
 ```
+<!-- SPDX-SnippetEnd -->
 
 GitHub's page on changing the default branch says the repository "must have more than one branch", and that an organization's rulesets can require an organization administrator ([Changing the default branch](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-branches-in-your-repository/changing-the-default-branch)). The script sends this call only when a branch named `trunk` exists. When the call fails, the script prints the web path: Settings, then "Default branch". To have new repositories in an organization start on `trunk`, an organization owner can set the default branch name for the organization ([Managing the default branch name for repositories in your organization](https://docs.github.com/en/organizations/managing-organization-settings/managing-the-default-branch-name-for-repositories-in-your-organization)).
 
@@ -212,11 +290,17 @@ GitHub's page on changing the default branch says the repository "must have more
 
 For each account in `github.yml`, read its role, and set it when it differs:
 
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
 ```zsh
 gh api repos/setdef/widget/collaborators/SOME-ACCOUNT/permission --jq .role_name
 
 echo '{"permission":"maintain"}' | gh api -X PUT repos/setdef/widget/collaborators/SOME-ACCOUNT --input -
 ```
+<!-- SPDX-SnippetEnd -->
 
 These are "Get repository permissions for a user" and "Add a repository collaborator" in [REST API endpoints for collaborators](https://docs.github.com/en/rest/collaborators/collaborators). The `permission` field of the `PUT` takes `pull`, `triage`, `push`, `maintain`, `admin`, or the name of a custom role (the page also lists `moderate`, which `github.yml` doesn't take). It is valid only on repositories that an organization owns. `role_name` in the answer is the role that GitHub reports, which spells `pull` as `read` and `push` as `write`; the script compares with those names. The `PUT` answers `201` with an invitation when the account isn't yet a collaborator and isn't a member of the organization, and the report says the account must accept it. It answers `204` when it adds or changes the role at once.
 
@@ -228,26 +312,44 @@ The script then lists the repository's direct collaborators (`GET repos/setdef/w
 
 When the project file has a `forum` part and `github.yml` has a `forum_url`:
 
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
 ```zsh
 curl -s -o /dev/null -w '%{http_code}' https://forum.example.com/c/widget/show.json
 ```
+<!-- SPDX-SnippetEnd -->
 
 The script prints a "To do" line that points to the forum runbook when the answer isn't `200`, and when `curl` fails. It sets nothing from the answer. Without a `forum_url`, the "To do" line says the category was not checked.
 
 ### 8. Make the local folder
 
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
 ```zsh
 git init -b trunk ~/Developer/setdef/widget
 git -C ~/Developer/setdef/widget remote add origin https://github.com/setdef/widget.git
 ```
+<!-- SPDX-SnippetEnd -->
 
 `git init` creates the folder when it is missing. The script checks for `.git` first. In a folder that has one, it reads the branch and `origin` and changes nothing but a missing `origin`:
 
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
 ```zsh
 git -C ~/Developer/setdef/widget branch --show-current
 git -C ~/Developer/setdef/widget remote get-url origin
 git -C ~/Developer/setdef/widget remote add origin https://github.com/setdef/widget.git   # only when origin is missing
 ```
+<!-- SPDX-SnippetEnd -->
 
 It never renames the branch. When the branch isn't `trunk`, it prints the rename command as a "To do" line, and the audit counts it as drift.
 
