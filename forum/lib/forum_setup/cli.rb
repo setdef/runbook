@@ -1,0 +1,78 @@
+# frozen_string_literal: true
+
+require "optparse"
+require_relative "api_key"
+require_relative "category_setup"
+require_relative "config_error"
+require_relative "discourse"
+require_relative "dry_run_gateway"
+require_relative "http_gateway"
+require_relative "project_config"
+require_relative "request_failed"
+require_relative "site_config"
+
+module ForumSetup
+  # The command line: reads the options, builds the objects, runs the setup,
+  # and turns what goes wrong into a message on `err` and an exit status.
+  # `gateway` is the port to the forum, and `key_runner` the port that runs
+  # the key command; both default to the real ones.
+  class Cli
+    SUCCESS = 0
+    REQUEST_FAILED = 1
+    USAGE = 2
+
+    def initialize(argv, default_site:, help:, out: $stdout, err: $stderr, env: ENV,
+                   gateway: HttpGateway.new, key_runner: ApiKey::DEFAULT_RUNNER)
+      @argv = argv
+      @default_site = default_site
+      @help = help
+      @out = out
+      @err = err
+      @env = env
+      @gateway = gateway
+      @key_runner = key_runner
+    end
+
+    def run
+      options = parse
+      return SUCCESS if options[:help]
+
+      setup(options).call
+      SUCCESS
+    rescue OptionParser::ParseError, ConfigError => error
+      @err.puts "#{error.message}\nRun with --help for usage."
+      USAGE
+    rescue RequestFailed, KeyError => error
+      @err.puts error.is_a?(KeyError) ? "Unexpected answer from the forum: #{error.message}" : error.message
+      REQUEST_FAILED
+    end
+
+    private
+
+    def parse
+      options = { site: @default_site, dry_run: false, help: false }
+      parser = OptionParser.new do |o|
+        o.on("--site FILE") { |file| options[:site] = file }
+        o.on("-n", "--dry-run") { options[:dry_run] = true }
+        o.on("-h", "--help") do
+          options[:help] = true
+          @out.puts @help
+        end
+      end
+      rest = parser.parse(@argv)
+      return options if options[:help]
+      raise OptionParser::MissingArgument, "a project file" unless rest.size == 1
+
+      options.merge(project: rest.first)
+    end
+
+    def setup(options)
+      site = SiteConfig.load(options[:site])
+      project = ProjectConfig.load(options[:project])
+      key = ApiKey.new(site, env: @env, runner: @key_runner).value
+      gateway = options[:dry_run] ? DryRunGateway.new(@out) : @gateway
+      discourse = Discourse.new(site: site, api_key: key, gateway: gateway, log: @err)
+      CategorySetup.new(site: site, project: project, discourse: discourse)
+    end
+  end
+end

@@ -1,0 +1,74 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# ======================================================================
+# new_project_setup.rb - Set up a project's category on a Discourse forum
+# ======================================================================
+#
+# SYNOPSIS
+#     ruby new_project_setup.rb [OPTIONS] PROJECT_FILE
+#
+# DESCRIPTION
+#     Brings the project's forum category to the state its files describe:
+#
+#     1. Looks for the category by its slug (GET /c/SLUG/show.json), and
+#        creates it (POST /categories.json) only when none has the slug.
+#     2. Sets the category's topic template, its incoming email address,
+#        and whether mail from addresses with no forum account is accepted
+#        (PUT /categories/ID.json). The address comes from the site
+#        file's address_pattern, with %{slug} replaced by the slug.
+#     3. Replaces the first post of the category's "About" topic with the
+#        project's description (GET /t/TOPIC_ID.json, then
+#        PUT /posts/POST_ID.json).
+#
+#     Running it again gives the same result as running it once.
+#     It says on standard error what it is about to do before each request.
+#     Each request has a time limit of 30 seconds.
+#
+#     The mail server must accept +suffix sub-addressing on the forum's
+#     reply address and deliver to the mailbox Discourse polls. See
+#     https://meta.discourse.org/t/configuring-incoming-email-to-create-category-topics-or-group-messages/380577
+#
+# FILES
+#     PROJECT_FILE    YAML, one per project (see projects/crosslint.yml):
+#                     name, slug, color, text_color, style, emoji (optional),
+#                     about and template (Markdown files, named relative to
+#                     the folder of PROJECT_FILE).
+#     forum.yml       The site file (see forum.example.yml): url, api_user,
+#                     api_key (op_reference, or env: an environment
+#                     variable's name), address_pattern.
+#
+#     The API key is an admin key made in Admin > Advanced > API keys. With
+#     op_reference, which is a 1Password reference written VAULT/ITEM/FIELD,
+#     the script runs `op read` on the reference, with the op URL scheme
+#     in front, and without a shell.
+#     The key goes only in the Api-Key request header. The script never
+#     prints it, and puts it in no process's arguments.
+#
+# OPTIONS
+#     -n, --dry-run     Print each request, with the key masked, and send
+#                       nothing. It answers the lookups itself, as though the
+#                       category exists, so it never prints the POST, and
+#                       it shows CATEGORY_ID, TOPIC_ID, and POST_ID where
+#                       the forum would give ids.
+#     --site FILE       The site file (default: forum.yml beside this script)
+#     -h, --help        Print this page
+#
+# EXIT STATUS
+#     0    The category is set up
+#     1    A request failed. The script prints the HTTP status and the
+#          errors Discourse gave, or says why no answer came
+#     2    Bad usage or a bad config file
+#
+# EXAMPLES
+#     ruby new_project_setup.rb --dry-run projects/crosslint.yml
+#     ruby new_project_setup.rb projects/crosslint.yml
+# ======================================================================
+
+require_relative "lib/forum_setup"
+
+exit ForumSetup::Cli.new(
+  ARGV,
+  default_site: File.join(__dir__, "forum.yml"),
+  help: ForumSetup::ManPage.new(__FILE__).to_s
+).run
