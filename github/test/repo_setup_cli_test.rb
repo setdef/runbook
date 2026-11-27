@@ -184,6 +184,15 @@ class RepoSetupCliTest < Minitest::Test
     assert_equal "New", repo["description"]
   end
 
+  def test_a_description_that_differs_is_reported_as_a_change
+    @machine.with_repository(SLUG, "description" => "Old")
+    write_project(description: "New")
+
+    run_cli
+
+    assert_includes @out.string, "Changed: set the description to \"New\" (was \"Old\")"
+  end
+
   def test_discussions_are_turned_on_with_the_issue_limit_when_there_is_no_forum_category
     @machine.with_repository(SLUG, "has_discussions" => false)
 

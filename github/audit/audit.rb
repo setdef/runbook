@@ -16,7 +16,8 @@
 #     to GitHub: it changes nothing. For each repository it reports:
 #
 #     - a repository that does not exist
-#     - a visibility that differs from the project file
+#     - a visibility or a description that differs from the project
+#       file (a description only when the file has one)
 #     - the wiki, Projects, and pull requests (pull requests only for a
 #       project with a forum part), Discussions, and the issue creation
 #       policy, when they differ

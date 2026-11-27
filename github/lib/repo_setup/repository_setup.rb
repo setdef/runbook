@@ -86,6 +86,9 @@ module RepoSetup
       wanted["description"] = @project.description if @project.description && repo.key?("description")
       differing = wanted.reject { |key, value| repo[key] == value }
       settings.each { |key, (label, verb, value)| report_setting(label, verb, value, differing.key?(key)) }
+      if differing.key?("description")
+        @report.changed("set the description to #{@project.description.inspect} (was #{repo['description'].inspect})")
+      end
       return if differing.empty?
 
       @github.update_repository(@name, differing)

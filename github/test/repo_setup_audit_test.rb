@@ -184,6 +184,15 @@ class RepoSetupAuditTest < Minitest::Test
                                  "to make it the default branch instead of main."
   end
 
+  def test_a_description_that_differs_from_the_project_file_is_drift
+    File.write(project("widget"), "github:\n  repository: setdef/widget\n  visibility: public\n  description: New\n")
+    tidy("widget", "description" => "Old")
+
+    assert_equal 1, run_audit
+
+    assert_includes @out.string, "  Would change: set the description to \"New\" (was \"Old\")"
+  end
+
   def test_a_role_that_differs_and_a_collaborator_no_file_lists_are_drift
     project("widget")
     tidy("widget")
