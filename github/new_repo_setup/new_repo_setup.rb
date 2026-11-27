@@ -86,6 +86,9 @@
 #                       above this script's)
 #     --path DIR        The local folder (default: the folder github.yml
 #                       lists for the repository)
+#                       A relative FILE or DIR is taken from the current
+#                       folder, and one that starts with ~/ from the home
+#                       folder.
 #     --gh COMMAND      The command to run instead of gh, with any leading
 #                       arguments, split as a shell would split them, and
 #                       run without one (default: gh). It must take gh's

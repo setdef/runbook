@@ -169,7 +169,7 @@ To change the template or the description later, edit the project's Markdown fil
 
 ## Reference
 
-`ruby forum/new_project_setup/new_project_setup.rb --help` prints the script's manual, with every option and exit status. `--site FILE` reads another site file in place of `forum/forum.yml`.
+`ruby forum/new_project_setup/new_project_setup.rb --help` prints the script's manual, with every option and exit status. `--site FILE` reads another site file in place of `forum/forum.yml`. A relative path is taken from the current folder, and one that starts with `~/` from your home folder.
 
 ### The files
 

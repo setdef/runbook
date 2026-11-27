@@ -133,7 +133,7 @@ The script can run again at any time. It creates only what is missing, and sends
 
 ## Reference
 
-`ruby github/new_repo_setup/new_repo_setup.rb --help` prints the script's manual, with every option and exit status. `--config FILE` reads another site file in place of `github/github.yml`, and `--gh COMMAND` runs another command in place of `gh`, one that takes the same arguments.
+`ruby github/new_repo_setup/new_repo_setup.rb --help` prints the script's manual, with every option and exit status. `--config FILE` reads another site file in place of `github/github.yml` (a relative path is taken from the current folder), and `--gh COMMAND` runs another command in place of `gh`, one that takes the same arguments.
 
 ### The files
 
@@ -148,7 +148,7 @@ The site file, `github/github.yml`:
 | `local_folders` | no | A mapping of repository, `ORG/NAME`, to the folder of its clone on this computer. The script ignores the letter case of `ORG/NAME`. |
 | `local_root` | no | A folder that holds `ORG/NAME` for each repository that `local_folders` leaves out. |
 
-A folder starts with `/` or `~/`. `github.yml` is the only file in this repository that holds a folder, since the layout differs from one computer to the next. When `local_folders` doesn't list the repository, there's no `local_root`, and there's no `--path`, the script exits with 2 before it changes anything. A relative folder given to `--path`, or a relative file given to `--config`, is taken from your home folder, not from the current folder.
+A folder starts with `/` or `~/`. `github.yml` is the only file in this repository that holds a folder, since the layout differs from one computer to the next. When `local_folders` doesn't list the repository, there's no `local_root`, and there's no `--path`, the script exits with 2 before it changes anything. A relative path given to `--path` or `--config` is taken from the current folder, and one that starts with `~/` from your home folder.
 
 The `github` part of the project file:
 

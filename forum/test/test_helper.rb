@@ -50,6 +50,7 @@ module ConfigFiles
   end
 
   def write(name, text)
+    FileUtils.mkdir_p(File.dirname(File.join(@dir, name)))
     File.write(File.join(@dir, name), text)
   end
 

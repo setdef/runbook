@@ -43,9 +43,9 @@ class RepoSetupAuditTest < Minitest::Test
     @machine.with_collaborator(slug, "widget-bot", "maintain")
   end
 
-  def run_audit(*argv, machine: @machine)
+  def run_audit(*argv, machine: @machine, cwd: @home)
     RepoSetup::AuditCli.new(argv, help: "HELP TEXT\n", default_config: @config, default_projects: @projects, home: @home,
-                                  out: @out, err: @err, runner: machine).run
+                                  cwd: cwd, out: @out, err: @err, runner: machine).run
   end
 
   def folder(name) = File.join(@home, "code", "setdef", name)
@@ -299,6 +299,24 @@ class RepoSetupAuditTest < Minitest::Test
     assert_equal 2, run_audit(File.join(@home, "none.yml"))
     File.write(@config, "collaborators: 3\n")
     assert_equal 2, run_audit
+  end
+
+  def test_a_relative_config_is_taken_from_the_current_folder
+    here = File.join(@home, "here")
+    FileUtils.mkdir_p(here)
+    File.write(File.join(here, "other.yml"), "collaborators: 3\n")
+    project("widget")
+
+    assert_equal 2, run_audit("--config", "other.yml", cwd: here)
+    assert_includes @err.string, File.join(here, "other.yml")
+  end
+
+  def test_a_config_that_starts_with_a_tilde_is_taken_from_the_home_folder
+    File.write(File.join(@home, "other.yml"), "collaborators: 3\n")
+    project("widget")
+
+    assert_equal 2, run_audit("--config", "~/other.yml", cwd: File.join(@home, "here"))
+    assert_includes @err.string, File.join(@home, "other.yml")
   end
 
   def test_help_prints_the_man_page_and_exits_0

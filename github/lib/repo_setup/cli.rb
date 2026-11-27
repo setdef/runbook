@@ -15,6 +15,7 @@ require_relative "project_config"
 require_relative "repository_setup"
 require_relative "site_config"
 require_relative "usage_error"
+require_relative "user_path"
 
 module RepoSetup
   # The command line: reads the options, builds the objects, runs the setup,
@@ -25,11 +26,13 @@ module RepoSetup
     COMMAND_FAILED = 1
     USAGE = 2
 
-    def initialize(argv, help:, default_config:, home: Dir.home, out: $stdout, err: $stderr, runner: CommandRunner.new)
+    def initialize(argv, help:, default_config:, home: Dir.home, cwd: Dir.pwd, out: $stdout,
+                   err: $stderr, runner: CommandRunner.new)
       @argv = argv
       @help = help
       @default_config = default_config
       @home = home
+      @paths = UserPath.new(home: home, cwd: cwd)
       @out = out
       @err = err
       @runner = runner
@@ -62,9 +65,9 @@ module RepoSetup
 
     def parser(options)
       OptionParser.new do |o|
-        o.on("--path DIR") { |dir| options[:path] = File.expand_path(dir, @home) }
+        o.on("--path DIR") { |dir| options[:path] = @paths.resolve(dir) }
         o.on("--gh COMMAND") { |command| options[:gh] = Shellwords.split(command) }
-        o.on("--config FILE") { |file| options[:config] = File.expand_path(file, @home) }
+        o.on("--config FILE") { |file| options[:config] = @paths.resolve(file) }
         o.on("-n", "--dry-run") { options[:dry_run] = true }
         o.on("-h", "--help") do
           options[:help] = true

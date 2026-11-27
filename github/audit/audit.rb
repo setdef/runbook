@@ -50,7 +50,9 @@
 #
 # OPTIONS
 #     --config FILE     The site file (default: github.yml in the folder
-#                       above this script's)
+#                       above this script's). A relative FILE is taken from
+#                       the current folder, and one that starts with ~/
+#                       from the home folder.
 #     --gh COMMAND      The command to run instead of gh, with any leading
 #                       arguments, split as a shell would split them, and
 #                       run without one (default: gh). It must take gh's

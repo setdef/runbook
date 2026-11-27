@@ -15,9 +15,10 @@ class CliTest < Minitest::Test
     @github = FakeGithub.new
   end
 
-  def run_cli(*argv, key_runner: ->(_argv) { [KEY, true] }, gateway: @forum)
-    ForumSetup::Cli.new(argv, default_site: path("forum.yml"), help: "HELP TEXT\n", out: @out, err: @err,
-                              key_runner: key_runner, gateway: gateway, github_gateway: @github).run
+  def run_cli(*argv, key_runner: ->(_argv) { [KEY, true] }, gateway: @forum, cwd: path(""))
+    ForumSetup::Cli.new(argv, default_site: path("forum.yml"), help: "HELP TEXT\n", home: path(""), cwd: cwd,
+                              out: @out, err: @err, key_runner: key_runner, gateway: gateway,
+                              github_gateway: @github).run
   end
 
   def widget = @forum.categories["widget"]
@@ -123,6 +124,20 @@ class CliTest < Minitest::Test
     assert_equal 2, run_cli(path("widget.yml"))
     assert_includes @err.string, "forum.yml: no such file"
     assert_empty @forum.requests
+  end
+
+  def test_a_relative_site_file_is_taken_from_the_current_folder
+    write("here/other.yml", "garbage: 1\n")
+
+    assert_equal 2, run_cli("--site", "other.yml", path("widget.yml"), cwd: path("here"))
+    assert_includes @err.string, path("here/other.yml")
+  end
+
+  def test_a_site_file_that_starts_with_a_tilde_is_taken_from_the_home_folder
+    write("other.yml", "garbage: 1\n")
+
+    assert_equal 2, run_cli("--site", "~/other.yml", path("widget.yml"), cwd: path("here"))
+    assert_includes @err.string, path("other.yml")
   end
 
   def test_a_site_file_without_a_url_exits_2

@@ -22,12 +22,14 @@ module ForumSetup
     REQUEST_FAILED = 1
     USAGE = 2
 
-    def initialize(argv, default_site:, help:, out: $stdout, err: $stderr,
-                   gateway: HttpGateway.new, key_runner: ApiKey::DEFAULT_RUNNER,
+    def initialize(argv, default_site:, help:, home: Dir.home, cwd: Dir.pwd,
+                   out: $stdout, err: $stderr, gateway: HttpGateway.new, key_runner: ApiKey::DEFAULT_RUNNER,
                    github_gateway: HttpGateway.new)
       @argv = argv
       @default_site = default_site
       @help = help
+      @home = home
+      @cwd = cwd
       @out = out
       @err = err
       @gateway = gateway
@@ -56,7 +58,7 @@ module ForumSetup
     def parse
       options = { site: @default_site, dry_run: false, help: false }
       parser = OptionParser.new do |o|
-        o.on("--site FILE") { |file| options[:site] = file }
+        o.on("--site FILE") { |file| options[:site] = resolve(file) }
         o.on("-n", "--dry-run") { options[:dry_run] = true }
         o.on("-h", "--help") do
           options[:help] = true
@@ -68,6 +70,12 @@ module ForumSetup
       raise OptionParser::MissingArgument, "a project file" unless rest.size == 1
 
       options.merge(project: rest.first)
+    end
+
+    # A path that starts with "~/" is taken from the home folder, a relative
+    # path from the current folder.
+    def resolve(file)
+      file.start_with?("~/") ? File.join(@home, file.delete_prefix("~/")) : File.expand_path(file, @cwd)
     end
 
     def setup(options, project)

@@ -77,7 +77,9 @@
 #                       POST, and it shows CATEGORY_ID, TOPIC_ID, and
 #                       POST_ID where the forum would give ids.
 #     --site FILE       The site file (default: forum.yml in the folder
-#                       above this script's)
+#                       above this script's). A relative FILE is taken from
+#                       the current folder, and one that starts with ~/
+#                       from the home folder.
 #     -h, --help        Print this page
 #
 # EXIT STATUS

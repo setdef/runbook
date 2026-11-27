@@ -36,9 +36,9 @@ class RepoSetupCliTest < Minitest::Test
     File.write(@project, "#{lines.join("\n")}\n")
   end
 
-  def run_cli(*argv, machine: @machine, project: @project)
-    RepoSetup::Cli.new([*argv, *project], help: "HELP TEXT\n", default_config: @config, home: @home, out: @out,
-                                          err: @err, runner: machine).run
+  def run_cli(*argv, machine: @machine, project: @project, cwd: @home)
+    RepoSetup::Cli.new([*argv, *project], help: "HELP TEXT\n", default_config: @config, home: @home, cwd: cwd,
+                                          out: @out, err: @err, runner: machine).run
   end
 
   def repo = @machine.repositories.fetch(SLUG)
@@ -688,6 +688,39 @@ class RepoSetupCliTest < Minitest::Test
 
     assert_equal "triage", repo["collaborators"]["other-bot"]
     refute repo["collaborators"].key?("widget-bot")
+  end
+
+  def test_a_relative_config_is_taken_from_the_current_folder
+    here = File.join(@home, "here")
+    FileUtils.mkdir_p(here)
+    File.write(File.join(here, "other.yml"), "collaborators:\n  other-bot: triage\n")
+
+    run_cli("--config", "other.yml", "--path", File.join(@home, "w"), cwd: here)
+
+    assert_equal "triage", repo["collaborators"]["other-bot"]
+  end
+
+  def test_a_config_that_starts_with_a_tilde_is_taken_from_the_home_folder
+    File.write(File.join(@home, "other.yml"), "collaborators:\n  other-bot: triage\n")
+
+    run_cli("--config", "~/other.yml", "--path", File.join(@home, "w"), cwd: File.join(@home, "here"))
+
+    assert_equal "triage", repo["collaborators"]["other-bot"]
+  end
+
+  def test_a_relative_path_is_taken_from_the_current_folder
+    here = File.join(@home, "here")
+    FileUtils.mkdir_p(here)
+
+    assert_equal 0, run_cli("--path", "w", cwd: here)
+
+    assert File.directory?(File.join(here, "w", ".git"))
+  end
+
+  def test_a_path_that_starts_with_a_tilde_is_taken_from_the_home_folder
+    assert_equal 0, run_cli("--path", "~/w", cwd: File.join(@home, "here"))
+
+    assert File.directory?(File.join(@home, "w", ".git"))
   end
 
   def test_a_missing_config_exits_2_before_any_call

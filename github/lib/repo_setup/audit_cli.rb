@@ -10,6 +10,7 @@ require_relative "dry_run_runner"
 require_relative "project_config"
 require_relative "site_config"
 require_relative "usage_error"
+require_relative "user_path"
 
 module RepoSetup
   # The audit's command line: reads the options, builds the objects, runs the
@@ -20,13 +21,14 @@ module RepoSetup
     DRIFTED = 1
     USAGE = 2
 
-    def initialize(argv, help:, default_config:, default_projects:, home: Dir.home, out: $stdout, err: $stderr,
-                   runner: CommandRunner.new)
+    def initialize(argv, help:, default_config:, default_projects:, home: Dir.home, cwd: Dir.pwd, out: $stdout,
+                   err: $stderr, runner: CommandRunner.new)
       @argv = argv
       @help = help
       @default_config = default_config
       @default_projects = default_projects
       @home = home
+      @paths = UserPath.new(home: home, cwd: cwd)
       @out = out
       @err = err
       @runner = runner
@@ -59,7 +61,7 @@ module RepoSetup
 
     def parser(options)
       OptionParser.new do |o|
-        o.on("--config FILE") { |file| options[:config] = file }
+        o.on("--config FILE") { |file| options[:config] = @paths.resolve(file) }
         o.on("--gh COMMAND") { |command| options[:gh] = Shellwords.split(command) }
         o.on("-h", "--help") do
           options[:help] = true
