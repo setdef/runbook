@@ -1,10 +1,12 @@
 # runbook
 
-Runbooks, with Ruby scripts that carry them out, for setting up a project's GitHub repository and its category on a Discourse forum, and for checking the repositories later for drift.
+Running setdef's projects takes steps that someone has to get right every time, such as creating a project's repository and opening its category on setdef's Discourse forum. setdef writes down here what it learns about each step, so that the knowledge outlasts one person's memory and one conversation with an agent. Each runbook says how to do one step and why, and its Ruby script carries the step out the same way for whoever does the work.
 
-setdef runs its projects this way: each repository has the same settings and collaborators, only collaborators open issues, `trunk` is the default branch, and people outside the project ask questions and send patches by email to the project's category on a Discourse forum. These runbooks are how setdef sets that up. They suit any admin of a GitHub organization or a Discourse forum who runs projects the same way.
+The runbooks here cover setting up a project's GitHub repository and its category on a Discourse forum, and checking the repositories later for drift. A runbook is for what people do to the projects; code that every project runs, such as its CI workflows, goes instead in a shared library, which for setdef is Cutter.
 
-Each runbook is a Markdown page that does two jobs. Its steps run a script that makes every change, and that can run again at any time without making anything twice. Its reference part gives each change as the `gh`, `git`, or `curl` command to type by hand, with links to the GitHub and Discourse documentation behind it, so you can check what a script does, or do it without the script.
+The scripts set a project up the way setdef runs its projects: each repository has the same settings and collaborators, only collaborators open issues, `trunk` is the default branch, and people outside the project ask questions and send patches by email to the project's category on the forum. An admin of a GitHub organization or a Discourse forum who runs projects the same way can use the runbooks too.
+
+Each runbook is a Markdown page in two parts. In its steps, you run a script that makes every change, and that can run again at any time without making anything twice. Its reference part lists each change as the `gh`, `git`, or `curl` command to type by hand, with the reasons for each choice and links to the GitHub and Discourse documentation behind it, so you can check what a script does, or do it without the script.
 
 ## A first look
 
@@ -84,11 +86,11 @@ Every script prints its manual with `--help`. The two scripts that change things
 
 ## Questions and problems
 
-Ask a question or report a problem in the repository's [Discussions](https://github.com/setdef/runbook/discussions). Only collaborators can open issues, as on every repository these runbooks set up.
+Ask a question or report a problem in the repository's [Discussions](https://github.com/setdef/runbook/discussions). Only collaborators can open issues, as on every repository set up with these runbooks.
 
 ## Contributing
 
-[CONTRIBUTING.md](CONTRIBUTING.md) holds the rules for every change. Run the tests with `rake`, from the repository's root. They use Minitest and in-memory fakes of GitHub and Discourse, and never reach the network.
+[CONTRIBUTING.md](CONTRIBUTING.md) holds the rules for every change. Run the tests with `rake`, from the repository's root. They use Minitest and in-memory fakes of GitHub and Discourse, and never reach the network. Minitest and Rake are bundled gems, which come with Ruby.
 
 ## License
 
@@ -98,7 +100,7 @@ Copyright 2026 setdef. Three licenses apply, by kind of file:
 - The documentation is [CC BY 4.0](LICENSES/CC-BY-4.0.txt): every Markdown file, the descriptions and templates in `projects/` included. Copying it means giving credit.
 - The examples in the documentation are [MIT-0](LICENSES/MIT-0.txt): every fenced code block in a Markdown file. Copy them into your scripts and files without giving credit.
 
-The project follows the [REUSE Specification](https://reuse.software/spec-3.3/). `REUSE.toml` gives each file's license, and `reuse lint` checks it.
+The project follows the [REUSE Specification](https://reuse.software/spec-3.3/). `REUSE.toml` declares each file's license, and `reuse lint` checks it.
 
 ## How this was made
 
