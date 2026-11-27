@@ -104,4 +104,4 @@ The project follows the [REUSE Specification](https://reuse.software/spec-3.3/).
 
 I use four words for how code and prose comes to exist. Code or prose I wrote, I typed by hand, with nothing generated. Code or prose I wrought, an AI agent generated while I iterated with it, and I reviewed every change before committing it, so I own every diff. Code or prose I requested, an agent built with little or no review from me, but I take ownership of the outcome or product because I tested and iterated. Code or prose I rushed, an agent built with little or no feedback from me, and may or may not be useful (or safe).
 
-All of runbook (its scripts, tests, project files, and documentation, this README included) is rushed. Agents built it from my goals and decisions. I haven't reviewed it. [declare-ai.org](https://declare-ai.org/1.0.0/total.html)
+All of runbook (its scripts, tests, project files, and documentation, this README included) is requested. Agents built it from my goals and decisions. I haven't reviewed it. [declare-ai.org](https://declare-ai.org/1.0.0/total.html)
