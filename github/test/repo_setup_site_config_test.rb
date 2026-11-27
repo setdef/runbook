@@ -58,4 +58,37 @@ class RepoSetupSiteConfigTest < Minitest::Test
   def test_bad_yaml_is_a_config_error
     assert_raises(RepoSetup::ConfigError) { load_config("collaborators: [") }
   end
+
+  def test_local_folders_and_local_root_are_optional
+    config = load_config("collaborators: {}\n")
+
+    assert_empty config.local_folders
+    assert_nil config.local_root
+    assert_nil config.local_folder(RepoSetup::RepositoryName.parse("setdef/widget"), home: "/home/me")
+  end
+
+  def test_a_listed_repository_has_its_folder_whatever_the_case_of_its_name
+    config = load_config("collaborators: {}\nlocal_folders:\n  setdef/Widget: /src/w\n  setdef/gadget: ~/g\n")
+
+    assert_equal "/src/w", config.local_folder(RepoSetup::RepositoryName.parse("SetDef/widget"), home: "/home/me")
+    assert_equal "/home/me/g", config.local_folder(RepoSetup::RepositoryName.parse("setdef/gadget"), home: "/home/me")
+  end
+
+  def test_the_local_root_holds_org_and_name_for_a_repository_the_map_does_not_list
+    config = load_config("collaborators: {}\nlocal_root: ~/code\nlocal_folders:\n  setdef/a: /src/a\n")
+
+    assert_equal "/home/me/code/setdef/b", config.local_folder(RepoSetup::RepositoryName.parse("setdef/b"), home: "/home/me")
+    assert_equal "/src/a", config.local_folder(RepoSetup::RepositoryName.parse("setdef/a"), home: "/home/me")
+  end
+
+  def test_a_relative_folder_is_a_config_error
+    assert_raises(RepoSetup::ConfigError) { load_config("collaborators: {}\nlocal_folders:\n  setdef/a: code/a\n") }
+    assert_raises(RepoSetup::ConfigError) { load_config("collaborators: {}\nlocal_root: code\n") }
+  end
+
+  def test_local_folders_that_are_not_a_mapping_of_repository_to_path_are_a_config_error
+    ["local_folders: [a]", "local_folders:\n  widget: /a", "local_folders:\n  setdef/a: 3", "local_root: 3"].each do |yaml|
+      assert_raises(RepoSetup::ConfigError, yaml) { load_config("collaborators: {}\n#{yaml}\n") }
+    end
+  end
 end

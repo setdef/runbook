@@ -14,3 +14,13 @@ collaborators:
 # The forum's address, with no path. The script asks the forum whether a
 # project's category exists, only to report it. Leave it out to skip that.
 forum_url: https://forum.example.com
+
+# Where this computer keeps its clones, as a path that starts with / or ~/.
+# local_folders maps a repository to its folder. local_root, optional, is a
+# folder that holds ORG/NAME for each repository that local_folders leaves
+# out. The new-repository script uses the folder, or --path, and stops with
+# exit status 2 when it has neither. The audit checks the branch of each
+# project that has a folder, and says "not checked" for the others.
+local_folders:
+  SOME-ORG/SOME-REPOSITORY: ~/code/some-repository
+local_root: ~/code

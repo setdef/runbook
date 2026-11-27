@@ -69,12 +69,17 @@
 #     github.yml      The site file (see github/github.example.yml):
 #                     collaborators, a mapping of account name to role
 #                     (pull, triage, push, maintain, or admin), and
-#                     forum_url (optional).
+#                     forum_url (optional), local_folders (a mapping of
+#                     repository, ORG/NAME, to the local folder), and
+#                     local_root (optional, holds ORG/NAME for a
+#                     repository that local_folders leaves out). A path
+#                     starts with / or ~/.
 #
 # OPTIONS
 #     --config FILE     The site file (default: github.yml in the folder
 #                       above this script's)
-#     --path DIR        The local folder (default: ~/Developer/ORG/NAME)
+#     --path DIR        The local folder (default: the folder github.yml
+#                       gives for the repository)
 #     --gh COMMAND      The command to run instead of gh, with any leading
 #                       arguments, split like a shell would split them
 #                       and run without one (default: gh)
@@ -85,8 +90,9 @@
 # EXIT STATUS
 #     0    The repository is set up (or, with --dry-run, would be)
 #     1    A command failed, or origin points at another repository
-#     2    Bad usage, a bad config or project file, or gh is signed in as
-#          an account that github.yml lists with a role below admin
+#     2    Bad usage, no local folder (no --path, and none in github.yml),
+#          a bad config or project file, or gh is signed in as an account
+#          that github.yml lists with a role below admin
 #
 # EXAMPLES
 #     ruby github/new_repo_setup/new_repo_setup.rb --dry-run projects/crosslint.yml

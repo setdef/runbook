@@ -11,6 +11,7 @@ module RepoSetup
       @todo = []
       @drift = []
       @reminders = []
+      @notes = []
     end
 
     def changed(text) = @changes << text
@@ -25,8 +26,13 @@ module RepoSetup
       @reminders << text if audit
     end
 
-    # The "To do" lines that the audit prints although nothing has drifted.
-    def reminders = @reminders.map { |t| "To do: #{t}" }
+    # A line the audit prints as it is, such as what it did not check. It is
+    # no difference, and it is no job for you.
+    def note(text) = @notes << text
+
+    # The lines that the audit prints although nothing has drifted: the "To do"
+    # lines, then the notes.
+    def reminders = @reminders.map { |t| "To do: #{t}" } + @notes
 
     # The lines the audit prints: each change that would be made, and each
     # "To do" that reports a difference.

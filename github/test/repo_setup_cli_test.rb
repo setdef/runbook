@@ -13,12 +13,17 @@ class RepoSetupCliTest < Minitest::Test
     @err = StringIO.new
     @machine = FakeMachine.new.with_forum_category(FORUM, "widget")
     @config = File.join(@home, "github.yml")
-    File.write(@config, CONFIG)
+    write_config(CONFIG)
     write_project
   end
 
   def teardown
     FileUtils.remove_entry(@home)
+  end
+
+  # Writes the site config, with the folder of the widget project appended.
+  def write_config(yaml, folders: "local_folders:\n  #{SLUG}: #{File.join(@home, 'Developer', 'setdef', 'widget')}\n")
+    File.write(@config, "#{yaml}#{folders}")
   end
 
   # Writes the project file that run_cli reads.
@@ -66,6 +71,41 @@ class RepoSetupCliTest < Minitest::Test
     assert File.directory?(File.join(folder, ".git"))
     assert_includes @machine.commands, ["git", "init", "-b", "trunk", folder]
     assert_equal "git@github.com:setdef/widget.git", @machine.remotes[folder]
+  end
+
+  def test_a_folder_in_the_site_config_may_start_with_a_tilde_for_the_home_folder
+    write_config(CONFIG, folders: "local_folders:\n  setdef/Widget: ~/code/w\n")
+
+    assert_equal 0, run_cli
+
+    assert File.directory?(File.join(@home, "code", "w", ".git"))
+  end
+
+  def test_the_local_root_holds_the_folder_of_a_project_the_map_does_not_list
+    write_config(CONFIG, folders: "local_root: #{@home}/src\nlocal_folders:\n  setdef/other: /nowhere\n")
+
+    assert_equal 0, run_cli
+
+    assert File.directory?(File.join(@home, "src", "setdef", "widget", ".git"))
+  end
+
+  def test_no_folder_in_the_site_config_and_no_path_exits_2_before_changing_anything
+    write_config(CONFIG, folders: "")
+
+    assert_equal 2, run_cli
+
+    assert_includes @err.string, "no local folder for setdef/widget in #{@config}"
+    assert_includes @err.string, "--path"
+    assert_empty @machine.writes
+  end
+
+  def test_a_path_option_with_no_folder_in_the_site_config_is_enough
+    write_config(CONFIG, folders: "")
+    other = File.join(@home, "elsewhere", "w")
+
+    assert_equal 0, run_cli("--path", other)
+
+    assert File.directory?(File.join(other, ".git"))
   end
 
   def test_a_path_option_replaces_the_default_folder
@@ -205,7 +245,7 @@ class RepoSetupCliTest < Minitest::Test
 
   def test_a_forum_part_with_no_forum_url_in_the_config_skips_the_check_and_says_so
     write_project(forum: true)
-    File.write(@config, "collaborators: {}\n")
+    write_config("collaborators: {}\n")
 
     assert_equal 0, run_cli
 
@@ -449,7 +489,7 @@ class RepoSetupCliTest < Minitest::Test
   end
 
   def test_only_the_roles_that_differ_are_sent
-    File.write(@config, "collaborators:\n  widget-bot: maintain\n  other-bot: triage\n")
+    write_config("collaborators:\n  widget-bot: maintain\n  other-bot: triage\n")
     @machine.with_repository(SLUG).with_collaborator(SLUG, "widget-bot", "maintain")
 
     run_cli
@@ -470,7 +510,7 @@ class RepoSetupCliTest < Minitest::Test
   end
 
   def test_pull_and_push_are_compared_with_the_names_github_reports
-    File.write(@config, "collaborators:\n  reader: pull\n  writer: push\n")
+    write_config("collaborators:\n  reader: pull\n  writer: push\n")
     @machine.with_repository(SLUG).with_collaborator(SLUG, "reader", "read").with_collaborator(SLUG, "writer", "write")
 
     run_cli
@@ -545,7 +585,7 @@ class RepoSetupCliTest < Minitest::Test
   end
 
   def test_a_listed_account_with_admin_may_run_the_script
-    File.write(@config, "collaborators:\n  a-person: admin\n")
+    write_config("collaborators:\n  a-person: admin\n")
 
     assert_equal 0, run_cli
   end
@@ -590,7 +630,7 @@ class RepoSetupCliTest < Minitest::Test
     other = File.join(@home, "other.yml")
     File.write(other, "collaborators:\n  other-bot: triage\n")
 
-    run_cli("--config", other)
+    run_cli("--config", other, "--path", File.join(@home, "w"))
 
     assert_equal "triage", repo["collaborators"]["other-bot"]
     refute repo["collaborators"].key?("widget-bot")

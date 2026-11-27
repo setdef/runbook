@@ -2,21 +2,27 @@
 
 require "yaml"
 require_relative "config_error"
+require_relative "repository_name"
+require_relative "usage_error"
 
 module RepoSetup
   # What differs from one site to another: the people and automation
   # accounts that collaborate on every repository, with the role each has
   # (`collaborators`, a mapping of account name to role), and the address of
-  # the forum (`forum_url`, optional, needed only for --forum-category).
-  # A role is one of GitHub's repository roles.
-  SiteConfig = Data.define(:forum_url, :collaborators) do
+  # the forum (`forum_url`, optional, needed only for --forum-category), and
+  # where this computer keeps its clones: `local_folders`, a mapping of
+  # repository (ORG/NAME) to path, and `local_root`, optional, a folder that
+  # holds ORG/NAME for each repository the mapping does not list.
+  # A role is one of GitHub's repository roles. A path starts with "/" or "~/".
+  SiteConfig = Data.define(:forum_url, :collaborators, :local_folders, :local_root) do
     ROLES = %w[pull triage push maintain admin].freeze
 
     def self.load(path)
       data = YAML.safe_load_file(path)
       raise ConfigError, "#{path}: expected a mapping" unless data.is_a?(Hash)
 
-      new(forum_url: forum_url(data, path), collaborators: collaborators(data, path))
+      new(forum_url: forum_url(data, path), collaborators: collaborators(data, path),
+          local_folders: local_folders(data, path), local_root: local_path(data["local_root"], "local_root", path))
     rescue Errno::ENOENT
       raise ConfigError, "#{path}: no such file (copy github.example.yml to github.yml and edit it)"
     rescue Psych::Exception => error
@@ -31,6 +37,24 @@ module RepoSetup
       url.chomp("/")
     end
 
+    def self.local_folders(data, path)
+      folders = data.fetch("local_folders", {})
+      raise ConfigError, "#{path}: local_folders must be a mapping of repository (ORG/NAME) to a folder" unless folders.is_a?(Hash)
+
+      folders.to_h do |repository, folder|
+        [RepositoryName.parse(repository).to_s.downcase, local_path(folder, "local_folders: #{repository}", path)]
+      rescue UsageError => error
+        raise ConfigError, "#{path}: local_folders: #{error.message}"
+      end
+    end
+
+    def self.local_path(folder, what, path)
+      return nil if folder.nil?
+      return folder if folder.is_a?(String) && folder.match?(%r{\A(/|~/)})
+
+      raise ConfigError, "#{path}: #{what} must be a folder that starts with / or ~/"
+    end
+
     def self.collaborators(data, path)
       people = data["collaborators"]
       raise ConfigError, "#{path}: collaborators must be a mapping of account name to role" unless people.is_a?(Hash)
@@ -40,6 +64,14 @@ module RepoSetup
 
         raise ConfigError, "#{path}: the role of #{login} is #{role.inspect}, not one of #{ROLES.join(', ')}"
       end
+    end
+
+    # The folder this computer keeps `name` in: the one `local_folders` lists
+    # (GitHub ignores case in a name, so this does too), else ORG/NAME under
+    # `local_root`, else nil. `home` stands for a leading "~".
+    def local_folder(name, home:)
+      folder = local_folders[name.to_s.downcase] || (File.join(local_root, name.owner, name.name) if local_root)
+      folder && (folder.start_with?("~/") ? File.join(home, folder.delete_prefix("~/")) : folder)
     end
   end
 end

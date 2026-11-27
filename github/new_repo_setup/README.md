@@ -2,7 +2,7 @@
 
 Give each new setdef repository the same settings, on GitHub and on your computer: no wiki, no Projects, only collaborators can open issues, `trunk` as the default branch, the same collaborators in the same roles, and a local folder with `origin` set. Two settings depend on whether the project has a category on the forum: pull requests and Discussions. Run `github/new_repo_setup/new_repo_setup.rb` to do it, or follow the commands under "What the script does" to do it by hand.
 
-The examples use a project named `widget` in the organization `setdef`, with the folder `~/Developer/setdef/widget`.
+The examples use a project named `widget` in the organization `setdef`, with the folder `~/Developer/setdef/widget`, which `github.yml` lists under `local_folders`.
 
 ## Who runs it
 
@@ -65,10 +65,13 @@ SPDX-SnippetCopyrightText: 2026 setdef
 collaborators:
   SOME-ACCOUNT: maintain
 forum_url: https://forum.example.com   # optional
+local_folders:                         # where this computer keeps its clones
+  setdef/widget: ~/Developer/setdef/widget
+local_root: ~/Developer                # optional: ORG/NAME under it, for a repository not listed
 ```
 <!-- SPDX-SnippetEnd -->
 
-`collaborators` maps each account to a role: one of GitHub's repository roles `pull`, `triage`, `push`, `maintain`, or `admin` ([Repository roles for an organization](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/repository-roles-for-an-organization)). `forum_url` is the forum's address, with no path.
+`collaborators` maps each account to a role: one of GitHub's repository roles `pull`, `triage`, `push`, `maintain`, or `admin` ([Repository roles for an organization](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/repository-roles-for-an-organization)). `forum_url` is the forum's address, with no path. `local_folders` maps a repository to the folder of its clone on this computer, and `local_root`, when given, holds `ORG/NAME` for each repository that `local_folders` doesn't list. A path starts with `/` or `~/`. `github.yml` is the only place the repository holds a folder, because the layout differs from one computer to the next.
 
 ### Two settings that follow from the project file
 
@@ -128,11 +131,11 @@ The script can run again at any time. It creates only what is missing and sends 
 | Option | What it does |
 | --- | --- |
 | `--config FILE` | The site config. The default is `github/github.yml`. |
-| `--path DIR` | The local folder. The default is `~/Developer/ORG/NAME`. |
+| `--path DIR` | The local folder. Without it, the folder `github.yml` gives for the repository. The script stops with exit status 2, before it changes anything, when there is neither. |
 | `--gh COMMAND` | Run another command in place of `gh`, such as `--gh "gh-other"`. It must take the same arguments as `gh`. |
 | `-n`, `--dry-run` | Change nothing. |
 
-`ruby github/new_repo_setup/new_repo_setup.rb --help` prints the script's manual. It exits with 0 on success, 1 when a command fails or `origin` points at another repository (the script leaves `origin` alone), and 2 for bad usage, a bad config or project file, or a `gh` signed in as an account that `github.yml` lists below `admin`.
+`ruby github/new_repo_setup/new_repo_setup.rb --help` prints the script's manual. It exits with 0 on success, 1 when a command fails or `origin` points at another repository (the script leaves `origin` alone), and 2 for bad usage, no local folder (no `--path`, and none in `github.yml`), a bad config or project file, or a `gh` signed in as an account that `github.yml` lists below `admin`.
 
 When the local folder already holds a Git repository, the script leaves its branch and history alone. It checks `origin`, and it checks the branch with `git -C PATH branch --show-current`. A branch other than `trunk` gets a "To do" line with the rename command, which you run yourself:
 

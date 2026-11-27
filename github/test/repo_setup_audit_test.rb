@@ -12,7 +12,8 @@ class RepoSetupAuditTest < Minitest::Test
     @projects = File.join(@home, "projects")
     FileUtils.mkdir_p(@projects)
     @config = File.join(@home, "github.yml")
-    File.write(@config, CONFIG)
+    @folders = {}
+    write_config
     @out = StringIO.new
     @err = StringIO.new
     @machine = FakeMachine.new
@@ -20,6 +21,11 @@ class RepoSetupAuditTest < Minitest::Test
 
   def teardown
     FileUtils.remove_entry(@home)
+  end
+
+  def write_config
+    folders = @folders.map { |name, path| "  setdef/#{name}: #{path}\n" }.join
+    File.write(@config, "#{CONFIG}#{"local_folders:\n#{folders}" unless folders.empty?}")
   end
 
   def project(name, forum: true, visibility: "public")
@@ -45,6 +51,51 @@ class RepoSetupAuditTest < Minitest::Test
   def folder(name) = File.join(@home, "Developer", "setdef", name)
 
   def clone(name, branch)
+    FileUtils.mkdir_p(File.join(folder(name), ".git"))
+    configure_folder(name)
+    @machine.with_local_branch(folder(name), branch)
+  end
+
+  def configure_folder(name)
+    @folders[name] = folder(name)
+    write_config
+  end
+
+  def test_a_project_with_no_local_folder_in_the_site_config_is_not_checked_and_says_so
+    project("widget")
+    tidy("widget")
+    FileUtils.mkdir_p(File.join(folder("widget"), ".git"))
+    @machine.with_local_branch(folder("widget"), "main")
+
+    assert_equal 0, run_audit
+
+    assert_includes @out.string, "setdef/widget: nothing has drifted."
+    assert_includes @out.string.lines.map(&:chomp), "  not checked: no local folder in github.yml"
+    refute(@machine.commands.any? { |c| c.include?("--show-current") })
+  end
+
+  def test_a_folder_that_is_configured_but_missing_is_no_drift_and_is_not_reported_as_unchecked
+    project("widget")
+    tidy("widget")
+    configure_folder("widget")
+
+    assert_equal 0, run_audit
+
+    refute_includes @out.string, "not checked"
+  end
+
+  def test_the_local_root_gives_a_folder_to_a_project_the_map_does_not_list
+    project("widget")
+    tidy("widget")
+    File.write(@config, "#{CONFIG}local_root: #{@home}/Developer\n")
+    clone_without_config("widget", "main")
+
+    assert_equal 1, run_audit
+
+    assert_includes @out.string, "branch -m main trunk"
+  end
+
+  def clone_without_config(name, branch)
     FileUtils.mkdir_p(File.join(folder(name), ".git"))
     @machine.with_local_branch(folder(name), branch)
   end

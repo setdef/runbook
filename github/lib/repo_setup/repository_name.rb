@@ -29,8 +29,5 @@ module RepoSetup
       !match.nil? && "#{match[1]}/#{match[2].delete_suffix('.git')}".casecmp?(to_s)
     end
 
-    # Where the project's local folder is by default: ~/Developer/ORG/NAME.
-    def local_folder(home) = File.join(home, "Developer", owner, name)
-
   end
 end

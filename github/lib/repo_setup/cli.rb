@@ -82,11 +82,16 @@ module RepoSetup
       report = Report.new(dry_run: options[:dry_run])
       RepositorySetup.new(
         project: project, github: github, runner: runner, report: report,
-        path: options.fetch(:path) { name.local_folder(@home) },
+        path: options.fetch(:path) { local_folder(config, name, options[:config]) },
         roles: CollaboratorRoles.new(name: name, github: github, wanted: config.collaborators, report: report),
         forum: config.forum_url && Forum.new(runner: runner, url: config.forum_url),
         project_file: options[:project]
       )
+    end
+
+    def local_folder(config, name, config_file)
+      config.local_folder(name, home: @home) ||
+        raise(UsageError, "no local folder for #{name} in #{config_file}, and no --path given")
     end
   end
 end

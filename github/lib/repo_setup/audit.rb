@@ -10,15 +10,15 @@ module RepoSetup
   # Compares each project's repository with the state RepositorySetup brings
   # it to, and reports the differences. `runner` is wrapped by the caller so
   # that it cannot change anything: the audit is that comparison with no
-  # writes. It reads a local folder's branch, when the folder exists at its
-  # default place under `home`, and never changes it. It never asks the forum
+  # writes. It reads the branch of each project's local folder that `config`
+  # names and that exists, and never changes it. It never asks the forum
   # or who `gh` is signed in as.
   class Audit
     Result = Data.define(:lines, :drifted)
 
-    def initialize(projects:, wanted_collaborators:, runner:, home:, gh: ["gh"])
+    def initialize(projects:, config:, runner:, home:, gh: ["gh"])
       @projects = projects
-      @wanted = wanted_collaborators
+      @config = config
       @runner = runner
       @home = home
       @gh = gh
@@ -45,7 +45,7 @@ module RepoSetup
     # The lines that are differences, and the reminders that are not.
     def differences(project, github)
       report = Report.new(dry_run: true)
-      roles = CollaboratorRoles.new(name: project.repository, github: github, wanted: @wanted, report: report)
+      roles = CollaboratorRoles.new(name: project.repository, github: github, wanted: @config.collaborators, report: report)
       RepositorySetup.new(project: project, github: github, runner: @runner, path: nil, report: report,
                           roles: roles).converge
       local_folder(project, report)
@@ -54,7 +54,10 @@ module RepoSetup
 
     def local_folder(project, report)
       name = project.repository
-      LocalRepository.new(runner: @runner, path: name.local_folder(@home), name: name, report: report).check_branch
+      path = @config.local_folder(name, home: @home)
+      return report.note("not checked: no local folder in github.yml") unless path
+
+      LocalRepository.new(runner: @runner, path: path, name: name, report: report).check_branch
     end
   end
 end

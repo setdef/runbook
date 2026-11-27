@@ -24,9 +24,12 @@
 #     - each collaborator whose role differs from github.yml
 #     - each collaborator that github.yml does not list (the account gh is
 #       signed in as is not reported)
-#     - a local folder, ~/Developer/ORG/NAME, that is a Git repository on a
-#       branch other than trunk, with the command that renames it. A
-#       folder that does not exist on this computer is no drift.
+#     - a local folder that is a Git repository on a branch other than
+#       trunk, with the command that renames it. The folder is the one
+#       github.yml gives for the repository. A folder that does not exist
+#       on this computer is no drift, and a repository with no folder in
+#       github.yml is not checked: the audit says "not checked: no local
+#       folder in github.yml" under it.
 #
 #     It changes no local folder, asks no forum, and refuses no account.
 #     It reads one page of up to 100 direct collaborators.
@@ -38,7 +41,9 @@
 #                     Its github part holds repository, visibility, and
 #                     description (optional). A forum part, when present,
 #                     holds slug.
-#     github.yml      The site file (see github/github.example.yml).
+#     github.yml      The site file (see github/github.example.yml): the
+#                     collaborators, and local_folders and local_root, which
+#                     say where this computer keeps its clones.
 #
 # OPTIONS
 #     --config FILE     The site file (default: github.yml in the folder

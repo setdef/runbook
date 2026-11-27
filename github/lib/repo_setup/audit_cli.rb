@@ -73,7 +73,7 @@ module RepoSetup
 
       config = SiteConfig.load(options[:config])
       Audit.new(projects: options[:files].map { |file| ProjectConfig.load(file) },
-                wanted_collaborators: config.collaborators, gh: options[:gh], home: @home,
+                config: config, gh: options[:gh], home: @home,
                 runner: DryRunRunner.new(@runner, StringIO.new))
     end
   end
