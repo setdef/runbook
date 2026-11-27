@@ -39,6 +39,8 @@ The examples use a project named Widget, with the slug `widget`, on the forum `f
      template: crosslint/template.md
    ```
 
+   The file's `github` part, which the repository runbook reads, can name the project's repository (`repository: setdef/CrossLint`). This script asks GitHub whether that repository exists, and prints a "To do" line when GitHub answers anything but 200. A private repository answers 404 to everyone, so read the line as a clue. The answer changes nothing and does not fail the script.
+
    `about.md` is the category's description. Keep its first paragraph under 200 characters, since Discourse shows it where people choose a category. Then say what people do in the category and how to send a patch by email. `template.md` is the text a new topic starts with. It is starting text, not a form: a poster can delete any of it. Discourse's form templates (the `enable_form_templates` setting) can require fields, but they replace the composer for every topic in the category, questions and patches included, so this setup doesn't use them.
 
 3. Print the requests with the key masked, and send nothing:

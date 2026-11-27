@@ -19,6 +19,14 @@ class ProjectConfigTest < Minitest::Test
     assert_equal "widget", ForumSetup::ProjectConfig.load(path("widget.yml")).slug
   end
 
+  def test_the_github_repository_is_read_when_the_file_names_one
+    assert_nil ForumSetup::ProjectConfig.load(path("widget.yml")).github_repository
+
+    write("widget.yml", "github:\n  repository: setdef/widget\n#{ConfigFiles::PROJECT}")
+
+    assert_equal "setdef/widget", ForumSetup::ProjectConfig.load(path("widget.yml")).github_repository
+  end
+
   def test_a_project_file_without_a_forum_part_is_a_config_error
     write("widget.yml", "github:\n  repository: setdef/widget\n")
 

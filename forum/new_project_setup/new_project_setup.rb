@@ -21,6 +21,12 @@
 #        project's description (GET /t/TOPIC_ID.json, then
 #        PUT /posts/POST_ID.json).
 #
+#     4. When the project file has a github part, asks GitHub whether the
+#        repository it names exists (GET https://api.github.com/repos/ORG/NAME,
+#        with no key) and prints a "To do" line on standard output when
+#        GitHub does not answer 200. A private repository answers 404 to
+#        everyone. The answer changes nothing and does not fail the script.
+#
 #     Running it again gives the same result as running it once.
 #     It says on standard error what it is about to do before each request.
 #     Each request has a time limit of 30 seconds.
@@ -34,8 +40,9 @@
 #                     (see projects/crosslint.yml). Its forum part holds
 #                     name, slug, color, text_color, style, emoji (optional),
 #                     about and template (Markdown files, named relative to
-#                     the folder of PROJECT_FILE). The script ignores the
-#                     other parts.
+#                     the folder of PROJECT_FILE). Its github part, when
+#                     present, holds repository (ORG/NAME); the script
+#                     ignores the rest of that part.
 #     forum.yml       The site file (see forum/forum.example.yml): url, api_user,
 #                     api_key (op_reference, or env: an environment
 #                     variable's name), address_pattern.

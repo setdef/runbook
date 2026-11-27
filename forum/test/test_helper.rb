@@ -9,6 +9,7 @@ require "fileutils"
 require "json"
 require "forum_setup"
 require_relative "fake_discourse"
+require_relative "fake_github"
 
 # Writes config files into a temporary folder for one test.
 module ConfigFiles

@@ -6,6 +6,7 @@ require_relative "category_setup"
 require_relative "config_error"
 require_relative "discourse"
 require_relative "dry_run_gateway"
+require_relative "github_repository"
 require_relative "http_gateway"
 require_relative "project_config"
 require_relative "request_failed"
@@ -22,7 +23,8 @@ module ForumSetup
     USAGE = 2
 
     def initialize(argv, default_site:, help:, out: $stdout, err: $stderr, env: ENV,
-                   gateway: HttpGateway.new, key_runner: ApiKey::DEFAULT_RUNNER)
+                   gateway: HttpGateway.new, key_runner: ApiKey::DEFAULT_RUNNER,
+                   github_gateway: HttpGateway.new)
       @argv = argv
       @default_site = default_site
       @help = help
@@ -31,13 +33,16 @@ module ForumSetup
       @env = env
       @gateway = gateway
       @key_runner = key_runner
+      @github_gateway = github_gateway
     end
 
     def run
       options = parse
       return SUCCESS if options[:help]
 
-      setup(options).call
+      project = ProjectConfig.load(options[:project])
+      setup(options, project).call
+      report_github_repository(project)
       SUCCESS
     rescue OptionParser::ParseError, ConfigError => error
       @err.puts "#{error.message}\nRun with --help for usage."
@@ -66,13 +71,21 @@ module ForumSetup
       options.merge(project: rest.first)
     end
 
-    def setup(options)
+    def setup(options, project)
       site = SiteConfig.load(options[:site])
-      project = ProjectConfig.load(options[:project])
       key = ApiKey.new(site, env: @env, runner: @key_runner).value
       gateway = options[:dry_run] ? DryRunGateway.new(@out) : @gateway
       discourse = Discourse.new(site: site, api_key: key, gateway: gateway, log: @err)
       CategorySetup.new(site: site, project: project, discourse: discourse)
+    end
+
+    # Asks GitHub whether the repository the project file declares exists, to
+    # report it. The answer changes nothing and fails nothing.
+    def report_github_repository(project)
+      return unless project.github_repository
+
+      line = GithubRepository.new(project.github_repository, gateway: @github_gateway).to_do
+      @out.puts "To do: #{line}" if line
     end
   end
 end

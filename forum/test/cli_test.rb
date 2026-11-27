@@ -12,11 +12,12 @@ class CliTest < Minitest::Test
     @out = StringIO.new
     @err = StringIO.new
     @forum = FakeDiscourse.new(api_key: KEY)
+    @github = FakeGithub.new
   end
 
   def run_cli(*argv, env: { "FORUM_API_KEY" => KEY }, gateway: @forum)
     ForumSetup::Cli.new(argv, default_site: path("forum.yml"), help: "HELP TEXT\n",
-                              out: @out, err: @err, env: env, gateway: gateway).run
+                              out: @out, err: @err, env: env, gateway: gateway, github_gateway: @github).run
   end
 
   def widget = @forum.categories["widget"]
@@ -152,6 +153,51 @@ class CliTest < Minitest::Test
   def test_no_project_file_and_unknown_options_exit_2
     assert_equal 2, run_cli
     assert_equal 2, run_cli("--bogus", path("widget.yml"))
+  end
+
+  def with_github_part
+    write("widget.yml", "github:\n  repository: setdef/widget\n  visibility: public\n#{ConfigFiles::PROJECT}")
+  end
+
+  def test_a_project_with_a_github_repository_that_exists_adds_no_to_do
+    with_github_part
+    @github.with_repository("setdef/widget")
+
+    assert_equal 0, run_cli(path("widget.yml"))
+
+    assert_empty @out.string
+    assert_equal ["GET https://api.github.com/repos/setdef/widget"], @github.requests.map { |r| "#{r.verb} #{r.url}" }
+  end
+
+  def test_a_declared_github_repository_that_does_not_exist_is_reported_and_decides_nothing
+    with_github_part
+
+    assert_equal 0, run_cli(path("widget.yml"))
+
+    assert_match(%r{To do: .*setdef/widget.*404.*new_repo_setup}m, @out.string)
+    assert_equal "Widget", widget["name"]
+  end
+
+  def test_a_github_that_does_not_answer_is_reported_and_does_not_fail_the_run
+    with_github_part
+    @github.fail_with("connection refused")
+
+    assert_equal 0, run_cli(path("widget.yml"))
+
+    assert_match(/To do: .*setdef\/widget.*connection refused/m, @out.string)
+  end
+
+  def test_the_forum_key_is_never_sent_to_github
+    with_github_part
+    run_cli(path("widget.yml"))
+
+    assert(@github.requests.none? { |r| r.headers.values.any? { |v| v.include?(KEY) } })
+  end
+
+  def test_a_project_without_a_github_part_makes_no_github_request
+    run_cli(path("widget.yml"))
+
+    assert_empty @github.requests
   end
 
   def test_help_prints_the_man_page_and_exits_0
