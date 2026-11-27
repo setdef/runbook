@@ -124,7 +124,7 @@ The examples set up a project named Widget, with the slug `widget`, on the forum
 
    It exits with status 0 when the category is set up. When a request fails, it prints the HTTP status and the errors Discourse gave, and exits with 1. A bad site or project file, a missing Markdown file, or no key makes it exit with 2.
 
-   When `widget.yml` has a `github` part and GitHub answers anything but 200 for its repository, the script prints a "To do" line on standard output, with the command that creates the repository. GitHub answers 404 for a private repository to a request with no key, so read the line as a clue. The script changes nothing because of it, and still exits with 0.
+   When `widget.yml` has a `github` part and GitHub answers anything but 200 for its repository, the script prints a "To do" line on standard output, with the command that creates the repository. The command gives the script and the project file by absolute path, so you can run it from any folder. GitHub answers 404 for a private repository to a request with no key, so read the line as a clue. The script changes nothing because of it, and still exits with 0.
 
 5. Send a test patch. From a clone of the project, with [`git send-email`](https://git-send-email.io) set up, send one commit worth having to the category's address:
 

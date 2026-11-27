@@ -6,6 +6,7 @@ class CliTest < Minitest::Test
   include ConfigFiles
 
   KEY = "secret-key"
+  ROOT = File.expand_path("../..", __dir__)
 
   def setup
     super
@@ -210,9 +211,17 @@ class CliTest < Minitest::Test
     assert_equal 0, run_cli(path("widget.yml"))
 
     assert_equal "To do: GitHub answered 404, not 200, for https://api.github.com/repos/setdef/widget. If setdef/widget " \
-                 "doesn't exist yet, run the repository setup: ruby github/new_repo_setup/new_repo_setup.rb " \
+                 "doesn't exist yet, run the repository setup: ruby #{ROOT}/github/new_repo_setup/new_repo_setup.rb " \
                  "#{path('widget.yml')}\n", @out.string
     assert_equal "Widget", widget["name"]
+  end
+
+  def test_the_to_do_command_names_the_project_file_by_its_absolute_path_when_given_a_relative_one
+    with_github_part
+
+    Dir.chdir(path("")) { run_cli("widget.yml") }
+
+    assert_includes @out.string, "new_repo_setup.rb #{path('widget.yml')}\n"
   end
 
   def test_a_github_that_does_not_answer_is_reported_and_does_not_fail_the_run

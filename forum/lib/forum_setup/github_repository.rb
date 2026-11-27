@@ -2,6 +2,7 @@
 
 require_relative "request"
 require_relative "request_failed"
+require_relative "scripts"
 
 module ForumSetup
   # The GitHub repository a project declares, which GitHub answers for
@@ -11,7 +12,7 @@ module ForumSetup
   class GithubRepository
     API = "https://api.github.com/repos"
 
-    # `project_file` is the project file's name, for the command in the hint.
+    # `project_file` is the project file's absolute path, for the command in the hint.
     def initialize(name, gateway:, project_file:)
       @name = name
       @gateway = gateway
@@ -33,7 +34,8 @@ module ForumSetup
     end
 
     def hint
-      "If #{@name} doesn't exist yet, run the repository setup: ruby github/new_repo_setup/new_repo_setup.rb #{@project_file}"
+      "If #{@name} doesn't exist yet, run the repository setup: " \
+        "#{Scripts.command('github/new_repo_setup/new_repo_setup.rb', @project_file)}"
     end
   end
 end

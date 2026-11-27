@@ -91,7 +91,7 @@ module ForumSetup
     def report_github_repository(project, project_file)
       return unless project.github_repository
 
-      line = GithubRepository.new(project.github_repository, gateway: @github_gateway, project_file: project_file).to_do
+      line = GithubRepository.new(project.github_repository, gateway: @github_gateway, project_file: File.expand_path(project_file, @cwd)).to_do
       @out.puts "To do: #{line}" if line
     end
   end

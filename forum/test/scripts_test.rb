@@ -44,7 +44,7 @@ class ForumScriptsTest < Minitest::Test
 
   def test_runs_in_a_fresh_process
     out, err, status = Open3.capture3({ "RUBYOPT" => nil, "RUBYLIB" => nil }, RbConfig.ruby, SCRIPT, "--dry-run",
-                                      "--site", File.join(@dir, "forum.yml"), File.join(@dir, "widget.yml"))
+                                      "--site", File.join(@dir, "forum.yml"), File.join(@dir, "widget.yml"), chdir: @dir)
 
     assert_equal 0, status.exitstatus, err
     assert_includes out, "/categories/CATEGORY_ID.json"
