@@ -177,14 +177,16 @@ module RepoSetup
     # The default branch follows the release line: trunk before 1.0.0, when the
     # latest work is what people use, and stable from 1.0.0 on, so the front
     # page shows the release people install. From 1.0.0 on the stable branch
-    # is first brought to the newest release. A repository that has no trunk
+    # is first brought to the newest release, and a stable branch that has
+    # diverged from it is not made the default. A repository that has no trunk
     # branch is left as it is.
     def set_default_branch(repo)
       wanted = release_line.default_branch
-      stable_present = stable_branch.call
+      stable = stable_branch.call(default_branch: repo["default_branch"])
       return @report.unchanged("the default branch is #{wanted}") if repo["default_branch"] == wanted
+      return if stable == :diverged
 
-      present = wanted == ReleaseLine::STABLE ? stable_present : @github.branch?(@name, wanted)
+      present = wanted == ReleaseLine::STABLE ? stable == :ready : @github.branch?(@name, wanted)
       return @report.todo(push_step(repo["default_branch"]), drift: true) unless present
 
       change_default_branch(wanted)

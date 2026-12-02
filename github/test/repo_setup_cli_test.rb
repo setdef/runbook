@@ -428,7 +428,25 @@ class RepoSetupCliTest < Minitest::Test
     assert_equal "c2", repo["branch_shas"]["stable"]
     assert_includes @out.string, "To do: The stable branch and v1.0.0 each have commits the other lacks, so the stable " \
                                  "branch was not moved. Check by hand whether stable should be at v1.0.0"
+    assert_includes @out.string, "Already: the default branch is stable"
+    refute_includes @out.string, "The default branch was not changed"
+    assert_equal "stable", repo["default_branch"]
     assert_empty(@machine.writes.select { |c| c.join(" ").include?("git/refs") })
+  end
+
+  def test_a_diverged_stable_branch_is_not_made_the_default_branch
+    @machine.with_repository(SLUG, "default_branch" => "trunk").with_tags(SLUG, "v1.0.0")
+            .with_tag_at(SLUG, "v1.0.0", "c1").with_parents(SLUG, "c2" => "c0", "c1" => "c0")
+    @machine.branch(SLUG, "trunk")
+    @machine.branch(SLUG, "stable", at: "c2")
+
+    run_cli
+
+    assert_equal "trunk", repo["default_branch"]
+    assert_includes @out.string, "so the stable branch was not moved. The default branch was not changed (it is trunk now)."
+    refute_includes @out.string, "made stable the default branch"
+    refute_includes @out.string, "Push trunk"
+    assert_empty(@machine.writes.select { |c| c.join(" ").include?("default_branch") })
   end
 
   def test_before_1_0_0_no_stable_branch_is_made
