@@ -9,8 +9,9 @@ module RepoSetup
   # release people install. It creates the branch when it is missing and moves
   # it forward, never back or sideways, when it is behind. A branch that has
   # diverged from the release, as after a release branch, is left as it is and
-  # reported, and its report says the default branch was not changed. Safe to
-  # run again: a branch that is already right is not touched.
+  # reported, and when the repository's default branch is not that branch the
+  # report says the default branch was not changed. Safe to run again: a
+  # branch that is already right is not touched.
   class StableBranch
     # The branch's name.
     BRANCH = ReleaseLine::STABLE
