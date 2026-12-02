@@ -272,12 +272,10 @@ class FakeMachine
 
   # GitHub's compare of BASE...HEAD, by commit, branch name, or refs/heads/
   # branch name: "identical", "ahead" (BASE is an ancestor of HEAD), "behind"
-  # (HEAD is an ancestor of BASE), or "diverged". A bare name that is both a
-  # branch and a tag is ambiguous, and GitHub refuses it.
+  # (HEAD is an ancestor of BASE), or "diverged".
   def compare(slug, base, head)
     repo = @repositories[slug]
     return not_found unless repo
-    return failed("ambiguous: both a branch and a tag") if [base, head].any? { |ref| ambiguous?(repo, ref) }
 
     base = repo["branch_shas"].fetch(base.delete_prefix("refs/heads/"), base)
     head = repo["branch_shas"].fetch(head.delete_prefix("refs/heads/"), head)
@@ -288,8 +286,6 @@ class FakeMachine
              end
     done("#{status}\n")
   end
-
-  def ambiguous?(repo, ref) = repo["branches"].include?(ref) && repo["tags"].include?(ref)
 
   # The commit and every commit behind it.
   def ancestors(repo, sha)

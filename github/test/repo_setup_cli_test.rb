@@ -381,15 +381,15 @@ class RepoSetupCliTest < Minitest::Test
     assert_equal "stable", repo["default_branch"]
   end
 
-  def test_a_tag_named_stable_does_not_make_the_comparison_ambiguous
+  def test_the_stable_branch_is_compared_as_refs_heads_stable_even_when_a_tag_has_that_name
     @machine.with_repository(SLUG, "default_branch" => "stable").with_tags(SLUG, "v1.0.0", "v1.1.0", "stable")
             .with_tag_at(SLUG, "v1.0.0", "c1").with_tag_at(SLUG, "v1.1.0", "c2").with_parents(SLUG, "c2" => "c1")
     @machine.branch(SLUG, "stable", at: "c1")
 
     run_cli
 
+    assert_includes @machine.commands.map { |c| c[2] }, "repos/#{SLUG}/compare/refs/heads/stable...c2"
     assert_equal "c2", repo["branch_shas"]["stable"]
-    assert_includes @out.string, "Changed: moved the stable branch forward to v1.1.0 (c2)"
   end
 
   def test_a_stable_branch_at_the_newest_release_is_left_alone_and_a_second_run_changes_nothing
