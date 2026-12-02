@@ -19,7 +19,7 @@ module RepoSetup
 
     # The earliest version tag of 1.0.0 or later, or nil when there is none.
     def release_tag
-      @tags.select { |tag| (match = VERSION.match(tag)) && match[:major].to_i >= 1 }.min_by { |tag| numbers(tag) }
+      release_tags.min_by { |tag| numbers(tag) }
     end
 
     def released? = !release_tag.nil?
@@ -27,6 +27,8 @@ module RepoSetup
     def default_branch = released? ? STABLE : TRUNK
 
     private
+
+    def release_tags = @tags.select { |tag| (match = VERSION.match(tag)) && match[:major].to_i >= 1 }
 
     def numbers(tag) = VERSION.match(tag).values_at(:major, :minor, :patch).map(&:to_i)
   end
