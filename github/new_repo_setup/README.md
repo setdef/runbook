@@ -1,6 +1,6 @@
 # Setting up a new repository
 
-Give each new setdef repository the same settings, on GitHub and on your computer: no wiki, no Projects, issues that only collaborators can open, private vulnerability reporting for a public repository, immutable releases, `trunk` as the default branch before 1.0.0 and `stable` from then on, the same collaborators in the same roles, and a local clone whose `origin` is the repository. Two more settings follow from whether the project takes patches and questions on the forum: pull requests and Discussions. Made by hand, each of these is a change someone can forget, and you find a forgotten one only later, such as when someone outside the project opens an issue. `github/new_repo_setup/new_repo_setup.rb` makes every change, the same way on every run, and [What the script does](#what-the-script-does) shows each one as a command, with the reasons behind it, for doing it by hand or for seeing what the script changes.
+Give each new setdef repository the same settings, on GitHub and on your computer: no wiki, no Projects, issues that only collaborators can open, private vulnerability reporting for a public repository, immutable releases, tag rulesets for release tags, `trunk` as the default branch before 1.0.0 and `stable` from then on, the same collaborators in the same roles, and a local clone whose `origin` is the repository. Two more settings follow from whether the project takes patches and questions on the forum: pull requests and Discussions. Made by hand, each of these is a change someone can forget, and you find a forgotten one only later, such as when someone outside the project opens an issue. `github/new_repo_setup/new_repo_setup.rb` makes every change, the same way on every run, and [What the script does](#what-the-script-does) shows each one as a command, with the reasons behind it, for doing it by hand or for seeing what the script changes.
 
 The examples set up a public repository, `setdef/widget`, with its clone in `~/code/setdef/widget`. Run every command from the root of this repository.
 
@@ -75,6 +75,9 @@ The examples set up a public repository, `setdef/widget`, with its clone in `~/c
    Would run: gh api -X PATCH repos/setdef/widget -F has_wiki\=false -F has_projects\=false -F has_pull_requests\=false
    Would run: gh api graphql -f query\=mutation\(\$input:\ UpdateRepositoryInput\!\)\ \{\ updateRepository\(input:\ \$input\)\ \{\ clientMutationId\ \}\ \} -f input\[repositoryId\]\=REPOSITORY_ID -f input\[issueCreationPolicy\]\=COLLABORATORS_ONLY -F input\[hasDiscussionsEnabled\]\=false
    Would run: gh api -X PUT repos/setdef/widget/private-vulnerability-reporting
+   Would run: gh api -X PUT repos/setdef/widget/immutable-releases
+   Would run: gh api -X POST repos/setdef/widget/rulesets -f name\=Release\ tags -f target\=tag -f enforcement\=active -f conditions\[ref_name\]\[include\]\[\]\=refs/tags/v\* -f conditions\[ref_name\]\[exclude\]\[\] -f rules\[\]\[type\]\=update -f rules\[\]\[type\]\=deletion -f bypass_actors\[\]
+   Would run: gh api -X POST repos/setdef/widget/rulesets -f name\=Release\ 1.0.0 -f target\=tag -f enforcement\=active -f conditions\[ref_name\]\[include\]\[\]\=refs/tags/v1.0.0 -f conditions\[ref_name\]\[exclude\]\[\] -f rules\[\]\[type\]\=creation -f rules\[\]\[type\]\=update -f rules\[\]\[type\]\=deletion -F bypass_actors\[\]\[actor_id\]\=5 -f bypass_actors\[\]\[actor_type\]\=RepositoryRole -f bypass_actors\[\]\[bypass_mode\]\=always
    Would run: gh api -X PUT repos/setdef/widget/collaborators/widget-bot -f permission\=maintain
    Would run: git init -b trunk /Users/you/code/setdef/widget
    Would run: git -C /Users/you/code/setdef/widget remote add origin git@github.com:setdef/widget.git
@@ -85,6 +88,9 @@ The examples set up a public repository, `setdef/widget`, with its clone in `~/c
    Would change: limited who can open issues to collaborators
    Would change: turned Discussions off
    Would change: turned private vulnerability reporting on
+   Would change: turned immutable releases on
+   Would change: created the ruleset "Release tags": no one may update or delete a v* tag
+   Would change: created the ruleset "Release 1.0.0": only the repository admin role may create, update, or delete v1.0.0
    Would change: set widget-bot to maintain (was none)
    Would change: ran git init -b trunk in /Users/you/code/setdef/widget
    Would change: set origin to git@github.com:setdef/widget.git
@@ -318,6 +324,50 @@ gh api -X PUT repos/setdef/widget/immutable-releases
 These are "Check if immutable releases are enabled for a repository" and "Enable immutable releases" in [REST API endpoints for repositories](https://docs.github.com/en/rest/repos/repos#check-if-immutable-releases-are-enabled-for-a-repository). The first answers `200` with `{"enabled": true, "enforced_by_owner": false}` when the setting is on, and `404` when it is off, and it needs admin read access. The second needs admin access, and answers `204`. GitHub locks only the releases published after the setting is on ([Preventing changes to your releases](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/establish-provenance-and-integrity/prevent-release-changes)). It locks prereleases too: you can still change whether an immutable release is marked as a prerelease, and the `immutable` field of each release in the [Releases API](https://docs.github.com/en/rest/releases/releases) says whether it is locked.
 
 GitHub answers `404` to the first call for an account that isn't an admin of the repository, too, whether the setting is on or off. So the script asks only when `permissions.admin` is `true` in GitHub's answer for the repository (`gh api repos/setdef/widget`). For any other account it prints a "To do" line that says the setting wasn't checked, and sends nothing. The audit prints the same line and doesn't count it as drift. In a dry run for a repository that doesn't exist yet, the script reads nothing, and prints the `PUT` it would send. When the `PUT` fails, the script prints the place in the web interface: Settings, then Releases, then "Enable release immutability".
+
+GitHub keeps release tags in place through two tag rulesets. setdef/Cutter's release workflow creates the tag of every release but one, so anyone who may push can still create a `v*` tag. Version 1.0.0 is the one release a person makes ([setdef/Cutter#43](https://github.com/setdef/Cutter/issues/43)):
+
+| Name | Tags | Rules | Who may bypass it |
+| --- | --- | --- | --- |
+| `Release tags` | `refs/tags/v*` | `update`, `deletion` | no one |
+| `Release 1.0.0` | `refs/tags/v1.0.0` | `creation`, `update`, `deletion` | the repository admin role |
+
+Under a ruleset with the rule `creation`, `update`, or `deletion`, GitHub lets only the actors who may bypass the ruleset create, update, or delete a matching tag ([Available rules for rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets)). GitHub matches a tag pattern with `File.fnmatch` and `File::FNM_PATHNAME`, so `v*` matches `v1.2.0` and not `v1/2` ([Using `fnmatch` syntax](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository#using-fnmatch-syntax)). When several rulesets target one tag, GitHub applies the rules of all of them ([About rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)), so `v1.0.0` falls under both.
+
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
+```zsh
+gh api 'repos/setdef/widget/rulesets?includes_parents=false&per_page=100'
+gh api repos/setdef/widget/rulesets/RULESET_ID
+
+gh api -X POST repos/setdef/widget/rulesets \
+  -f 'name=Release tags' -f target=tag -f enforcement=active \
+  -f 'conditions[ref_name][include][]=refs/tags/v*' -f 'conditions[ref_name][exclude][]' \
+  -f 'rules[][type]=update' -f 'rules[][type]=deletion' \
+  -f 'bypass_actors[]'
+
+gh api -X POST repos/setdef/widget/rulesets \
+  -f 'name=Release 1.0.0' -f target=tag -f enforcement=active \
+  -f 'conditions[ref_name][include][]=refs/tags/v1.0.0' -f 'conditions[ref_name][exclude][]' \
+  -f 'rules[][type]=creation' -f 'rules[][type]=update' -f 'rules[][type]=deletion' \
+  -F 'bypass_actors[][actor_id]=5' -f 'bypass_actors[][actor_type]=RepositoryRole' \
+  -f 'bypass_actors[][bypass_mode]=always'
+```
+<!-- SPDX-SnippetEnd -->
+
+These are "Get all repository rulesets", "Get a repository ruleset", and "Create a repository ruleset" in [REST API endpoints for rules](https://docs.github.com/en/rest/repos/rules). "Update a repository ruleset" is `gh api -X PUT repos/setdef/widget/rulesets/RULESET_ID` with the same fields as the `POST`. `RULESET_ID` is the `id` that the list gives for the ruleset. `includes_parents=false` leaves out the rulesets the repository gets from its organization. The list gives each ruleset's `id`, `name`, `target`, and `enforcement`, but not its conditions, rules, or bypass list, so the script reads each of the two rulesets it keeps by its `id`. `key[]=value` adds an item to an array, `key[]` sends an empty one, and `key[][subkey]=value` adds an object to an array, starting a new object when a key repeats ([`gh api`](https://cli.github.com/manual/gh_api)). REST takes the repository admin role as the bypass actor `"actor_type": "RepositoryRole"` with an `actor_id`, and GitHub's page doesn't list the ids; the admin role's is `5`, as in [Backstage's ruleset examples](https://github.com/backstage/backstage/blob/master/plugins/scaffolder-backend-module-github/src/actions/githubRulesets.examples.ts).
+
+The script finds its two rulesets by name:
+
+- No ruleset has the name: the script creates one with the `POST`.
+- A tag ruleset with the name that differs in its enforcement, tags, rules, or bypass list: the script replaces it with the `PUT`, sending every field. It compares rules by their `type` only.
+- A ruleset with the name that targets branches or pushes: the script changes nothing, and prints a "To do" line that says to rename it. The audit counts it as drift.
+- A tag ruleset with any other name: the script changes nothing, and prints a "To do" line that says to check that Cutter's release workflow may still create `v*` tags under it. The audit prints the line and doesn't count it as drift.
+
+The script deletes no ruleset. Anyone with read access to a repository can see its active rulesets, but GitHub returns `bypass_actors` "only if the user making the API request has write access to the ruleset". For any other account, the script can't check who may bypass `Release 1.0.0`: it prints a "To do" line that says so, and the audit doesn't count it as drift. When the `POST` or the `PUT` fails, the script prints the place in the web interface: Settings, then Rules, then Rulesets.
 
 #### 7. Check the default branch and the stable branch
 

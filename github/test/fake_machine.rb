@@ -14,7 +14,9 @@ class FakeMachine
   ROLE_NAMES = { "pull" => "read", "push" => "write" }.freeze
   # What this fake keeps about a repository that GitHub's answer for it leaves out.
   HIDDEN = %w[branches branch_shas tag_shas parents tags issue_creation_policy private_vulnerability_reporting
-              immutable_releases collaborators invitations].freeze
+              immutable_releases rulesets collaborators invitations].freeze
+  # The parts of a ruleset that GitHub's list of rulesets leaves out.
+  RULESET_DETAILS = %w[conditions rules bypass_actors].freeze
 
   # `user` is the account `gh` is signed in as. A repository it creates makes
   # it the repository's admin, as on GitHub.
@@ -106,6 +108,13 @@ class FakeMachine
     argv.first(@gh.size) == @gh ? gh(argv.drop(@gh.size)) : git(argv.drop(1))
   end
 
+  # A ruleset of the repository, as GitHub answers for one: id, name, target,
+  # enforcement, conditions, rules, and bypass_actors.
+  def with_ruleset(slug, ruleset)
+    @repositories.fetch(slug)["rulesets"] << { "id" => @next_id += 1 }.merge(ruleset)
+    self
+  end
+
   # A branch of the repository, at the commit `at`, or at the commit of the tag
   # `at_tag`. The first branch becomes the default branch, as on GitHub.
   def branch(slug, name, at: nil, at_tag: nil)
@@ -140,7 +149,7 @@ class FakeMachine
       "has_projects" => true, "has_pull_requests" => true, "has_discussions" => false, "has_issues" => true,
       "issue_creation_policy" => "ALL", "private_vulnerability_reporting" => false, "immutable_releases" => false,
       "permissions" => { "admin" => true }, "branches" => [], "branch_shas" => {}, "tag_shas" => {}, "parents" => {},
-      "tags" => [], "collaborators" => {}, "invitations" => {} }.merge(extra)
+      "tags" => [], "rulesets" => [], "collaborators" => {}, "invitations" => {} }.merge(extra)
   end
 
   def gh(args)
@@ -154,6 +163,11 @@ class FakeMachine
       show_private_vulnerability_reporting(Regexp.last_match(1))
     in ["api", "-X", "PUT", %r{\Arepos/(.+)/immutable-releases\z}] then enable_immutable_releases(Regexp.last_match(1))
     in ["api", %r{\Arepos/(.+)/immutable-releases\z}] then show_immutable_releases(Regexp.last_match(1))
+    in ["api", %r{\Arepos/(.+)/rulesets\?includes_parents=false&per_page=100\z}] then list_rulesets(Regexp.last_match(1))
+    in ["api", %r{\Arepos/(.+)/rulesets/(\d+)\z}] then show_ruleset(Regexp.last_match(1), Regexp.last_match(2).to_i)
+    in ["api", "-X", "POST", %r{\Arepos/(.+)/rulesets\z}, *fields] then create_ruleset(Regexp.last_match(1), fields_hash(fields))
+    in ["api", "-X", "PUT", %r{\Arepos/(.+)/rulesets/(\d+)\z}, *fields]
+      update_ruleset(Regexp.last_match(1), Regexp.last_match(2).to_i, fields_hash(fields))
     in ["api", %r{\Arepos/(.+)/invitations\?per_page=100\z}] then list_invitations(Regexp.last_match(1))
     in ["api", %r{\Arepos/(.+)/collaborators/([^/]+)/permission\z}]
       show_permission(Regexp.last_match(1), Regexp.last_match(2))
@@ -250,6 +264,39 @@ class FakeMachine
     done("")
   end
 
+  def list_rulesets(slug)
+    repo = @repositories[slug]
+    return not_found unless repo
+
+    done(JSON.generate(repo["rulesets"].map { |ruleset| ruleset.except(*RULESET_DETAILS) }))
+  end
+
+  # GitHub returns bypass_actors only to an account that may change the
+  # ruleset, which this fake takes to be the repository's admin.
+  def show_ruleset(slug, id)
+    repo = @repositories[slug]
+    ruleset = repo && repo["rulesets"].find { |r| r["id"] == id }
+    return not_found unless ruleset
+
+    done(JSON.generate(repo.dig("permissions", "admin") ? ruleset : ruleset.except("bypass_actors")))
+  end
+
+  def create_ruleset(slug, body)
+    return not_found unless @repositories.key?(slug)
+
+    with_ruleset(slug, body)
+    done(JSON.generate(@repositories[slug]["rulesets"].last))
+  end
+
+  # Replaces what the body names, as GitHub's PUT does, and keeps the rest.
+  def update_ruleset(slug, id, body)
+    ruleset = @repositories[slug]&.fetch("rulesets")&.find { |r| r["id"] == id }
+    return not_found unless ruleset
+
+    ruleset.merge!(body)
+    done(JSON.generate(ruleset))
+  end
+
   def list_tags(slug)
     return not_found unless @repositories.key?(slug)
 
@@ -331,16 +378,50 @@ class FakeMachine
   end
 
   # What `gh api` sends for `-f key=value` (a string) and `-F key=value` (true,
-  # false, null, and integers become JSON values), with `key[sub]` nesting.
+  # false, null, and integers become JSON values), with `key[sub]` nesting,
+  # `key[]=value` arrays, `key[]` for an empty array, and `key[][sub]=value`
+  # for an array of objects. Like gh 2.106.0's `parseFields`, it reads every
+  # -f field before every -F field, and a key that the last object in an array
+  # already has starts the next object.
   def fields_hash(fields)
-    fields.each_slice(2).with_object({}) do |(flag, pair), hash|
-      raise ArgumentError, "unexpected gh api flag #{flag}" unless %w[-f -F].include?(flag)
+    pairs = fields.each_slice(2).to_a
+    pairs.each { |flag, _| raise ArgumentError, "unexpected gh api flag #{flag}" unless %w[-f -F].include?(flag) }
+    (pairs.select { |flag, _| flag == "-f" } + pairs.select { |flag, _| flag == "-F" })
+      .each_with_object({}) { |(flag, pair), hash| add_field(hash, flag, pair) }
+  end
 
-      key, value = pair.split("=", 2)
-      value = JSON.parse(value) if flag == "-F" && value.match?(/\A(true|false|null|\d+)\z/)
-      path = key.scan(/[^\[\]]+/)
-      path[0..-2].reduce(hash) { |level, name| level[name] ||= {} }[path.last] = value
+  def add_field(hash, flag, pair)
+    key, value = pair.split("=", 2)
+    value = JSON.parse(value) if flag == "-F" && value&.match?(/\A(true|false|null|\d+)\z/)
+    level, name, array = field_level(hash, [key[/\A[^\[]*/], *key.scan(/\[([^\]]*)\]/).flatten])
+    return level[name] = value unless array
+
+    value.nil? ? level[name] = [] : (level[name] ||= []) << value
+  end
+
+  # The Hash a field goes into, the key it goes under there, and whether that
+  # key holds an array.
+  def field_level(hash, keys)
+    level = hash
+    name = nil
+    array = false
+    keys.each do |key|
+      next array = true if key.empty?
+
+      level = array ? object_in_array(level, name, key) : (level[name] ||= {}) if name
+      array = false
+      name = key
     end
+    [level, name, array]
+  end
+
+  def object_in_array(level, name, key)
+    items = (level[name] ||= [])
+    last = items.last
+    return last if last.is_a?(Hash) && (!last.key?(key) || last[key].is_a?(Array))
+
+    items << {}
+    items.last
   end
 
   def graphql(request)

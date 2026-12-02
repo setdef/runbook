@@ -28,6 +28,9 @@
 #       repository can read the setting, so for any other account the
 #       audit says under "To do" that it was not checked, and does not
 #       call it drift.
+#     - a tag ruleset, "Release tags" or "Release 1.0.0", that is missing
+#       or differs, and a ruleset with either name that does not target
+#       tags
 #     - a default branch that is not trunk: when the repository has a
 #       trunk branch, the change the setup would make, and when it has
 #       none, a "To do" line that says to push trunk

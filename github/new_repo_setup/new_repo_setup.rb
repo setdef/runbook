@@ -45,7 +45,14 @@
 #        answers "not found" to an account that is not an admin of the
 #        repository whatever the setting is, so for such an account it
 #        says under "To do" that the setting was not checked, and
-#        changes nothing.
+#        changes nothing. Then it keeps two tag rulesets
+#        (/repos/ORG/NAME/rulesets): "Release tags", under which no one
+#        may update or delete a v* tag, and "Release 1.0.0", under which
+#        only the repository admin role may create, update, or delete
+#        v1.0.0. It finds them by name: it creates one that is missing,
+#        replaces one that differs, and leaves every other ruleset
+#        alone, saying under "To do" when one with either name does not
+#        target tags, and when another ruleset targets tags.
 #     7. Checks that trunk is the default branch, and makes it the
 #        default when the repository has a trunk branch and another
 #        default. GitHub usually makes the first branch pushed to an

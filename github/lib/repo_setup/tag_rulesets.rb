@@ -1,0 +1,99 @@
+# frozen_string_literal: true
+
+require_relative "command_failed"
+require_relative "scripts"
+require_relative "tag_ruleset"
+
+module RepoSetup
+  # Keeps setdef's two tag rulesets on a repository. Cutter's release workflow
+  # creates every release tag but one, so anyone may create a v* tag, and no
+  # one may update or delete one. Version 1.0.0 is the release a person makes,
+  # so only the repository admin role may create, update, or delete v1.0.0.
+  #
+  # The setup finds its two rulesets by name. It creates one that is missing
+  # and replaces one that differs, and it never changes or deletes a ruleset
+  # under another name; it reports another tag ruleset under "To do", since
+  # GitHub applies every ruleset that targets a tag.
+  class TagRulesets
+    # The repository admin role, as a ruleset's bypass list names it.
+    ADMIN_ROLE = [5, "RepositoryRole"].freeze
+    WANTED = [
+      TagRuleset.new(name: "Release tags", tags: ["refs/tags/v*"], rules: %w[update deletion], bypass_actors: [],
+                     purpose: "no one may update or delete a v* tag"),
+      TagRuleset.new(name: "Release 1.0.0", tags: ["refs/tags/v1.0.0"], rules: %w[creation update deletion],
+                     bypass_actors: [ADMIN_ROLE],
+                     purpose: "only the repository admin role may create, update, or delete v1.0.0")
+    ].freeze
+    STEP = "In the repository's Settings, under Rules, Rulesets, make a tag ruleset named %<name>s under which " \
+           "%<purpose>s."
+
+    def initialize(name:, project_file:, github:, report:)
+      @name = name
+      @project_file = project_file
+      @github = github
+      @report = report
+    end
+
+    # `repo` is what GitHub answered for the repository: empty when a dry run
+    # has not created it, in which case it has no rulesets.
+    def call(repo)
+      existing = repo.empty? ? [] : @github.rulesets(@name)
+      WANTED.each { |wanted| converge(wanted, existing.find { |ruleset| ruleset["name"] == wanted.name }) }
+      existing.each { |ruleset| report_other(ruleset) }
+    end
+
+    private
+
+    def converge(wanted, found)
+      return create(wanted) unless found
+      return report_other_target(wanted, found) unless found["target"] == "tag"
+
+      answer = @github.ruleset(@name, found["id"])
+      return update(wanted, found["id"]) unless wanted.matches?(answer)
+
+      @report.unchanged("the ruleset #{wanted.name.inspect} is in place: #{wanted.purpose}")
+      report_unread_bypass(wanted) unless answer.key?("bypass_actors")
+    end
+
+    def create(wanted)
+      guarded(wanted) { @github.create_ruleset(@name, wanted.body) }
+      @report.changed("created the ruleset #{wanted.name.inspect}: #{wanted.purpose}")
+    end
+
+    def update(wanted, id)
+      guarded(wanted) { @github.update_ruleset(@name, id, wanted.body) }
+      @report.changed("updated the ruleset #{wanted.name.inspect}: #{wanted.purpose}")
+    end
+
+    def report_other_target(wanted, found)
+      @report.todo("The ruleset #{wanted.name.inspect} targets #{found['target']}, not tags, so it was left as it is. " \
+                   "Rename it in the repository's Settings, under Rules, Rulesets, then run " \
+                   "#{Scripts.command('github/new_repo_setup/new_repo_setup.rb', @project_file)} again.", drift: true)
+    end
+
+    # An account that may not change a ruleset doesn't see its bypass list. The
+    # v* ruleset lists no one who may bypass it, so only the 1.0.0 ruleset's list
+    # matters.
+    def report_unread_bypass(wanted)
+      return if wanted.bypass_actors.empty?
+
+      @report.todo("Who may bypass the ruleset #{wanted.name.inspect} was not checked, because only an admin of the " \
+                   "repository can read it.", audit: true)
+    end
+
+    def report_other(ruleset)
+      return if ruleset["target"] != "tag" || WANTED.any? { |wanted| wanted.name == ruleset["name"] }
+
+      @report.todo("The tag ruleset #{ruleset['name'].inspect} isn't one new_repo_setup.rb makes, so it was left as " \
+                   "it is. GitHub applies its rules to tags too: check that Cutter's release workflow may still create " \
+                   "v* tags under it.", audit: true)
+    end
+
+    def guarded(wanted)
+      yield
+    rescue CommandFailed => error
+      raise CommandFailed, "#{error.message}\nDo this by hand: " \
+                           "#{format(STEP, name: wanted.name.inspect, purpose: wanted.purpose)}"
+    end
+  end
+end

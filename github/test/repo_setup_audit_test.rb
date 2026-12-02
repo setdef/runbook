@@ -37,9 +37,10 @@ class RepoSetupAuditTest < Minitest::Test
   end
 
   # A repository in the state the new-repository script leaves one in.
-  def tidy(name, **overrides)
+  def tidy(name, rulesets: TAG_RULESETS, **overrides)
     slug = "setdef/#{name}"
     @machine.with_repository(slug, **RIGHT, **overrides)
+    rulesets.each { |ruleset| @machine.with_ruleset(slug, ruleset) }
     @machine.branch(slug, "trunk")
     @machine.with_collaborator(slug, "widget-bot", "maintain")
   end
@@ -344,6 +345,28 @@ class RepoSetupAuditTest < Minitest::Test
     assert_includes @out.string, "setdef/widget: nothing has drifted."
     assert_includes @out.string, "To do: Immutable releases were not checked, because only an admin of the " \
                                  "repository can read the setting."
+  end
+
+  def test_missing_tag_rulesets_are_drift_and_are_not_created
+    project("widget")
+    tidy("widget", rulesets: [])
+
+    assert_equal 1, run_audit
+
+    assert_includes @out.string, "Would change: created the ruleset \"Release tags\": no one may update or delete a v* tag"
+    assert_includes @out.string, "Would change: created the ruleset \"Release 1.0.0\""
+    assert_empty @machine.repositories["setdef/widget"]["rulesets"]
+  end
+
+  def test_a_bypass_list_an_account_that_is_not_an_admin_cannot_read_is_no_drift_and_is_said_plainly
+    project("widget")
+    tidy("widget", "permissions" => { "admin" => false })
+
+    assert_equal 0, run_audit
+
+    assert_includes @out.string, "setdef/widget: nothing has drifted."
+    assert_includes @out.string, "To do: Who may bypass the ruleset \"Release 1.0.0\" was not checked, because " \
+                                 "only an admin of the repository can read it."
   end
 
   def test_a_visibility_that_differs_from_the_project_file_is_drift

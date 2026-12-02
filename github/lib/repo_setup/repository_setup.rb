@@ -8,6 +8,7 @@ require_relative "release_line"
 require_relative "report"
 require_relative "scripts"
 require_relative "stable_branch"
+require_relative "tag_rulesets"
 require_relative "usage_error"
 
 module RepoSetup
@@ -65,6 +66,7 @@ module RepoSetup
       apply_graphql_settings(repo)
       reporting.call(repo)
       ImmutableReleases.new(name: @name, github: @github, report: @report).call(repo)
+      TagRulesets.new(name: @name, project_file: @project.file, github: @github, report: @report).call(repo)
       set_default_branch(repo)
       @roles.call
     end

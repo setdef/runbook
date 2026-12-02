@@ -45,6 +45,13 @@ class RepoSetupCliTest < Minitest::Test
   end
 
   def repo = @machine.repositories.fetch(SLUG)
+
+  # A repository with every setting the script gives one, for tests about something else.
+  def settled_repository(**overrides)
+    @machine.with_repository(SLUG, **SETTLED, **overrides)
+    TAG_RULESETS.each { |ruleset| @machine.with_ruleset(SLUG, ruleset) }
+    @machine
+  end
   def folder = File.join(@home, "code", "setdef", "widget")
 
   def test_creates_a_missing_public_repository_and_applies_every_setting
@@ -488,7 +495,7 @@ class RepoSetupCliTest < Minitest::Test
   def test_when_github_refuses_to_create_stable_the_failure_says_what_to_do_by_hand
     @machine.with_repository(SLUG, "default_branch" => "trunk").with_tags(SLUG, "v1.0.0")
     @machine.branch(SLUG, "trunk")
-    @machine.fail_with(["gh", "api", "-X", "POST"], "gh: Resource not accessible (HTTP 403)")
+    @machine.fail_with(["gh", "api", "-X", "POST", "repos/setdef/widget/git/refs"], "gh: Resource not accessible (HTTP 403)")
 
     assert_equal 1, run_cli
     assert_includes @err.string, "Do this by hand: in a clone that has the tag, run " \
@@ -681,14 +688,13 @@ class RepoSetupCliTest < Minitest::Test
       %w[gh api -X PUT repos/setdef/widget/private-vulnerability-reporting],
       %w[gh api -X PUT repos/setdef/widget/immutable-releases],
       %w[gh api -X PUT repos/setdef/widget/collaborators/widget-bot -f permission=maintain]
-    ], @machine.writes.first(6)
+    ], @machine.writes.reject { |c| c.include?("repos/setdef/widget/rulesets") }.first(6)
   end
 
   def test_dry_run_on_an_existing_repository_prints_the_changes_only
     write_project(forum: true)
-    @machine.with_repository(SLUG, "has_wiki" => false, "has_projects" => false, "has_pull_requests" => false)
-    @machine.repositories[SLUG].merge!("issue_creation_policy" => "COLLABORATORS_ONLY", "has_discussions" => false,
-                                       **SETTLED)
+    settled_repository("has_wiki" => false, "has_projects" => false, "has_pull_requests" => false)
+    @machine.repositories[SLUG].merge!("issue_creation_policy" => "COLLABORATORS_ONLY", "has_discussions" => false)
     @machine.with_collaborator(SLUG, "widget-bot", "maintain")
     FileUtils.mkdir_p(File.join(folder, ".git"))
     @machine.with_remote(folder, "https://github.com/setdef/widget.git")
@@ -819,7 +825,7 @@ class RepoSetupCliTest < Minitest::Test
   end
 
   def test_a_role_that_already_matches_is_not_sent_and_the_report_says_so
-    @machine.with_repository(SLUG, **SETTLED)
+    settled_repository
             .with_collaborator(SLUG, "widget-bot", "maintain")
 
     run_cli
@@ -830,7 +836,7 @@ class RepoSetupCliTest < Minitest::Test
 
   def test_only_the_roles_that_differ_are_sent
     write_config("collaborators:\n  widget-bot: maintain\n  other-bot: triage\n")
-    @machine.with_repository(SLUG, **SETTLED)
+    settled_repository
             .with_collaborator(SLUG, "widget-bot", "maintain")
 
     run_cli
@@ -852,7 +858,7 @@ class RepoSetupCliTest < Minitest::Test
 
   def test_pull_and_push_are_compared_with_the_names_github_reports
     write_config("collaborators:\n  reader: pull\n  writer: push\n")
-    @machine.with_repository(SLUG, **SETTLED).with_collaborator(SLUG, "reader", "read").with_collaborator(SLUG, "writer", "write")
+    settled_repository.with_collaborator(SLUG, "reader", "read").with_collaborator(SLUG, "writer", "write")
 
     run_cli
 
@@ -1105,6 +1111,159 @@ class RepoSetupCliTest < Minitest::Test
     assert_equal 1, run_cli
 
     assert_includes @err.string, "Enable release immutability"
+  end
+
+  RULESETS_LIST = ["gh", "api", "repos/setdef/widget/rulesets?includes_parents=false&per_page=100"].freeze
+  RULESET_CREATE = ["gh", "api", "-X", "POST", "repos/setdef/widget/rulesets"].freeze
+
+  # What a ruleset holds, without the parts GitHub adds.
+  def shape(ruleset) = ruleset.slice("name", "target", "enforcement", "conditions", "rules", "bypass_actors")
+  def rulesets_on_github = repo["rulesets"].map { |ruleset| shape(ruleset) }
+  def wanted_rulesets = TAG_RULESETS.map { |ruleset| shape(ruleset) }
+
+  def test_a_repository_without_the_tag_rulesets_gets_both
+    @machine.with_repository(SLUG)
+
+    assert_equal 0, run_cli
+
+    assert_equal wanted_rulesets, rulesets_on_github
+    assert_includes @out.string, "Changed: created the ruleset \"Release tags\": no one may update or delete a v* tag"
+    assert_includes @out.string, "Changed: created the ruleset \"Release 1.0.0\": only the repository admin " \
+                                 "role may create, update, or delete v1.0.0"
+  end
+
+  def test_a_new_repository_gets_the_tag_rulesets
+    assert_equal 0, run_cli
+
+    assert_equal wanted_rulesets, rulesets_on_github
+  end
+
+  def test_each_ruleset_is_sent_as_gh_api_fields
+    @machine.with_repository(SLUG)
+
+    run_cli
+
+    assert_includes @machine.writes, [
+      *RULESET_CREATE, "-f", "name=Release 1.0.0", "-f", "target=tag", "-f", "enforcement=active",
+      "-f", "conditions[ref_name][include][]=refs/tags/v1.0.0", "-f", "conditions[ref_name][exclude][]",
+      "-f", "rules[][type]=creation", "-f", "rules[][type]=update", "-f", "rules[][type]=deletion",
+      "-F", "bypass_actors[][actor_id]=5", "-f", "bypass_actors[][actor_type]=RepositoryRole",
+      "-f", "bypass_actors[][bypass_mode]=always"
+    ]
+    assert_includes @machine.writes.find { |c| c.include?("name=Release tags") }, "bypass_actors[]"
+  end
+
+  def test_tag_rulesets_that_are_right_are_left_alone_and_the_report_says_so
+    settled_repository
+
+    assert_equal 0, run_cli
+
+    assert(@machine.writes.none? { |c| c.join(" ").include?("rulesets") })
+    assert_includes @out.string, "Already: the ruleset \"Release tags\" is in place: no one may update or delete a v* tag"
+    assert_includes @out.string, "Already: the ruleset \"Release 1.0.0\" is in place: only the repository " \
+                                 "admin role may create, update, or delete v1.0.0"
+  end
+
+  def test_a_ruleset_of_the_same_name_that_differs_is_updated_in_place
+    @machine.with_repository(SLUG)
+    @machine.with_ruleset(SLUG, TAG_RULESETS.first.merge("enforcement" => "disabled", "rules" => [{ "type" => "deletion" }]))
+    id = repo["rulesets"].first["id"]
+
+    assert_equal 0, run_cli
+
+    assert_includes @machine.writes.map { |c| c.first(5) }, ["gh", "api", "-X", "PUT", "repos/setdef/widget/rulesets/#{id}"]
+    assert_equal wanted_rulesets, rulesets_on_github
+    assert_includes @out.string, "Changed: updated the ruleset \"Release tags\": no one may update or delete a v* tag"
+  end
+
+  def test_each_difference_in_a_ruleset_is_updated
+    [{ "enforcement" => "evaluate" }, { "conditions" => { "ref_name" => { "include" => ["refs/tags/*"], "exclude" => [] } } },
+     { "conditions" => { "ref_name" => { "include" => ["refs/tags/v1.0.0"], "exclude" => ["refs/tags/v9"] } } },
+     { "bypass_actors" => [] }, { "rules" => [{ "type" => "creation" }, { "type" => "update" }] }].each do |change|
+      @machine = FakeMachine.new.with_repository(SLUG)
+      @machine.with_ruleset(SLUG, TAG_RULESETS.first).with_ruleset(SLUG, TAG_RULESETS.last.merge(change))
+
+      run_cli
+
+      assert_equal wanted_rulesets, rulesets_on_github, change.inspect
+    end
+  end
+
+  def test_a_second_run_changes_nothing
+    @machine.with_repository(SLUG)
+    run_cli
+    writes = @machine.writes.size
+    @out.truncate(0)
+
+    assert_equal 0, run_cli
+
+    assert_equal writes, @machine.writes.size
+    assert_includes @out.string, "Nothing to change."
+  end
+
+  def test_another_tag_ruleset_is_left_alone_and_reported
+    settled_repository.with_ruleset(SLUG, "name" => "Keep tags", "target" => "tag", "enforcement" => "active",
+                                          "conditions" => { "ref_name" => { "include" => ["~ALL"], "exclude" => [] } },
+                                          "rules" => [{ "type" => "creation" }], "bypass_actors" => [])
+    other = repo["rulesets"].last
+
+    assert_equal 0, run_cli
+
+    assert(@machine.writes.none? { |c| c.join(" ").include?("rulesets") })
+    assert_equal "Keep tags", other["name"]
+    assert_includes @out.string, "To do: The tag ruleset \"Keep tags\" isn't one new_repo_setup.rb makes, so it " \
+                                 "was left as it is. GitHub applies its rules to tags too: check that Cutter's " \
+                                 "release workflow may still create v* tags under it."
+  end
+
+  def test_a_branch_ruleset_is_left_alone_and_not_reported
+    settled_repository.with_ruleset(SLUG, "name" => "Protect trunk", "target" => "branch", "enforcement" => "active")
+
+    assert_equal 0, run_cli
+
+    refute_includes @out.string, "Protect trunk"
+  end
+
+  def test_a_ruleset_of_the_same_name_with_another_target_is_left_alone_and_reported
+    @machine.with_repository(SLUG).with_ruleset(SLUG, TAG_RULESETS.first)
+    @machine.with_ruleset(SLUG, TAG_RULESETS.last.merge("target" => "push"))
+
+    assert_equal 0, run_cli
+
+    assert_equal "push", repo["rulesets"].last["target"]
+    assert_equal 2, repo["rulesets"].size
+    assert_includes @out.string, "To do: The ruleset \"Release 1.0.0\" targets push, not tags, so it was left as " \
+                                 "it is. Rename it in the repository's Settings, under Rules, Rulesets, then run"
+  end
+
+  def test_a_bypass_list_the_account_may_not_read_is_reported_and_nothing_is_sent
+    settled_repository("permissions" => { "admin" => false })
+
+    assert_equal 0, run_cli
+
+    assert(@machine.writes.none? { |c| c.join(" ").include?("rulesets") })
+    assert_includes @out.string, "To do: Who may bypass the ruleset \"Release 1.0.0\" was not checked, because " \
+                                 "only an admin of the repository can read it."
+    refute_includes @out.string, "Who may bypass the ruleset \"Release tags\""
+  end
+
+  def test_a_dry_run_prints_the_ruleset_calls_and_creates_nothing
+    @machine.with_repository(SLUG)
+
+    assert_equal 0, run_cli("--dry-run")
+
+    assert_empty repo["rulesets"]
+    assert_includes @out.string, "Would run: gh api -X POST repos/setdef/widget/rulesets -f name\\=Release\\ tags"
+    assert_includes @out.string, "Would change: created the ruleset \"Release 1.0.0\""
+  end
+
+  def test_a_refused_ruleset_call_prints_the_web_ui_step_and_exits_1
+    @machine.with_repository(SLUG)
+    @machine.fail_with(RULESET_CREATE, "gh: Forbidden (HTTP 403)")
+
+    assert_equal 1, run_cli
+
+    assert_includes @err.string, "Do this by hand: In the repository's Settings, under Rules, Rulesets"
   end
 
   def test_the_config_option_replaces_the_default_file

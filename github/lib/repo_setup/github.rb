@@ -13,10 +13,16 @@ module RepoSetup
   # standard input. A String goes with `-f key=value`, which sends it as is. A
   # true, false, or Integer goes with `-F key=value`, which "converts" the
   # literal values `true`, `false`, `null`, and integers "to appropriate JSON
-  # types". A nested Hash goes as `key[subkey]=value`. For GraphQL, "all fields
-  # other than `query` and `operationName` are interpreted as GraphQL
-  # variables" (https://cli.github.com/manual/gh_api, "Options" and the
-  # description of `-F/--field`).
+  # types". A nested Hash goes as `key[subkey]=value`, an Array as
+  # `key[]=value` for each item, and an empty Array as `key[]`. For GraphQL,
+  # "all fields other than `query` and `operationName` are interpreted as
+  # GraphQL variables" (https://cli.github.com/manual/gh_api, "Options" and
+  # the description of `-F/--field`).
+  #
+  # An Array of Hashes goes as `key[][subkey]=value`, and gh starts the next
+  # object when a key repeats. gh reads every `-f` field before every `-F`
+  # field (`parseFields` in gh's pkg/cmd/api/fields.go), so an Array may hold
+  # only one Hash that mixes Strings with other values.
   class Github
     UPDATE_REPOSITORY = "mutation($input: UpdateRepositoryInput!) { updateRepository(input: $input) { clientMutationId } }"
     READ_POLICY = "query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { issueCreationPolicy } }"
@@ -111,6 +117,31 @@ module RepoSetup
       run(["api", "-X", "PUT", "repos/#{name}/immutable-releases"], write: true)
     end
 
+    # The repository's own rulesets, without the ones it gets from its
+    # organization: id, name, target, and enforcement, but not the rules,
+    # conditions, or bypass list, which only `ruleset` returns. One page of
+    # up to 100; GitHub allows 75 rulesets on a repository.
+    def rulesets(name)
+      result = run(["api", "repos/#{name}/rulesets?includes_parents=false&per_page=100"], missing_ok: true)
+      result ? JSON.parse(result.stdout) : []
+    end
+
+    # GET /repos/ORG/NAME/rulesets/ID. GitHub leaves out `bypass_actors` for
+    # an account that may not change the ruleset.
+    def ruleset(name, id)
+      JSON.parse(run(["api", "repos/#{name}/rulesets/#{id}"]).stdout)
+    end
+
+    # POST /repos/ORG/NAME/rulesets with the ruleset in `body`.
+    def create_ruleset(name, body)
+      run(["api", "-X", "POST", "repos/#{name}/rulesets", *fields(body)], write: true)
+    end
+
+    # PUT /repos/ORG/NAME/rulesets/ID with the whole ruleset in `body`.
+    def update_ruleset(name, id, body)
+      run(["api", "-X", "PUT", "repos/#{name}/rulesets/#{id}", *fields(body)], write: true)
+    end
+
     # The names of the repository's tags, or none when there is no such
     # repository. All pages, which `gh api --paginate` follows.
     def tags(name)
@@ -173,6 +204,7 @@ module RepoSetup
         name = prefix ? "#{prefix}[#{key}]" : key.to_s
         case value
         when Hash then fields(value, name)
+        when Array then array_fields(value, "#{name}[]")
         when String then ["-f", "#{name}=#{value}"]
         else ["-F", "#{name}=#{value}"]
         end
@@ -180,6 +212,12 @@ module RepoSetup
     end
 
     # `missing` is what a 404 answers when `missing_ok` is set.
+    def array_fields(items, name)
+      return ["-f", name] if items.empty?
+
+      items.flat_map { |item| item.is_a?(Hash) ? fields(item, name) : fields({ name => item }) }
+    end
+
     def run(args, write: false, missing_ok: false, missing: nil, forbidden_ok: false)
       argv = [*@gh, *args]
       result = @runner.call(argv, write: write)
