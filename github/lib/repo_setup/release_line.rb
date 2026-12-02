@@ -1,11 +1,13 @@
 # frozen_string_literal: true
 
 module RepoSetup
-  # Which branch a repository's releases come from, judged by its tags. Before
-  # 1.0.0, a release is a tag on trunk, so trunk is the default branch. From
-  # 1.0.0 on, releases come from stable, so stable is. A tag counts only when
-  # it is exactly a version, `vX.Y.Z` or `X.Y.Z`: 1.0.0 isn't cut until its
-  # release is, so `v1.0.0-beta.1` doesn't count.
+  # Which branch is a repository's default branch, judged by its tags. Releases
+  # are tags on trunk. Before 1.0.0, the latest work is what people use, so
+  # trunk is the default branch. From 1.0.0 on, stable is, a branch that points
+  # at the latest release, so the repository's front page shows the release
+  # people install. A tag counts only when it is exactly a version, `vX.Y.Z` or
+  # `X.Y.Z`: 1.0.0 isn't cut until its release is, so `v1.0.0-beta.1` doesn't
+  # count.
   class ReleaseLine
     TRUNK = "trunk"
     STABLE = "stable"

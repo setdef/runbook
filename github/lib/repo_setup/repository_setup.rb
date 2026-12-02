@@ -173,8 +173,10 @@ module RepoSetup
       "The forum category #{slug} was not checked: #{answer}."
     end
 
-    # The default branch follows the release line: trunk before 1.0.0, stable
-    # from 1.0.0 on. A repository that has no such branch is left as it is.
+    # The default branch follows the release line: trunk before 1.0.0, when the
+    # latest work is what people use, and stable from 1.0.0 on, so the front
+    # page shows the release people install. A repository that has no such
+    # branch is left as it is.
     def set_default_branch(repo)
       wanted = release_line.default_branch
       return @report.unchanged("the default branch is #{wanted}") if repo["default_branch"] == wanted

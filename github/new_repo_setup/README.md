@@ -312,7 +312,7 @@ gh api -X PATCH repos/setdef/widget -f default_branch=trunk
 ```
 <!-- SPDX-SnippetEnd -->
 
-The default branch is `trunk` before 1.0.0, because releases there are tags on `trunk`. From 1.0.0 on it is `stable`, the branch releases come from, while work still happens on `trunk`. The first command lists the repository's tags. A tag counts as 1.0.0 or later when it is exactly `vX.Y.Z` or `X.Y.Z` with X of 1 or more. A prerelease such as `v1.0.0-beta.1` doesn't count, since 1.0.0 isn't cut until its release is. The `PATCH` sets `default_branch=stable` for such a repository.
+The default branch is `trunk` before 1.0.0, because the latest work is what people use then. From 1.0.0 on it is `stable`, so the repository's front page on GitHub shows the release people install. Releases are tags on `trunk` either way, and `stable` is a branch that points at the latest release. The first command lists the repository's tags. A tag counts as 1.0.0 or later when it is exactly `vX.Y.Z` or `X.Y.Z` with X of 1 or more. A prerelease such as `v1.0.0-beta.1` doesn't count, since 1.0.0 isn't cut until its release is. The `PATCH` sets `default_branch=stable` for such a repository.
 
 GitHub's page on branches says that "this first branch in the repository is the default branch" ([About the default branch](https://docs.github.com/en/pull-requests/reference/branches#about-the-default-branch)), so the first push of `trunk` to an empty repository usually makes it the default, and the run after the push finds nothing to change. The script sends this call only when the default branch isn't the wanted one and `gh api repos/setdef/widget/branches/trunk` (or `.../branches/stable`) finds the branch. Without a `trunk` branch, it prints the "To do" line that says to push `trunk`. For a repository with a tag of 1.0.0 or later and no `stable` branch, it prints a "To do" line that says so, which the audit counts as drift, and changes nothing. When the local clone has no commit on `trunk` either, the line says to make the first commit before the push, with the commands, and to check first that `git status` lists no file that mustn't be public. GitHub's page on changing the default branch says the repository "must have more than one branch", and that an organization's rulesets can require an organization administrator ([Changing the default branch](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-branches-in-your-repository/changing-the-default-branch)). When the call fails, the script prints the place in the web interface: Settings, then "Default branch". To have new repositories in an organization start on `trunk`, an organization owner can set the organization's default branch name ([Managing the default branch name for repositories in your organization](https://docs.github.com/en/organizations/managing-organization-settings/managing-the-default-branch-name-for-repositories-in-your-organization)).
 
@@ -395,7 +395,7 @@ To do: /Users/you/code/setdef/widget is on the branch main, not trunk. Rename it
 ```
 <!-- SPDX-SnippetEnd -->
 
-From 1.0.0 on, the script checks no branch of the clone, since work happens on `trunk` and releases on `stable`, and a clone may be on either.
+From 1.0.0 on, the script checks no branch of the clone, since work happens on `trunk` and `stable` points at the latest release, and a clone may be on either.
 
 ### Why this order
 

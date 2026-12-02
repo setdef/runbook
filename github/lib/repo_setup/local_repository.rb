@@ -8,8 +8,8 @@ module RepoSetup
   # GitHub repository, as an SSH address, or in any form that names the same
   # repository. A new folder starts on trunk. The branch of a folder that
   # exists is never renamed, only reported when it isn't trunk, and only when
-  # `branch_checked` is true. From 1.0.0 on, work happens on trunk and releases
-  # on stable, so no one branch is right for the folder.
+  # `branch_checked` is true. From 1.0.0 on, work happens on trunk and stable
+  # points at the latest release, so no one branch is right for the folder.
   class LocalRepository
     TRUNK = "trunk"
 
