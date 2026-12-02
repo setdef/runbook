@@ -10,14 +10,18 @@ class TagRulesetsPatternsTest < Minitest::Test
     wanted.tags.any? { |pattern| File.fnmatch(pattern, "refs/tags/#{tag}", File::FNM_PATHNAME) }
   end
 
-  def test_release_tags_match_every_v_tag_with_or_without_a_package_prefix
+  def test_release_tags_match_every_version_tag_with_or_without_a_package_prefix
     %w[v1.2.3 ferro-url/v1.2.3 a/b/v1.2.3 v1.0.0-rc.1 invoice/v2.0.0-rc.1].each do |tag|
       assert matches?("Release tags", tag), tag
     end
   end
 
-  def test_release_tags_match_no_tag_that_is_not_a_v_tag
+  def test_release_tags_match_no_tag_that_is_not_a_version_tag
     %w[release-1 stable x/release-1 x/y].each { |tag| refute matches?("Release tags", tag), tag }
+  end
+
+  def test_release_tags_match_no_tag_that_only_begins_with_v
+    %w[vendor-2 tools/vendor-2 a/b/vendor-2 v v/x x/v].each { |tag| refute matches?("Release tags", tag), tag }
   end
 
   def test_release_1_0_0_matches_exactly_version_1_0_0_with_or_without_a_package_prefix

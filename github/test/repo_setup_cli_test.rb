@@ -1127,7 +1127,7 @@ class RepoSetupCliTest < Minitest::Test
     assert_equal 0, run_cli
 
     assert_equal wanted_rulesets, rulesets_on_github
-    assert_includes @out.string, "Changed: created the ruleset \"Release tags\": no one may update or delete a v* tag"
+    assert_includes @out.string, "Changed: created the ruleset \"Release tags\": no one may update or delete a version tag"
     assert_includes @out.string, "Changed: created the ruleset \"Release 1.0.0\": only the repository admin " \
                                  "role may create, update, or delete v1.0.0"
   end
@@ -1159,7 +1159,7 @@ class RepoSetupCliTest < Minitest::Test
     assert_equal 0, run_cli
 
     assert(@machine.writes.none? { |c| c.join(" ").include?("rulesets") })
-    assert_includes @out.string, "Already: the ruleset \"Release tags\" is in place: no one may update or delete a v* tag"
+    assert_includes @out.string, "Already: the ruleset \"Release tags\" is in place: no one may update or delete a version tag"
     assert_includes @out.string, "Already: the ruleset \"Release 1.0.0\" is in place: only the repository " \
                                  "admin role may create, update, or delete v1.0.0"
   end
@@ -1173,7 +1173,7 @@ class RepoSetupCliTest < Minitest::Test
 
     assert_includes @machine.writes.map { |c| c.first(5) }, ["gh", "api", "-X", "PUT", "repos/setdef/widget/rulesets/#{id}"]
     assert_equal wanted_rulesets, rulesets_on_github
-    assert_includes @out.string, "Changed: updated the ruleset \"Release tags\": no one may update or delete a v* tag"
+    assert_includes @out.string, "Changed: updated the ruleset \"Release tags\": no one may update or delete a version tag"
   end
 
   def test_rulesets_that_match_only_unprefixed_tags_are_updated_to_match_prefixed_tags_too
@@ -1187,6 +1187,18 @@ class RepoSetupCliTest < Minitest::Test
     assert_equal wanted_rulesets, rulesets_on_github
     assert_includes @out.string, "Changed: updated the ruleset \"Release tags\""
     assert_includes @out.string, "Changed: updated the ruleset \"Release 1.0.0\""
+  end
+
+  def test_a_release_tags_ruleset_that_matches_every_v_tag_is_updated_to_match_version_tags_only
+    @machine.with_repository(SLUG)
+    old = { "ref_name" => { "include" => ["refs/tags/**/v*"], "exclude" => [] } }
+    @machine.with_ruleset(SLUG, TAG_RULESETS.first.merge("conditions" => old)).with_ruleset(SLUG, TAG_RULESETS.last)
+
+    assert_equal 0, run_cli
+
+    assert_equal wanted_rulesets, rulesets_on_github
+    assert_includes @out.string, "Changed: updated the ruleset \"Release tags\""
+    refute_includes @out.string, "Release 1.0.0\": only"
   end
 
   def test_each_difference_in_a_ruleset_is_updated
@@ -1226,7 +1238,7 @@ class RepoSetupCliTest < Minitest::Test
     assert_equal "Keep tags", other["name"]
     assert_includes @out.string, "To do: The tag ruleset \"Keep tags\" isn't one new_repo_setup.rb makes, so it " \
                                  "was left as it is. GitHub applies its rules to tags too: check that Cutter's " \
-                                 "release workflow may still create v* tags under it."
+                                 "release workflow may still create version tags under it."
   end
 
   def test_a_branch_ruleset_is_left_alone_and_not_reported

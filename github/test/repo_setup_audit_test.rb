@@ -353,7 +353,7 @@ class RepoSetupAuditTest < Minitest::Test
 
     assert_equal 1, run_audit
 
-    assert_includes @out.string, "Would change: created the ruleset \"Release tags\": no one may update or delete a v* tag"
+    assert_includes @out.string, "Would change: created the ruleset \"Release tags\": no one may update or delete a version tag"
     assert_includes @out.string, "Would change: created the ruleset \"Release 1.0.0\""
     assert_empty @machine.repositories["setdef/widget"]["rulesets"]
   end

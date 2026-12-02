@@ -89,7 +89,7 @@ The examples set up a public repository, `setdef/widget`, with its clone in `~/c
    Would change: turned Discussions off
    Would change: turned private vulnerability reporting on
    Would change: turned immutable releases on
-   Would change: created the ruleset "Release tags": no one may update or delete a v* tag
+   Would change: created the ruleset "Release tags": no one may update or delete a version tag
    Would change: created the ruleset "Release 1.0.0": only the repository admin role may create, update, or delete v1.0.0
    Would change: set widget-bot to maintain (was none)
    Would change: ran git init -b trunk in /Users/you/code/setdef/widget
@@ -325,14 +325,14 @@ These are "Check if immutable releases are enabled for a repository" and "Enable
 
 GitHub answers `404` to the first call for an account that isn't an admin of the repository, too, whether the setting is on or off. So the script asks only when `permissions.admin` is `true` in GitHub's answer for the repository (`gh api repos/setdef/widget`). For any other account it prints a "To do" line that says the setting wasn't checked, and sends nothing. The audit prints the same line and doesn't count it as drift. In a dry run for a repository that doesn't exist yet, the script reads nothing, and prints the `PUT` it would send. When the `PUT` fails, the script prints the place in the web interface: Settings, then Releases, then "Enable release immutability".
 
-GitHub keeps release tags in place through two tag rulesets. setdef/Cutter's release workflow creates the tag of every release but one, so anyone who may push can still create a `v*` tag. Version 1.0.0 is the one release a person makes ([setdef/Cutter#43](https://github.com/setdef/Cutter/issues/43)):
+GitHub keeps release tags in place through two tag rulesets. setdef/Cutter's release workflow creates the tag of every release but one, so anyone who may push can still create a version tag. Version 1.0.0 is the one release a person makes ([setdef/Cutter#43](https://github.com/setdef/Cutter/issues/43)):
 
 | Name | Tags | Rules | Who may bypass it |
 | --- | --- | --- | --- |
-| `Release tags` | `refs/tags/**/v*` | `update`, `deletion` | no one |
+| `Release tags` | `refs/tags/**/v[0-9]*` | `update`, `deletion` | no one |
 | `Release 1.0.0` | `refs/tags/**/v1.0.0` | `creation`, `update`, `deletion` | the repository admin role |
 
-Under a ruleset with the rule `creation`, `update`, or `deletion`, GitHub lets only the actors who may bypass the ruleset create, update, or delete a matching tag ([Available rules for rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets)). GitHub matches a tag pattern with `File.fnmatch` and `File::FNM_PATHNAME`, so `*` doesn't match a `/` ([Using `fnmatch` syntax](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository#using-fnmatch-syntax)). A repository that holds several packages tags each one with a prefix, such as `ferro-url/v1.2.0`, so each pattern has `**/` before the version: with `File::FNM_PATHNAME`, `**/` matches any number of directories, none included ([`File.fnmatch`](https://docs.ruby-lang.org/en/master/File.html#method-c-fnmatch)). `refs/tags/**/v*` matches `refs/tags/v1.2.0`, `refs/tags/ferro-url/v1.2.0`, and `refs/tags/a/b/v1.2.0`, and no tag whose last part doesn't begin with `v`. `refs/tags/**/v1.0.0` matches `refs/tags/v1.0.0` and `refs/tags/invoice/v1.0.0`, and not `v1.0.0-rc.1` or `invoice/v1.0.0.1`. The patterns name no package, so no project needs a list of its packages. When several rulesets target one tag, GitHub applies the rules of all of them ([About rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)), so `v1.0.0` falls under both.
+Under a ruleset with the rule `creation`, `update`, or `deletion`, GitHub lets only the actors who may bypass the ruleset create, update, or delete a matching tag ([Available rules for rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets)). GitHub matches a tag pattern with `File.fnmatch` and `File::FNM_PATHNAME`, so `*` doesn't match a `/` ([Using `fnmatch` syntax](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository#using-fnmatch-syntax)). A repository that holds several packages tags each one with a prefix, such as `ferro-url/v1.2.0`, so each pattern has `**/` before the version: with `File::FNM_PATHNAME`, `**/` matches any number of directories, none included ([`File.fnmatch`](https://docs.ruby-lang.org/en/master/File.html#method-c-fnmatch)). `refs/tags/**/v[0-9]*` matches `refs/tags/v1.2.0`, `refs/tags/ferro-url/v1.2.0`, and `refs/tags/a/b/v1.2.0`, and no tag whose last part doesn't begin with `v` and a digit, such as `refs/tags/vendor-2` or `refs/tags/tools/vendor-2`. Because `**/` also matches no folder at all, a tag without a prefix matches too ([Using `fnmatch` syntax](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository#using-fnmatch-syntax)). GitHub lets you list characters in square brackets but not complement the set with `^`, so the pattern lists the digits a version can begin with. `refs/tags/**/v1.0.0` matches `refs/tags/v1.0.0` and `refs/tags/invoice/v1.0.0`, and not `v1.0.0-rc.1` or `invoice/v1.0.0.1`. The patterns name no package, so no project needs a list of its packages. When several rulesets target one tag, GitHub applies the rules of all of them ([About rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)), so `v1.0.0` falls under both.
 
 <!--
 SPDX-SnippetBegin
@@ -345,7 +345,7 @@ gh api repos/setdef/widget/rulesets/RULESET_ID
 
 gh api -X POST repos/setdef/widget/rulesets \
   -f 'name=Release tags' -f target=tag -f enforcement=active \
-  -f 'conditions[ref_name][include][]=refs/tags/**/v*' -f 'conditions[ref_name][exclude][]' \
+  -f 'conditions[ref_name][include][]=refs/tags/**/v[0-9]*' -f 'conditions[ref_name][exclude][]' \
   -f 'rules[][type]=update' -f 'rules[][type]=deletion' \
   -f 'bypass_actors[]'
 
@@ -365,7 +365,7 @@ The script finds its two rulesets by name:
 - No ruleset has the name: the script creates one with the `POST`.
 - A tag ruleset with the name that differs in its enforcement, tags, rules, or bypass list: the script replaces it with the `PUT`, sending every field. It compares rules by their `type` only.
 - A ruleset with the name that targets branches or pushes: the script changes nothing, and prints a "To do" line that says to rename it. The audit counts it as drift.
-- A tag ruleset with any other name: the script changes nothing, and prints a "To do" line that says to check that Cutter's release workflow may still create `v*` tags under it. The audit prints the line and doesn't count it as drift.
+- A tag ruleset with any other name: the script changes nothing, and prints a "To do" line that says to check that Cutter's release workflow may still create version tags under it. The audit prints the line and doesn't count it as drift.
 
 The script deletes no ruleset. "Get all repository rulesets" lists `200`, `404`, and `500` as its answers, and doesn't say what makes it answer `404`. For a repository the script has just read, the script takes a `404` to mean that GitHub won't let the account list the rulesets: it prints a "To do" line that says the tag rulesets weren't checked, and sends nothing. The audit prints the same line and doesn't count it as drift. Anyone with read access to a repository can see its active rulesets, but GitHub returns `bypass_actors` "only if the user making the API request has write access to the ruleset". For any other account, the script can't check who may bypass `Release 1.0.0`: it prints a "To do" line that says so, and the audit doesn't count it as drift. When the `POST` or the `PUT` fails, the script prints the place in the web interface: Settings, then Rules, then Rulesets.
 

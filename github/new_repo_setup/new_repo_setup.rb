@@ -47,7 +47,8 @@
 #        says under "To do" that the setting was not checked, and
 #        changes nothing. Then it keeps two tag rulesets
 #        (/repos/ORG/NAME/rulesets): "Release tags", under which no one
-#        may update or delete a v* tag, and "Release 1.0.0", under which
+#        may update or delete a version tag (v and a digit, such as
+#        v1.2.3), and "Release 1.0.0", under which
 #        only the repository admin role may create, update, or delete
 #        v1.0.0, with or without a package prefix such as ferro-url/.
 #        It finds them by name: it creates one that is missing,

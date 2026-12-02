@@ -6,8 +6,9 @@ require_relative "tag_ruleset"
 
 module RepoSetup
   # Keeps setdef's two tag rulesets on a repository. Cutter's release workflow
-  # creates every release tag but one, so anyone may create a v* tag, and no
-  # one may update or delete one. Version 1.0.0 is the release a person makes,
+  # creates every release tag but one, so anyone may create a version tag (a
+  # tag that begins with v and a digit, such as v1.2.3), and no one may update
+  # or delete one. A tag such as vendor-2 is not a version tag and stays free. Version 1.0.0 is the release a person makes,
   # so only the repository admin role may create, update, or delete v1.0.0.
   # A repository that holds several packages tags each one with a prefix, such
   # as ferro-url/v1.0.0, so each pattern allows any number of directories,
@@ -24,8 +25,8 @@ module RepoSetup
     ADMIN_ROLE = [5, "RepositoryRole"].freeze
     # The two rulesets every repository gets: "Release tags" and "Release 1.0.0".
     WANTED = [
-      TagRuleset.new(name: "Release tags", tags: ["refs/tags/**/v*"], rules: %w[update deletion], bypass_actors: [],
-                     purpose: "no one may update or delete a v* tag"),
+      TagRuleset.new(name: "Release tags", tags: ["refs/tags/**/v[0-9]*"], rules: %w[update deletion], bypass_actors: [],
+                     purpose: "no one may update or delete a version tag"),
       TagRuleset.new(name: "Release 1.0.0", tags: ["refs/tags/**/v1.0.0"], rules: %w[creation update deletion],
                      bypass_actors: [ADMIN_ROLE],
                      purpose: "only the repository admin role may create, update, or delete v1.0.0")
@@ -82,7 +83,7 @@ module RepoSetup
     end
 
     # An account that may not change a ruleset doesn't see its bypass list. The
-    # v* ruleset lists no one who may bypass it, so only the 1.0.0 ruleset's list
+    # version-tag ruleset lists no one who may bypass it, so only the 1.0.0 ruleset's list
     # matters.
     def report_unread_bypass(wanted)
       return if wanted.bypass_actors.empty?
@@ -96,7 +97,7 @@ module RepoSetup
 
       @report.todo("The tag ruleset #{ruleset['name'].inspect} isn't one new_repo_setup.rb makes, so it was left as " \
                    "it is. GitHub applies its rules to tags too: check that Cutter's release workflow may still create " \
-                   "v* tags under it.", audit: true)
+                   "version tags under it.", audit: true)
     end
 
     def unlistable
