@@ -11,7 +11,10 @@ module RepoSetup
   # diverged from the release, as after a release branch, is left as it is and
   # reported. Safe to run again: a branch that is already right is not touched.
   class StableBranch
+    # The branch's name.
     BRANCH = ReleaseLine::STABLE
+    # What to run by hand when GitHub refuses the change: a push from a clone
+    # that has the tag, which Git refuses too unless it is a fast-forward.
     PUSH_STEP = "in a clone that has the tag, run git push origin '%<tag>s^{commit}:refs/heads/#{BRANCH}'"
 
     def initialize(name:, release_line:, github:, report:)
