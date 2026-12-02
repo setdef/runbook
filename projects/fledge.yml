@@ -1,0 +1,14 @@
+github:
+  repository: setdef/Fledge
+  visibility: public
+  description: Fledge packages software written in Ruby so that people can run it without installing Ruby. Your users download one file, unpack it wherever they like, and run it. If your app has windows, Fledge also builds an installer for each system.
+
+forum:
+  name: Fledge
+  slug: fledge
+  color: "E8A33D"
+  text_color: "000000"
+  style: emoji
+  emoji: hatching_chick
+  about: fledge/about.md
+  template: fledge/template.md
