@@ -35,4 +35,11 @@ class RepoSetupManPageTest < Minitest::Test
     assert_includes page, "EXIT STATUS"
     assert_includes page, "changes nothing"
   end
+
+  def test_the_register_app_script_has_a_man_page_with_every_option
+    page = RepoSetup::ManPage.new(File.expand_path("../register_app/register_app.rb", __dir__)).to_s
+
+    assert_includes page, "EXIT STATUS"
+    %w[--org --name --key-file --dry-run --help].each { |option| assert_includes page, option }
+  end
 end

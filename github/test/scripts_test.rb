@@ -66,6 +66,15 @@ class GithubScriptsTest < Minitest::Test
     assert_includes out, "Would run: git init -b trunk #{File.join(@dir, 'clone')}"
   end
 
+  def test_register_app_runs_in_a_fresh_process_and_a_dry_run_contacts_no_one
+    key = File.join(@dir, "cutter.pem")
+    out, err, status = run_script("github/register_app/register_app.rb", "--dry-run", "--key-file", key)
+
+    assert_equal ["", 0], [err, status.exitstatus]
+    assert_includes out, "Would change: wrote its private key to #{key}"
+    refute File.exist?(key)
+  end
+
   private
 
   def run_script(script, *args)
