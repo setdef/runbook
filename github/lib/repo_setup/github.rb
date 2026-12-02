@@ -107,10 +107,11 @@ module RepoSetup
       !run(["api", "repos/#{name}/branches/#{branch}"], missing_ok: true).nil?
     end
 
-    # GET /repos/ORG/NAME/commits/tags/TAG: the SHA of the commit a tag points
-    # at. For an annotated tag, that is the commit the tag object points at.
+    # GET /repos/ORG/NAME/commits/refs/tags/TAG: the SHA of the commit a tag
+    # points at. For an annotated tag, that is the commit the tag object points
+    # at. GitHub answers 422 to the shorter form `commits/tags/TAG`.
     def tag_commit(name, tag)
-      run(["api", "repos/#{name}/commits/tags/#{tag}", "--jq", ".sha"]).stdout.strip
+      run(["api", "repos/#{name}/commits/refs/tags/#{tag}", "--jq", ".sha"]).stdout.strip
     end
 
     # GET /repos/ORG/NAME/compare/BASE...HEAD: "identical", "ahead" (BASE is an

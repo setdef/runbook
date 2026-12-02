@@ -157,7 +157,7 @@ class FakeMachine
     in ["api", "-X", "POST", %r{\Arepos/(.+)/git/refs\z}, *fields] then create_ref(Regexp.last_match(1), fields_hash(fields))
     in ["api", "-X", "PATCH", %r{\Arepos/(.+)/git/refs/heads/(.+)\z}, *fields]
       move_ref(Regexp.last_match(1), Regexp.last_match(2), fields_hash(fields))
-    in ["api", %r{\Arepos/(.+)/commits/tags/(.+)\z}, "--jq", ".sha"] then show_tag_commit(Regexp.last_match(1), Regexp.last_match(2))
+    in ["api", %r{\Arepos/(.+)/commits/refs/tags/(.+)\z}, "--jq", ".sha"] then show_tag_commit(Regexp.last_match(1), Regexp.last_match(2))
     in ["api", %r{\Arepos/(.+)/compare/(.+)\.\.\.(.+)\z}, "--jq", ".status"]
       compare(Regexp.last_match(1), Regexp.last_match(2), Regexp.last_match(3))
     in ["api", "-X", "PATCH", %r{\Arepos/(.+)\z}, *fields] then patch(Regexp.last_match(1), fields_hash(fields))
