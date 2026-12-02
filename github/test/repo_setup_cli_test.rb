@@ -1260,6 +1260,17 @@ class RepoSetupCliTest < Minitest::Test
     refute_includes @out.string, "Who may bypass the ruleset \"Release tags\""
   end
 
+  def test_rulesets_the_account_cannot_list_are_reported_and_nothing_is_sent
+    @machine.with_repository(SLUG)
+    @machine.fail_with(RULESETS_LIST, "gh: Not Found (HTTP 404)")
+
+    assert_equal 0, run_cli
+
+    assert(@machine.writes.none? { |c| c.join(" ").include?("rulesets") })
+    assert_includes @out.string, "To do: The tag rulesets were not checked, because GitHub did not let this " \
+                                 "account list the repository's rulesets."
+  end
+
   def test_a_dry_run_prints_the_ruleset_calls_and_creates_nothing
     @machine.with_repository(SLUG)
 

@@ -16,7 +16,9 @@ module RepoSetup
   # The setup finds its two rulesets by name. It creates one that is missing
   # and replaces one that differs, and it never changes or deletes a ruleset
   # under another name; it reports another tag ruleset under "To do", since
-  # GitHub applies every ruleset that targets a tag.
+  # GitHub applies every ruleset that targets a tag. An account that GitHub
+  # won't let list the rulesets gets a "To do" line that says they weren't
+  # checked, which the audit prints without calling it drift.
   class TagRulesets
     # The repository admin role, as a ruleset's bypass list names it.
     ADMIN_ROLE = [5, "RepositoryRole"].freeze
@@ -41,6 +43,8 @@ module RepoSetup
     # has not created it, in which case it has no rulesets.
     def call(repo)
       existing = repo.empty? ? [] : @github.rulesets(@name)
+      return unlistable if existing.nil?
+
       WANTED.each { |wanted| converge(wanted, existing.find { |ruleset| ruleset["name"] == wanted.name }) }
       existing.each { |ruleset| report_other(ruleset) }
     end
@@ -90,6 +94,11 @@ module RepoSetup
       @report.todo("The tag ruleset #{ruleset['name'].inspect} isn't one new_repo_setup.rb makes, so it was left as " \
                    "it is. GitHub applies its rules to tags too: check that Cutter's release workflow may still create " \
                    "v* tags under it.", audit: true)
+    end
+
+    def unlistable
+      @report.todo("The tag rulesets were not checked, because GitHub did not let this account list the " \
+                   "repository's rulesets.", audit: true)
     end
 
     def guarded(wanted)

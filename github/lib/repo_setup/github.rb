@@ -120,10 +120,11 @@ module RepoSetup
     # The repository's own rulesets, without the ones it gets from its
     # organization: id, name, target, and enforcement, but not the rules,
     # conditions, or bypass list, which only `ruleset` returns. One page of
-    # up to 100; GitHub allows 75 rulesets on a repository.
+    # up to 100; GitHub allows 75 rulesets on a repository. Nil when GitHub
+    # answers 404.
     def rulesets(name)
       result = run(["api", "repos/#{name}/rulesets?includes_parents=false&per_page=100"], missing_ok: true)
-      result ? JSON.parse(result.stdout) : []
+      result && JSON.parse(result.stdout)
     end
 
     # GET /repos/ORG/NAME/rulesets/ID. GitHub leaves out `bypass_actors` for

@@ -358,6 +358,20 @@ class RepoSetupAuditTest < Minitest::Test
     assert_empty @machine.repositories["setdef/widget"]["rulesets"]
   end
 
+  def test_rulesets_an_account_cannot_list_are_no_drift_and_are_said_plainly
+    project("widget")
+    tidy("widget", rulesets: [])
+    @machine.fail_with(["gh", "api", "repos/setdef/widget/rulesets?includes_parents=false&per_page=100"],
+                       "gh: Not Found (HTTP 404)")
+
+    assert_equal 0, run_audit
+
+    assert_includes @out.string, "setdef/widget: nothing has drifted."
+    assert_includes @out.string, "To do: The tag rulesets were not checked, because GitHub did not let this " \
+                                 "account list the repository's rulesets."
+    refute_includes @out.string, "created the ruleset"
+  end
+
   def test_a_bypass_list_an_account_that_is_not_an_admin_cannot_read_is_no_drift_and_is_said_plainly
     project("widget")
     tidy("widget", "permissions" => { "admin" => false })

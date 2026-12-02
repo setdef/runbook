@@ -53,7 +53,9 @@
 #        It finds them by name: it creates one that is missing,
 #        replaces one that differs, and leaves every other ruleset
 #        alone, saying under "To do" when one with either name does not
-#        target tags, and when another ruleset targets tags.
+#        target tags, and when another ruleset targets tags. When GitHub
+#        does not let the account list the rulesets, it says under "To
+#        do" that they were not checked, and changes nothing.
 #     7. Checks that trunk is the default branch, and makes it the
 #        default when the repository has a trunk branch and another
 #        default. GitHub usually makes the first branch pushed to an
