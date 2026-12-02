@@ -6,6 +6,7 @@ require_relative "private_vulnerability_reporting"
 require_relative "release_line"
 require_relative "report"
 require_relative "scripts"
+require_relative "stable_branch"
 require_relative "usage_error"
 
 module RepoSetup
@@ -175,30 +176,27 @@ module RepoSetup
 
     # The default branch follows the release line: trunk before 1.0.0, when the
     # latest work is what people use, and stable from 1.0.0 on, so the front
-    # page shows the release people install. A repository that has no such
+    # page shows the release people install. From 1.0.0 on the stable branch
+    # is first brought to the newest release. A repository that has no trunk
     # branch is left as it is.
     def set_default_branch(repo)
       wanted = release_line.default_branch
+      stable_present = stable_branch.call
       return @report.unchanged("the default branch is #{wanted}") if repo["default_branch"] == wanted
 
-      if @github.branch?(@name, wanted)
-        change_default_branch(wanted)
-        @report.changed("made #{wanted} the default branch")
-      elsif wanted == TRUNK
-        @report.todo(push_step(repo["default_branch"]), drift: true)
-      else
-        @report.todo(no_stable_branch(repo["default_branch"]), drift: true)
-      end
+      present = wanted == ReleaseLine::STABLE ? stable_present : @github.branch?(@name, wanted)
+      return @report.todo(push_step(repo["default_branch"]), drift: true) unless present
+
+      change_default_branch(wanted)
+      @report.changed("made #{wanted} the default branch")
+    end
+
+    def stable_branch
+      StableBranch.new(name: @name, release_line: release_line, github: @github, report: @report)
     end
 
     def release_line
       @release_line ||= ReleaseLine.new(tags: @github.tags(@name))
-    end
-
-    def no_stable_branch(default_branch)
-      "The repository has the tag #{release_line.release_tag}, so its default branch should be " \
-        "#{ReleaseLine::STABLE}, but it has no #{ReleaseLine::STABLE} branch. Nothing was changed; " \
-        "the default branch is #{default_branch}."
     end
 
     # What to do before the default branch can change. A folder that has no

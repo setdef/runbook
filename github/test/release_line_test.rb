@@ -33,4 +33,14 @@ class ReleaseLineTest < Minitest::Test
     assert_equal "trunk", line.default_branch
     assert_nil line.release_tag
   end
+
+  def test_names_the_newest_release_tag_by_its_numbers_not_by_its_text
+    line = RepoSetup::ReleaseLine.new(tags: %w[v1.2.0 v1.10.0 v1.9.3 v0.99.0 v2.0.0-rc.1 latest])
+
+    assert_equal "v1.10.0", line.newest_release_tag
+  end
+
+  def test_names_no_newest_release_tag_before_1_0_0
+    assert_nil RepoSetup::ReleaseLine.new(tags: %w[v0.9.0 v1.0.0-beta.1]).newest_release_tag
+  end
 end

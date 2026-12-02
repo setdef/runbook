@@ -103,9 +103,31 @@ class FakeMachine
     argv.first(@gh.size) == @gh ? gh(argv.drop(@gh.size)) : git(argv.drop(1))
   end
 
-  def branch(slug, name)
-    @repositories.fetch(slug)["branches"] << name
-    @repositories.fetch(slug)["default_branch"] = name if @repositories.fetch(slug)["branches"].size == 1
+  # A branch of the repository, at the commit `at`, or at the commit of the tag
+  # `at_tag`. The first branch becomes the default branch, as on GitHub.
+  def branch(slug, name, at: nil, at_tag: nil)
+    repo = @repositories.fetch(slug)
+    repo["branches"] << name
+    repo["branch_shas"][name] = at || (at_tag && tag_sha(at_tag))
+    repo["default_branch"] = name if repo["branches"].size == 1
+  end
+
+  # The commit a tag points at: `sha` for a tag set by with_tag_at, and a
+  # commit of its own, "commit-of-NAME", for any other.
+  def tag_sha(name, repo = nil) = repo ? repo["tag_shas"].fetch(name, "commit-of-#{name}") : "commit-of-#{name}"
+
+  # The tag NAME, on the commit `sha`.
+  def with_tag_at(slug, name, sha)
+    with_tags(slug, name)
+    @repositories.fetch(slug)["tag_shas"][name] = sha
+    self
+  end
+
+  # Each commit and its parent: `with_parents(slug, "c2" => "c1")` makes c1 the
+  # parent of c2. A commit with no parent listed has none.
+  def with_parents(slug, parents)
+    @repositories.fetch(slug)["parents"].merge!(parents)
+    self
   end
 
   private
@@ -113,7 +135,7 @@ class FakeMachine
   def new_repository(slug, extra)
     { "full_name" => slug, "node_id" => "R_#{@next_id += 1}", "default_branch" => "main", "has_wiki" => true,
       "has_projects" => true, "has_pull_requests" => true, "has_discussions" => false, "has_issues" => true,
-      "issue_creation_policy" => "ALL", "private_vulnerability_reporting" => false, "branches" => [], "tags" => [], "collaborators" => {}, "invitations" => {} }.merge(extra)
+      "issue_creation_policy" => "ALL", "private_vulnerability_reporting" => false, "branches" => [], "branch_shas" => {}, "tag_shas" => {}, "parents" => {}, "tags" => [], "collaborators" => {}, "invitations" => {} }.merge(extra)
   end
 
   def gh(args)
@@ -132,6 +154,12 @@ class FakeMachine
       list_collaborators(Regexp.last_match(1))
     in ["repo", "create", slug, *flags] then create(slug, flags)
     in ["api", "graphql", *fields] then graphql(fields_hash(fields))
+    in ["api", "-X", "POST", %r{\Arepos/(.+)/git/refs\z}, *fields] then create_ref(Regexp.last_match(1), fields_hash(fields))
+    in ["api", "-X", "PATCH", %r{\Arepos/(.+)/git/refs/heads/(.+)\z}, *fields]
+      move_ref(Regexp.last_match(1), Regexp.last_match(2), fields_hash(fields))
+    in ["api", %r{\Arepos/(.+)/commits/tags/(.+)\z}, "--jq", ".sha"] then show_tag_commit(Regexp.last_match(1), Regexp.last_match(2))
+    in ["api", %r{\Arepos/(.+)/compare/(.+)\.\.\.(.+)\z}, "--jq", ".status"]
+      compare(Regexp.last_match(1), Regexp.last_match(2), Regexp.last_match(3))
     in ["api", "-X", "PATCH", %r{\Arepos/(.+)\z}, *fields] then patch(Regexp.last_match(1), fields_hash(fields))
     in ["api", "--paginate", %r{\Arepos/(.+)/tags\?per_page=100\z}, "--jq", ".[].name"]
       list_tags(Regexp.last_match(1))
@@ -153,7 +181,7 @@ class FakeMachine
 
   def show(slug)
     repo = @repositories[slug]
-    repo ? done(JSON.generate(repo.except("branches", "tags", "issue_creation_policy", "private_vulnerability_reporting", "collaborators",
+    repo ? done(JSON.generate(repo.except("branches", "branch_shas", "tag_shas", "parents", "tags", "issue_creation_policy", "private_vulnerability_reporting", "collaborators",
                                  "invitations"))) : not_found
   end
 
@@ -208,6 +236,69 @@ class FakeMachine
 
   def show_branch(slug, name)
     @repositories[slug]&.fetch("branches")&.include?(name) ? done("{}") : not_found
+  end
+
+  def show_tag_commit(slug, tag)
+    repo = @repositories[slug]
+    repo && repo["tags"].include?(tag) ? done("#{tag_sha(tag, repo)}\n") : not_found
+  end
+
+  def create_ref(slug, body)
+    repo = @repositories[slug]
+    return not_found unless repo
+
+    name = body.fetch("ref").delete_prefix("refs/heads/")
+    return failed("gh: Reference already exists (HTTP 422)") if repo["branches"].include?(name)
+
+    repo["branches"] << name
+    repo["branch_shas"][name] = body.fetch("sha")
+    done(JSON.generate(ref: body["ref"], object: { sha: body["sha"] }))
+  end
+
+  # Moves a branch the way GitHub does: with force false, only to a commit that
+  # has the branch's commit as an ancestor.
+  def move_ref(slug, branch, body)
+    repo = @repositories[slug]
+    return not_found unless repo&.fetch("branches")&.include?(branch)
+
+    current = repo["branch_shas"][branch]
+    if body["force"] != true && !ancestors(repo, body.fetch("sha")).include?(current)
+      return failed("gh: Update is not a fast forward (HTTP 422)")
+    end
+
+    repo["branch_shas"][branch] = body.fetch("sha")
+    done(JSON.generate(ref: "refs/heads/#{branch}", object: { sha: body["sha"] }))
+  end
+
+  # GitHub's compare of BASE...HEAD, by commit or branch name: "identical",
+  # "ahead" (BASE is an ancestor of HEAD), "behind" (HEAD is an ancestor of
+  # BASE), or "diverged".
+  def compare(slug, base, head)
+    repo = @repositories[slug]
+    return not_found unless repo
+
+    base = repo["branch_shas"].fetch(base, base)
+    head = repo["branch_shas"].fetch(head, head)
+    status = if base == head then "identical"
+             elsif ancestors(repo, head).include?(base) then "ahead"
+             elsif ancestors(repo, base).include?(head) then "behind"
+             else "diverged"
+             end
+    done("#{status}\n")
+  end
+
+  # The commit and every commit behind it.
+  def ancestors(repo, sha)
+    seen = []
+    pending = [sha]
+    until pending.empty?
+      current = pending.pop
+      next if seen.include?(current)
+
+      seen << current
+      pending.concat(Array(repo["parents"][current]))
+    end
+    seen
   end
 
   def patch(slug, body)

@@ -303,7 +303,7 @@ class RepoSetupCliTest < Minitest::Test
   def test_from_1_0_0_on_stable_is_the_default_branch_when_it_exists
     @machine.with_repository(SLUG, "default_branch" => "trunk").with_tags(SLUG, "v0.9.0", "v1.0.0")
     @machine.branch(SLUG, "trunk")
-    @machine.branch(SLUG, "stable")
+    @machine.branch(SLUG, "stable", at_tag: "v1.0.0")
 
     run_cli
 
@@ -314,7 +314,7 @@ class RepoSetupCliTest < Minitest::Test
   def test_a_tag_without_the_v_counts_too
     @machine.with_repository(SLUG).with_tags(SLUG, "2.0.0")
     @machine.branch(SLUG, "trunk")
-    @machine.branch(SLUG, "stable")
+    @machine.branch(SLUG, "stable", at_tag: "2.0.0")
 
     run_cli
 
@@ -323,7 +323,7 @@ class RepoSetupCliTest < Minitest::Test
 
   def test_stable_that_is_already_the_default_is_reported_as_it_is
     @machine.with_repository(SLUG, "default_branch" => "stable").with_tags(SLUG, "v1.0.0")
-    @machine.branch(SLUG, "stable")
+    @machine.branch(SLUG, "stable", at_tag: "v1.0.0")
 
     run_cli
 
@@ -340,23 +340,146 @@ class RepoSetupCliTest < Minitest::Test
     assert_includes @out.string, "Already: the default branch is trunk"
   end
 
-  def test_from_1_0_0_on_a_repository_without_a_stable_branch_gets_a_to_do_and_no_change
-    @machine.with_repository(SLUG, "default_branch" => "trunk").with_tags(SLUG, "v1.0.0")
+  def test_from_1_0_0_on_a_repository_without_a_stable_branch_gets_one_at_the_newest_release_and_it_becomes_the_default
+    @machine.with_repository(SLUG, "default_branch" => "trunk")
+            .with_tags(SLUG, "v0.9.0", "v1.0.0", "v1.10.0", "v1.9.0", "v2.0.0-rc.1")
     @machine.branch(SLUG, "trunk")
 
     run_cli
 
-    assert_includes @out.string, "To do: The repository has the tag v1.0.0, so its default branch should be stable, " \
-                                 "but it has no stable branch. Nothing was changed; the default branch is trunk."
-    assert_equal "trunk", repo["default_branch"]
-    refute(@machine.writes.any? { |c| c.include?("PATCH") && c.join(" ").include?("default_branch") })
+    assert_equal "commit-of-v1.10.0", repo["branch_shas"]["stable"]
+    assert_equal "stable", repo["default_branch"]
+    assert_includes @out.string, "Changed: created the stable branch at v1.10.0 (commit-"
+    assert_includes @out.string, "Changed: made stable the default branch"
+    assert_includes @machine.writes, ["gh", "api", "-X", "POST", "repos/#{SLUG}/git/refs",
+                                      "-f", "ref=refs/heads/stable", "-f", "sha=commit-of-v1.10.0"]
+  end
+
+  def test_a_stable_branch_behind_the_newest_release_moves_forward_without_force
+    @machine.with_repository(SLUG, "default_branch" => "stable").with_tags(SLUG, "v1.0.0", "v1.1.0")
+            .with_tag_at(SLUG, "v1.0.0", "c1").with_tag_at(SLUG, "v1.1.0", "c3").with_parents(SLUG, "c2" => "c1", "c3" => "c2")
+    @machine.branch(SLUG, "stable", at: "c1")
+
+    run_cli
+
+    assert_equal "c3", repo["branch_shas"]["stable"]
+    assert_includes @out.string, "Changed: moved the stable branch forward to v1.1.0 (c3)"
+    assert_includes @out.string, "Already: the default branch is stable"
+    assert_includes @machine.writes, ["gh", "api", "-X", "PATCH", "repos/#{SLUG}/git/refs/heads/stable",
+                                      "-f", "sha=c3", "-F", "force=false"]
+  end
+
+  def test_a_trunk_default_with_a_stable_branch_behind_is_moved_forward_and_then_made_the_default
+    @machine.with_repository(SLUG, "default_branch" => "trunk").with_tags(SLUG, "v1.0.0", "v1.1.0")
+            .with_tag_at(SLUG, "v1.0.0", "c1").with_tag_at(SLUG, "v1.1.0", "c2").with_parents(SLUG, "c2" => "c1")
+    @machine.branch(SLUG, "trunk")
+    @machine.branch(SLUG, "stable", at: "c1")
+
+    run_cli
+
+    assert_equal "c2", repo["branch_shas"]["stable"]
+    assert_equal "stable", repo["default_branch"]
+  end
+
+  def test_a_stable_branch_at_the_newest_release_is_left_alone_and_a_second_run_changes_nothing
+    @machine.with_repository(SLUG, "default_branch" => "trunk").with_tags(SLUG, "v1.0.0")
+    @machine.branch(SLUG, "trunk")
+    run_cli
+    @machine.writes.clear
+    @out.truncate(0)
+
+    run_cli
+
+    assert_includes @out.string, "Already: the stable branch is at v1.0.0"
+    assert_includes @out.string, "Nothing to change."
+    assert_empty(@machine.writes.select { |c| c.join(" ").include?("git/refs") })
+  end
+
+  def test_a_stable_branch_ahead_of_the_newest_release_is_left_alone
+    @machine.with_repository(SLUG, "default_branch" => "stable").with_tags(SLUG, "v1.0.0")
+            .with_tag_at(SLUG, "v1.0.0", "c1").with_parents(SLUG, "c2" => "c1")
+    @machine.branch(SLUG, "stable", at: "c2")
+
+    run_cli
+
+    assert_equal "c2", repo["branch_shas"]["stable"]
+    assert_includes @out.string, "Already: the stable branch has the commit of v1.0.0"
+    refute_includes @out.string, "To do: The stable branch"
+  end
+
+  def test_a_stable_branch_that_diverged_from_the_newest_release_is_left_alone_with_a_to_do
+    @machine.with_repository(SLUG, "default_branch" => "stable").with_tags(SLUG, "v1.0.0")
+            .with_tag_at(SLUG, "v1.0.0", "c1").with_parents(SLUG, "c2" => "c0", "c1" => "c0")
+    @machine.branch(SLUG, "stable", at: "c2")
+
+    run_cli
+
+    assert_equal "c2", repo["branch_shas"]["stable"]
+    assert_includes @out.string, "To do: The stable branch and v1.0.0 each have commits the other lacks, so the stable " \
+                                 "branch was not moved. Check by hand whether stable should be at v1.0.0"
+    assert_empty(@machine.writes.select { |c| c.join(" ").include?("git/refs") })
+  end
+
+  def test_before_1_0_0_no_stable_branch_is_made
+    @machine.with_repository(SLUG, "default_branch" => "trunk").with_tags(SLUG, "v0.9.0")
+    @machine.branch(SLUG, "trunk")
+
+    run_cli
+
+    refute_includes repo["branches"], "stable"
+    assert_empty(@machine.writes.select { |c| c.join(" ").include?("git/refs") })
+  end
+
+  def test_a_dry_run_says_would_run_for_the_stable_branch_writes_and_sends_none
+    @machine.with_repository(SLUG, "default_branch" => "trunk").with_tags(SLUG, "v1.0.0")
+    @machine.branch(SLUG, "trunk")
+
+    run_cli("--dry-run")
+
+    assert_includes @out.string, "Would run: gh api -X POST repos/setdef/widget/git/refs -f ref\\=refs/heads/stable -f sha\\=commit-of-v1.0.0"
+    assert_includes @out.string, "Would change: created the stable branch at v1.0.0"
+    assert_includes @out.string, "Would change: made stable the default branch"
+    refute_includes repo["branches"], "stable"
+  end
+
+  def test_a_dry_run_says_would_run_for_moving_a_lagging_stable_branch
+    @machine.with_repository(SLUG, "default_branch" => "stable").with_tags(SLUG, "v1.0.0", "v1.1.0")
+            .with_tag_at(SLUG, "v1.0.0", "c1").with_tag_at(SLUG, "v1.1.0", "c2").with_parents(SLUG, "c2" => "c1")
+    @machine.branch(SLUG, "stable", at: "c1")
+
+    run_cli("--dry-run")
+
+    assert_includes @out.string, "Would run: gh api -X PATCH repos/setdef/widget/git/refs/heads/stable -f sha\\=c2 -F force\\=false"
+    assert_includes @out.string, "Would change: moved the stable branch forward to v1.1.0 (c2)"
+    assert_equal "c1", repo["branch_shas"]["stable"]
+  end
+
+  def test_when_github_refuses_to_create_stable_the_failure_says_what_to_do_by_hand
+    @machine.with_repository(SLUG, "default_branch" => "trunk").with_tags(SLUG, "v1.0.0")
+    @machine.branch(SLUG, "trunk")
+    @machine.fail_with(["gh", "api", "-X", "POST"], "gh: Resource not accessible (HTTP 403)")
+
+    assert_equal 1, run_cli
+    assert_includes @err.string, "Do this by hand: in a clone that has the tag, run " \
+                                 "git push origin 'v1.0.0^{commit}:refs/heads/stable'"
+  end
+
+  def test_when_github_refuses_to_move_stable_the_failure_says_what_to_do_by_hand
+    @machine.with_repository(SLUG, "default_branch" => "stable").with_tags(SLUG, "v1.0.0", "v1.1.0")
+            .with_tag_at(SLUG, "v1.0.0", "c1").with_tag_at(SLUG, "v1.1.0", "c2").with_parents(SLUG, "c2" => "c1")
+    @machine.branch(SLUG, "stable", at: "c1")
+    @machine.fail_with(["gh", "api", "-X", "PATCH", "repos/#{SLUG}/git/refs/heads/stable"], "gh: Validation Failed (HTTP 422)")
+
+    assert_equal 1, run_cli
+    assert_includes @err.string, "Do this by hand: in a clone that has the tag, run " \
+                                 "git push origin 'v1.1.0^{commit}:refs/heads/stable'"
   end
 
   def test_from_1_0_0_on_the_local_folder_is_not_checked_for_its_branch
     FileUtils.mkdir_p(File.join(folder, ".git"))
     @machine.with_remote(folder, "https://github.com/setdef/widget.git").with_local_branch(folder, "feature")
     @machine.with_repository(SLUG, "default_branch" => "stable").with_tags(SLUG, "v1.0.0")
-    @machine.branch(SLUG, "stable")
+    @machine.branch(SLUG, "stable", at_tag: "v1.0.0")
 
     run_cli
 

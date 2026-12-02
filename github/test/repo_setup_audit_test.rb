@@ -190,7 +190,7 @@ class RepoSetupAuditTest < Minitest::Test
     project("widget")
     tidy("widget")
     @machine.with_tags("setdef/widget", "v1.0.0")
-    @machine.branch("setdef/widget", "stable")
+    @machine.branch("setdef/widget", "stable", at_tag: "v1.0.0")
     @machine.repositories["setdef/widget"]["default_branch"] = "stable"
 
     assert_equal 0, run_audit
@@ -201,19 +201,45 @@ class RepoSetupAuditTest < Minitest::Test
     project("widget")
     tidy("widget")
     @machine.with_tags("setdef/widget", "v1.0.0")
-    @machine.branch("setdef/widget", "stable")
+    @machine.branch("setdef/widget", "stable", at_tag: "v1.0.0")
 
     assert_equal 1, run_audit
     assert_includes @out.string, "made stable the default branch"
   end
 
-  def test_from_1_0_0_on_a_repository_without_stable_is_drift_with_a_to_do
+  def test_from_1_0_0_on_a_repository_without_stable_is_drift_that_says_what_the_script_would_do
     project("widget")
     tidy("widget")
     @machine.with_tags("setdef/widget", "v1.0.0")
 
     assert_equal 1, run_audit
-    assert_includes @out.string, "To do: The repository has the tag v1.0.0, so its default branch should be stable"
+    assert_includes @out.string, "Would change: created the stable branch at v1.0.0"
+    assert_includes @out.string, "Would change: made stable the default branch"
+    assert_empty @machine.writes
+  end
+
+  def test_a_stable_branch_behind_the_newest_release_is_drift
+    project("widget")
+    tidy("widget")
+    @machine.repositories["setdef/widget"]["default_branch"] = "stable"
+    @machine.with_tags("setdef/widget", "v1.0.0", "v1.1.0").with_tag_at("setdef/widget", "v1.0.0", "c1")
+            .with_tag_at("setdef/widget", "v1.1.0", "c2").with_parents("setdef/widget", "c2" => "c1")
+    @machine.branch("setdef/widget", "stable", at: "c1")
+
+    assert_equal 1, run_audit
+    assert_includes @out.string, "Would change: moved the stable branch forward to v1.1.0 (c2)"
+    assert_empty @machine.writes
+  end
+
+  def test_a_stable_branch_that_diverged_from_the_newest_release_is_drift_with_a_to_do
+    project("widget")
+    tidy("widget")
+    @machine.repositories["setdef/widget"]["default_branch"] = "stable"
+    @machine.with_tag_at("setdef/widget", "v1.0.0", "c1").with_parents("setdef/widget", "c2" => "c0", "c1" => "c0")
+    @machine.branch("setdef/widget", "stable", at: "c2")
+
+    assert_equal 1, run_audit
+    assert_includes @out.string, "To do: The stable branch and v1.0.0 each have commits the other lacks"
   end
 
   def test_a_prerelease_tag_leaves_trunk_the_right_default_branch
@@ -228,7 +254,7 @@ class RepoSetupAuditTest < Minitest::Test
     project("widget")
     tidy("widget")
     @machine.with_tags("setdef/widget", "v1.0.0")
-    @machine.branch("setdef/widget", "stable")
+    @machine.branch("setdef/widget", "stable", at_tag: "v1.0.0")
     @machine.repositories["setdef/widget"]["default_branch"] = "stable"
     clone("widget", "feature")
 

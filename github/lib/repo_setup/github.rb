@@ -107,6 +107,30 @@ module RepoSetup
       !run(["api", "repos/#{name}/branches/#{branch}"], missing_ok: true).nil?
     end
 
+    # GET /repos/ORG/NAME/commits/tags/TAG: the SHA of the commit a tag points
+    # at. For an annotated tag, that is the commit the tag object points at.
+    def tag_commit(name, tag)
+      run(["api", "repos/#{name}/commits/tags/#{tag}", "--jq", ".sha"]).stdout.strip
+    end
+
+    # GET /repos/ORG/NAME/compare/BASE...HEAD: "identical", "ahead" (BASE is an
+    # ancestor of HEAD), "behind" (HEAD is an ancestor of BASE), or "diverged".
+    def comparison(name, base, head)
+      run(["api", "repos/#{name}/compare/#{base}...#{head}", "--jq", ".status"]).stdout.strip
+    end
+
+    # POST /repos/ORG/NAME/git/refs: a branch at the commit `sha`.
+    def create_branch(name, branch, sha)
+      run(["api", "-X", "POST", "repos/#{name}/git/refs", *fields(ref: "refs/heads/#{branch}", sha: sha)], write: true)
+    end
+
+    # PATCH /repos/ORG/NAME/git/refs/heads/BRANCH with `force` false, which
+    # GitHub answers only for a move that is a fast-forward.
+    def fast_forward_branch(name, branch, sha)
+      run(["api", "-X", "PATCH", "repos/#{name}/git/refs/heads/#{branch}", *fields(sha: sha, force: false)],
+          write: true)
+    end
+
     # "ALL" or "COLLABORATORS_ONLY". REST does not return it.
     def issue_creation_policy(name)
       graphql(READ_POLICY, { owner: name.owner, name: name.name }).dig("data", "repository", "issueCreationPolicy")

@@ -22,6 +22,10 @@ module RepoSetup
       release_tags.min_by { |tag| numbers(tag) }
     end
 
+    # The version tag of 1.0.0 or later with the highest version, or nil when
+    # there is none. `v1.10.0` is newer than `v1.9.0`.
+    def newest_release_tag = release_tags.max_by { |tag| numbers(tag) }
+
     def released? = !release_tag.nil?
 
     def default_branch = released? ? STABLE : TRUNK
