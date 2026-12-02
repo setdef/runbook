@@ -7,6 +7,7 @@ module ForumSetup
   # else, and `to_s` and `inspect` mask it, so printing a request never
   # prints the key.
   Request = Data.define(:verb, :url, :headers, :body) do
+    # What `to_s` and `inspect` print in place of the API key.
     MASK = "********"
 
     def path = URI(url).request_uri

@@ -18,8 +18,11 @@ module RepoSetup
   # audit, and turns what goes wrong into a message on `err` and an exit
   # status. Every command runs through a runner that sends no write.
   class AuditCli
+    # The exit status when nothing has drifted, and for `--help`.
     CLEAN = 0
+    # The exit status when something has drifted, and when a command failed.
     DRIFTED = 1
+    # The exit status when an option or a setting is wrong.
     USAGE = 2
 
     def initialize(argv, help:, default_config:, default_projects:, home: Dir.home, cwd: Dir.pwd, out: $stdout,

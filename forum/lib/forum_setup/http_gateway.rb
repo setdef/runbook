@@ -9,6 +9,7 @@ module ForumSetup
   # The port to the network: takes a Request, returns a Response. Every
   # request has a time limit.
   class HttpGateway
+    # How many seconds a request may take to connect, write, and read, each.
     TIMEOUT_SECONDS = 30
 
     def call(request)

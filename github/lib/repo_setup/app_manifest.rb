@@ -12,7 +12,9 @@ module RepoSetup
   AppManifest = Data.define(:org, :name) do
     # GitHub takes App names of up to 34 characters ("Registering a GitHub App").
     NAME_LIMIT = 34
+    # What an organization's name looks like: letters, digits, and hyphens.
     ORG_NAME = /\A[A-Za-z0-9-]+\z/
+    # The access the App gets: write to the repositories' contents and workflow files.
     PERMISSIONS = { contents: "write", workflows: "write" }.freeze
 
     def initialize(org:, name: "Cutter for #{org}")

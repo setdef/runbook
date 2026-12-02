@@ -19,8 +19,12 @@ module ForumSetup
   # `gateway` is the port to the forum, and `key_runner` the port that runs
   # the key command; both default to the real ones.
   class Cli
+    # The exit status of a run that did what was asked, and of `--help`.
     SUCCESS = 0
+    # The exit status when the forum or GitHub answered a request with an error,
+    # or with an answer the setup couldn't read.
     REQUEST_FAILED = 1
+    # The exit status when an option or a setting is wrong.
     USAGE = 2
 
     def initialize(argv, default_site:, help:, home: Dir.home, cwd: Dir.pwd,

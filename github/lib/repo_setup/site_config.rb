@@ -16,6 +16,7 @@ module RepoSetup
   # holds ORG/NAME for each repository the mapping does not list.
   # A role is one of GitHub's repository roles. A path starts with "/" or "~/".
   SiteConfig = Data.define(:forum_url, :collaborators, :local_folders, :local_root) do
+    # The roles GitHub gives a collaborator on a repository.
     ROLES = %w[pull triage push maintain admin].freeze
 
     def self.load(path)

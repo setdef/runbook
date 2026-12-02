@@ -9,6 +9,8 @@ module RepoSetup
   # the setting is, so such an account gets a "To do" line that says the
   # setting wasn't checked, which the audit prints without calling it drift.
   class ImmutableReleases
+    # The place in the web interface to turn immutable releases on, for a person to follow
+    # when the call that does it fails.
     STEP = "In the repository's Settings, under Releases, select \"Enable release immutability\"."
 
     def initialize(name:, github:, report:)

@@ -22,8 +22,11 @@ module RepoSetup
   # and turns what goes wrong into a message on `err` and an exit status.
   # `runner` is the port to the operating system and defaults to the real one.
   class Cli
+    # The exit status of a run that did what was asked, and of `--help`.
     SUCCESS = 0
+    # The exit status when a command or a GitHub call failed.
     COMMAND_FAILED = 1
+    # The exit status when an option or a setting is wrong.
     USAGE = 2
 
     def initialize(argv, help:, default_config:, home: Dir.home, cwd: Dir.pwd, out: $stdout,

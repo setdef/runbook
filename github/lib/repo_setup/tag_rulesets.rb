@@ -22,6 +22,7 @@ module RepoSetup
   class TagRulesets
     # The repository admin role, as a ruleset's bypass list names it.
     ADMIN_ROLE = [5, "RepositoryRole"].freeze
+    # The two rulesets every repository gets: "Release tags" and "Release 1.0.0".
     WANTED = [
       TagRuleset.new(name: "Release tags", tags: ["refs/tags/**/v*"], rules: %w[update deletion], bypass_actors: [],
                      purpose: "no one may update or delete a v* tag"),
@@ -29,6 +30,8 @@ module RepoSetup
                      bypass_actors: [ADMIN_ROLE],
                      purpose: "only the repository admin role may create, update, or delete v1.0.0")
     ].freeze
+    # The place in the web interface to make a ruleset, as a `format` string with the ruleset's
+    # `name` and `purpose`, for a person to follow when the call that does it fails.
     STEP = "In the repository's Settings, under Rules, Rulesets, make a tag ruleset named %<name>s under which " \
            "%<purpose>s."
 

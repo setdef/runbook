@@ -10,6 +10,7 @@ module ForumSetup
   # repository to a request with no key, so the answer is a clue and never a
   # reason to stop.
   class GithubRepository
+    # The address of GitHub's repositories, which a repository's ORG/NAME follows.
     API = "https://api.github.com/repos"
 
     # `project_file` is the project file's absolute path, for the command in the hint.

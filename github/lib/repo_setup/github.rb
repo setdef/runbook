@@ -24,7 +24,9 @@ module RepoSetup
   # field (`parseFields` in gh's pkg/cmd/api/fields.go), so an Array may hold
   # only one Hash that mixes Strings with other values.
   class Github
+    # The GraphQL mutation `update_settings` sends.
     UPDATE_REPOSITORY = "mutation($input: UpdateRepositoryInput!) { updateRepository(input: $input) { clientMutationId } }"
+    # The GraphQL query `issue_creation_policy` sends.
     READ_POLICY = "query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { issueCreationPolicy } }"
 
     def initialize(runner:, gh: ["gh"])

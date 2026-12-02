@@ -23,6 +23,8 @@ module ForumSetup
       end
     end
 
+    # The runner an ApiKey uses when the caller passes none: the one that
+    # `default_runner` builds, which runs the command on the caller's terminal.
     DEFAULT_RUNNER = default_runner
 
     def initialize(site, runner: DEFAULT_RUNNER)

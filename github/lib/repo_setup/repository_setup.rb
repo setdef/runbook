@@ -16,15 +16,22 @@ module RepoSetup
   # keeps its repositories in. Safe to run again: it creates only what is
   # missing, and sends only the settings that differ.
   class RepositorySetup
+    # The name of the trunk branch.
     TRUNK = LocalRepository::TRUNK
     # Each REST setting: what the report calls it, the verb that agrees with
     # that name, and the value setdef wants.
     REST_SETTINGS = { "has_wiki" => ["the wiki", "is", false], "has_projects" => ["Projects", "are", false] }.freeze
+    # The pull requests setting, as one REST_SETTINGS entry, for a project that
+    # takes its patches on the forum.
     PULL_REQUESTS = ["has_pull_requests", ["pull requests", "are", false]].freeze
     # GitHub makes the first branch pushed to an empty repository its default,
     # so the run after the push often finds nothing to change.
     DEFAULT_BRANCH_CHECK = "the run checks that #{TRUNK} is the default branch and sets it if not"
+    # The place in the web interface to change the default branch, as a `format` string
+    # with the `branch`, for a person to follow when the call that does it fails.
     DEFAULT_BRANCH_STEP = "In the repository's Settings, under \"Default branch\", switch to %<branch>s."
+    # The place in the web interface to limit who can open issues, as a `format` string
+    # with `discussions` as "on" or "off", for a person to follow when the call that does it fails.
     ISSUE_CREATION_STEP = "In the repository's Settings, under Features, set Issues to " \
                           "\"Creation allowed by: Collaborators only\", and turn Discussions %<discussions>s."
 

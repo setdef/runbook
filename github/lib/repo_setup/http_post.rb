@@ -12,8 +12,11 @@ module RepoSetup
     # whose path may hold a secret.
     class Failed < StandardError; end
 
+    # The answer to a POST: its HTTP `status` as an Integer, and its `body` as a String.
     Response = Data.define(:status, :body)
 
+    # How many seconds a request may take to connect, write, and read, each, unless the
+    # caller passes another.
     TIMEOUT_SECONDS = 30
 
     def initialize(timeout: TIMEOUT_SECONDS)

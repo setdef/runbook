@@ -14,6 +14,7 @@ module RepoSetup
   # asks who `gh` is signed in as only to leave that account out of the
   # collaborators it reports, and it refuses no account.
   class Audit
+    # What an audit found: the `lines` to print, and whether anything `drifted`.
     Result = Data.define(:lines, :drifted)
 
     def initialize(projects:, config:, runner:, home:, gh: ["gh"])

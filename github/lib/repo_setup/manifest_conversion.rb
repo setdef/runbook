@@ -13,8 +13,11 @@ module RepoSetup
   # request sends no token. The answer also holds the App's client secret
   # and webhook secret, which this class drops.
   class ManifestConversion
+    # The address of GitHub's conversion call, as a `format` string with the code in place of `%s`.
     URL = "https://api.github.com/app-manifests/%s/conversions"
+    # The headers every conversion request sends.
     HEADERS = { "Accept" => "application/vnd.github+json", "User-Agent" => "setdef-runbook" }.freeze
+    # The fields of GitHub's answer that the class keeps.
     FIELDS = %w[id slug name html_url pem].freeze
 
     # `http` is the port to the network (see HttpPost); `log` is where the

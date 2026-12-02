@@ -11,6 +11,8 @@ module RepoSetup
   class CollaboratorRoles
     # GitHub reports the roles pull and push as read and write.
     REPORTED_AS = { "pull" => "read", "push" => "write" }.freeze
+    # The line that follows a failed role change, as a `format` string with the account's
+    # `login` and the `role`, naming the place in the web interface to make the change.
     BY_HAND = "Do this by hand: in the repository's Settings, under Collaborators, give %<login>s the role %<role>s."
 
     def initialize(name:, github:, wanted:, report:)

@@ -9,8 +9,12 @@ module RepoSetup
   # `X.Y.Z`: 1.0.0 isn't cut until its release is, so `v1.0.0-beta.1` doesn't
   # count.
   class ReleaseLine
+    # The name of the branch the default branch is before 1.0.0.
     TRUNK = "trunk"
+    # The name of the branch the default branch is from 1.0.0 on.
     STABLE = "stable"
+    # A tag that is exactly a version: `vX.Y.Z` or `X.Y.Z`, with `major`, `minor`, and `patch`
+    # captured.
     VERSION = /\Av?(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)\z/
 
     def initialize(tags:)

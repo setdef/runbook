@@ -10,6 +10,7 @@ module RepoSetup
   # back. GitHub takes the manifest only as a form posted from a browser, so
   # the page has to exist as a file for the browser to open.
   class RegistrationPage
+    # The name of the page's file.
     FILE_NAME = "register_app.html"
 
     def initialize(manifest, state)

@@ -7,6 +7,7 @@ module RepoSetup
   # path of the script and of the project file, so that a person can run it
   # from any folder.
   module Scripts
+    # The repository's root folder, as an absolute path.
     ROOT = File.expand_path("../../..", __dir__)
 
     def self.command(script, project_file)

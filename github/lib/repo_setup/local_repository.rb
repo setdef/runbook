@@ -11,6 +11,7 @@ module RepoSetup
   # `branch_checked` is true. From 1.0.0 on, work happens on trunk and stable
   # points at the latest release, so no one branch is right for the folder.
   class LocalRepository
+    # The name of the branch a new folder starts on.
     TRUNK = "trunk"
 
     def initialize(runner:, path:, name:, report:, branch_checked: true)

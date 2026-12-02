@@ -13,6 +13,7 @@ module RepoSetup
   # follow from what the file declares, never from what exists now. `file` is
   # the file's absolute path, for the commands that name it.
   ProjectConfig = Data.define(:repository, :visibility, :description, :forum_slug, :file) do
+    # The values a project's `visibility` may have.
     VISIBILITIES = %w[public private].freeze
 
     def self.load(path)

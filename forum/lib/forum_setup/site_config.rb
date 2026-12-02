@@ -4,10 +4,11 @@ require "yaml"
 require_relative "config_error"
 
 module ForumSetup
-  # The forum: its URL, the user who made the API key, where to get the
-  # key, and the pattern of a category's incoming address.
+  # What a 1Password secret reference starts with.
   OP_PREFIX = "op://"
 
+  # The forum: its URL, the user who made the API key, where to get the
+  # key, and the pattern of a category's incoming address.
   SiteConfig = Data.define(:url, :api_user, :key_command, :key_file, :address_pattern) do
     def self.load(path)
       data = YAML.safe_load_file(path)

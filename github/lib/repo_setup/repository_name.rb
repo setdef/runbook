@@ -5,6 +5,8 @@ require_relative "usage_error"
 module RepoSetup
   # A repository's name as GitHub writes it, ORG/NAME.
   RepositoryName = Data.define(:owner, :name) do
+    # What the owner or the name of a repository looks like: letters, digits, dots,
+    # underscores, and hyphens.
     PART = /[A-Za-z0-9._-]+/
 
     def self.parse(text)
@@ -14,6 +16,8 @@ module RepoSetup
       new(owner: match[1], name: match[2])
     end
 
+    # A GitHub address in any of the three forms Git accepts for it, with the owner and
+    # the name captured.
     REMOTE = %r{\A(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)(#{PART})/(#{PART})\z}io
 
     def to_s = "#{owner}/#{name}"
