@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "fake_http"
 
 class ManifestConversionTest < Minitest::Test
   CODE = "a180b1a3d263c81bc6441d7b990bae27d4c10679"
@@ -9,31 +10,13 @@ class ManifestConversionTest < Minitest::Test
              "html_url" => "https://github.com/apps/cutter-for-setdef", "pem" => PEM,
              "client_id" => "Iv1.x", "client_secret" => "CLIENT-SECRET", "webhook_secret" => "WEBHOOK-SECRET" }.freeze
 
-  # Answers every request with `response`, or raises `error`, and keeps the requests.
-  class FakeHttp
-    attr_reader :requests
-
-    def initialize(response: nil, error: nil)
-      @response = response
-      @error = error
-      @requests = []
-    end
-
-    def call(uri, headers)
-      @requests << [uri, headers]
-      raise @error if @error
-
-      @response
-    end
-  end
-
   def setup
     @log = StringIO.new
   end
 
   def convert(http) = RepoSetup::ManifestConversion.new(http: http, log: @log).call(CODE)
 
-  def answer(status, body) = FakeHttp.new(response: RepoSetup::HttpPost::Response.new(status: status, body: body))
+  def answer(status, body) = FakeHttp.answering(status, body)
 
   def test_posts_the_code_to_github_with_no_credential
     http = answer(201, JSON.generate(ANSWER))
