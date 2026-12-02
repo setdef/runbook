@@ -44,7 +44,7 @@ module RepoSetup
     end
 
     def bring_forward(tag, sha)
-      case @github.comparison(@name, BRANCH, sha)
+      case @github.comparison(@name, "refs/heads/#{BRANCH}", sha)
       when "identical" then @report.unchanged("the #{BRANCH} branch is at #{tag}")
       when "behind" then @report.unchanged("the #{BRANCH} branch has the commit of #{tag}")
       when "ahead" then move_forward(tag, sha)
