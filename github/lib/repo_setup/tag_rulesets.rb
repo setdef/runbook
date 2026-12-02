@@ -9,6 +9,9 @@ module RepoSetup
   # creates every release tag but one, so anyone may create a v* tag, and no
   # one may update or delete one. Version 1.0.0 is the release a person makes,
   # so only the repository admin role may create, update, or delete v1.0.0.
+  # A repository that holds several packages tags each one with a prefix, such
+  # as ferro-url/v1.0.0, so each pattern allows any number of directories,
+  # none included, before the version.
   #
   # The setup finds its two rulesets by name. It creates one that is missing
   # and replaces one that differs, and it never changes or deletes a ruleset
@@ -18,9 +21,9 @@ module RepoSetup
     # The repository admin role, as a ruleset's bypass list names it.
     ADMIN_ROLE = [5, "RepositoryRole"].freeze
     WANTED = [
-      TagRuleset.new(name: "Release tags", tags: ["refs/tags/v*"], rules: %w[update deletion], bypass_actors: [],
+      TagRuleset.new(name: "Release tags", tags: ["refs/tags/**/v*"], rules: %w[update deletion], bypass_actors: [],
                      purpose: "no one may update or delete a v* tag"),
-      TagRuleset.new(name: "Release 1.0.0", tags: ["refs/tags/v1.0.0"], rules: %w[creation update deletion],
+      TagRuleset.new(name: "Release 1.0.0", tags: ["refs/tags/**/v1.0.0"], rules: %w[creation update deletion],
                      bypass_actors: [ADMIN_ROLE],
                      purpose: "only the repository admin role may create, update, or delete v1.0.0")
     ].freeze

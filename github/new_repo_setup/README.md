@@ -76,8 +76,8 @@ The examples set up a public repository, `setdef/widget`, with its clone in `~/c
    Would run: gh api graphql -f query\=mutation\(\$input:\ UpdateRepositoryInput\!\)\ \{\ updateRepository\(input:\ \$input\)\ \{\ clientMutationId\ \}\ \} -f input\[repositoryId\]\=REPOSITORY_ID -f input\[issueCreationPolicy\]\=COLLABORATORS_ONLY -F input\[hasDiscussionsEnabled\]\=false
    Would run: gh api -X PUT repos/setdef/widget/private-vulnerability-reporting
    Would run: gh api -X PUT repos/setdef/widget/immutable-releases
-   Would run: gh api -X POST repos/setdef/widget/rulesets -f name\=Release\ tags -f target\=tag -f enforcement\=active -f conditions\[ref_name\]\[include\]\[\]\=refs/tags/v\* -f conditions\[ref_name\]\[exclude\]\[\] -f rules\[\]\[type\]\=update -f rules\[\]\[type\]\=deletion -f bypass_actors\[\]
-   Would run: gh api -X POST repos/setdef/widget/rulesets -f name\=Release\ 1.0.0 -f target\=tag -f enforcement\=active -f conditions\[ref_name\]\[include\]\[\]\=refs/tags/v1.0.0 -f conditions\[ref_name\]\[exclude\]\[\] -f rules\[\]\[type\]\=creation -f rules\[\]\[type\]\=update -f rules\[\]\[type\]\=deletion -F bypass_actors\[\]\[actor_id\]\=5 -f bypass_actors\[\]\[actor_type\]\=RepositoryRole -f bypass_actors\[\]\[bypass_mode\]\=always
+   Would run: gh api -X POST repos/setdef/widget/rulesets -f name\=Release\ tags -f target\=tag -f enforcement\=active -f conditions\[ref_name\]\[include\]\[\]\=refs/tags/\*\*/v\* -f conditions\[ref_name\]\[exclude\]\[\] -f rules\[\]\[type\]\=update -f rules\[\]\[type\]\=deletion -f bypass_actors\[\]
+   Would run: gh api -X POST repos/setdef/widget/rulesets -f name\=Release\ 1.0.0 -f target\=tag -f enforcement\=active -f conditions\[ref_name\]\[include\]\[\]\=refs/tags/\*\*/v1.0.0 -f conditions\[ref_name\]\[exclude\]\[\] -f rules\[\]\[type\]\=creation -f rules\[\]\[type\]\=update -f rules\[\]\[type\]\=deletion -F bypass_actors\[\]\[actor_id\]\=5 -f bypass_actors\[\]\[actor_type\]\=RepositoryRole -f bypass_actors\[\]\[bypass_mode\]\=always
    Would run: gh api -X PUT repos/setdef/widget/collaborators/widget-bot -f permission\=maintain
    Would run: git init -b trunk /Users/you/code/setdef/widget
    Would run: git -C /Users/you/code/setdef/widget remote add origin git@github.com:setdef/widget.git
@@ -329,10 +329,10 @@ GitHub keeps release tags in place through two tag rulesets. setdef/Cutter's rel
 
 | Name | Tags | Rules | Who may bypass it |
 | --- | --- | --- | --- |
-| `Release tags` | `refs/tags/v*` | `update`, `deletion` | no one |
-| `Release 1.0.0` | `refs/tags/v1.0.0` | `creation`, `update`, `deletion` | the repository admin role |
+| `Release tags` | `refs/tags/**/v*` | `update`, `deletion` | no one |
+| `Release 1.0.0` | `refs/tags/**/v1.0.0` | `creation`, `update`, `deletion` | the repository admin role |
 
-Under a ruleset with the rule `creation`, `update`, or `deletion`, GitHub lets only the actors who may bypass the ruleset create, update, or delete a matching tag ([Available rules for rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets)). GitHub matches a tag pattern with `File.fnmatch` and `File::FNM_PATHNAME`, so `v*` matches `v1.2.0` and not `v1/2` ([Using `fnmatch` syntax](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository#using-fnmatch-syntax)). When several rulesets target one tag, GitHub applies the rules of all of them ([About rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)), so `v1.0.0` falls under both.
+Under a ruleset with the rule `creation`, `update`, or `deletion`, GitHub lets only the actors who may bypass the ruleset create, update, or delete a matching tag ([Available rules for rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets)). GitHub matches a tag pattern with `File.fnmatch` and `File::FNM_PATHNAME`, so `*` doesn't match a `/` ([Using `fnmatch` syntax](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository#using-fnmatch-syntax)). A repository that holds several packages tags each one with a prefix, such as `ferro-url/v1.2.0`, so each pattern has `**/` before the version: with `File::FNM_PATHNAME`, `**/` matches any number of directories, none included ([`File.fnmatch`](https://docs.ruby-lang.org/en/master/File.html#method-c-fnmatch)). `refs/tags/**/v*` matches `refs/tags/v1.2.0`, `refs/tags/ferro-url/v1.2.0`, and `refs/tags/a/b/v1.2.0`, and no tag whose last part doesn't begin with `v`. `refs/tags/**/v1.0.0` matches `refs/tags/v1.0.0` and `refs/tags/invoice/v1.0.0`, and not `v1.0.0-rc.1` or `invoice/v1.0.0.1`. The patterns name no package, so no project needs a list of its packages. When several rulesets target one tag, GitHub applies the rules of all of them ([About rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)), so `v1.0.0` falls under both.
 
 <!--
 SPDX-SnippetBegin
@@ -345,13 +345,13 @@ gh api repos/setdef/widget/rulesets/RULESET_ID
 
 gh api -X POST repos/setdef/widget/rulesets \
   -f 'name=Release tags' -f target=tag -f enforcement=active \
-  -f 'conditions[ref_name][include][]=refs/tags/v*' -f 'conditions[ref_name][exclude][]' \
+  -f 'conditions[ref_name][include][]=refs/tags/**/v*' -f 'conditions[ref_name][exclude][]' \
   -f 'rules[][type]=update' -f 'rules[][type]=deletion' \
   -f 'bypass_actors[]'
 
 gh api -X POST repos/setdef/widget/rulesets \
   -f 'name=Release 1.0.0' -f target=tag -f enforcement=active \
-  -f 'conditions[ref_name][include][]=refs/tags/v1.0.0' -f 'conditions[ref_name][exclude][]' \
+  -f 'conditions[ref_name][include][]=refs/tags/**/v1.0.0' -f 'conditions[ref_name][exclude][]' \
   -f 'rules[][type]=creation' -f 'rules[][type]=update' -f 'rules[][type]=deletion' \
   -F 'bypass_actors[][actor_id]=5' -f 'bypass_actors[][actor_type]=RepositoryRole' \
   -f 'bypass_actors[][bypass_mode]=always'

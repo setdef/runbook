@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `github/new_repo_setup/new_repo_setup.rb`: turns on immutable releases for every repository, so nobody can change a published release's assets or move its tag. For an account that isn't an admin of the repository, which GitHub won't tell whether the setting is on, it says under "To do" that the setting wasn't checked.
 - `github/audit/audit.rb`: reports immutable releases that are off as drift, and says under "To do" when the account may not read the setting.
-- `github/new_repo_setup/new_repo_setup.rb`: gives every repository two tag rulesets. Under "Release tags", no one may update or delete a `v*` tag, and Cutter's release workflow may still create one. Under "Release 1.0.0", only the repository admin role may create, update, or delete `v1.0.0`. It creates a missing one, replaces one that differs, and changes no ruleset under another name.
+- `github/new_repo_setup/new_repo_setup.rb`: gives every repository two tag rulesets. Under "Release tags", no one may update or delete a `v*` tag, and Cutter's release workflow may still create one. Under "Release 1.0.0", only the repository admin role may create, update, or delete `v1.0.0`. Both rulesets also cover a tag with a package prefix, such as `ferro-url/v1.0.0`, in a repository that holds several packages. It creates a missing one, replaces one that differs, and changes no ruleset under another name.
 - `github/audit/audit.rb`: reports a missing or differing tag ruleset as drift.
 
 ### Changed

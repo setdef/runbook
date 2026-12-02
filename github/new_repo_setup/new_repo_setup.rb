@@ -49,7 +49,8 @@
 #        (/repos/ORG/NAME/rulesets): "Release tags", under which no one
 #        may update or delete a v* tag, and "Release 1.0.0", under which
 #        only the repository admin role may create, update, or delete
-#        v1.0.0. It finds them by name: it creates one that is missing,
+#        v1.0.0, with or without a package prefix such as ferro-url/.
+#        It finds them by name: it creates one that is missing,
 #        replaces one that differs, and leaves every other ruleset
 #        alone, saying under "To do" when one with either name does not
 #        target tags, and when another ruleset targets tags.

@@ -1145,7 +1145,7 @@ class RepoSetupCliTest < Minitest::Test
 
     assert_includes @machine.writes, [
       *RULESET_CREATE, "-f", "name=Release 1.0.0", "-f", "target=tag", "-f", "enforcement=active",
-      "-f", "conditions[ref_name][include][]=refs/tags/v1.0.0", "-f", "conditions[ref_name][exclude][]",
+      "-f", "conditions[ref_name][include][]=refs/tags/**/v1.0.0", "-f", "conditions[ref_name][exclude][]",
       "-f", "rules[][type]=creation", "-f", "rules[][type]=update", "-f", "rules[][type]=deletion",
       "-F", "bypass_actors[][actor_id]=5", "-f", "bypass_actors[][actor_type]=RepositoryRole",
       "-f", "bypass_actors[][bypass_mode]=always"
@@ -1174,6 +1174,19 @@ class RepoSetupCliTest < Minitest::Test
     assert_includes @machine.writes.map { |c| c.first(5) }, ["gh", "api", "-X", "PUT", "repos/setdef/widget/rulesets/#{id}"]
     assert_equal wanted_rulesets, rulesets_on_github
     assert_includes @out.string, "Changed: updated the ruleset \"Release tags\": no one may update or delete a v* tag"
+  end
+
+  def test_rulesets_that_match_only_unprefixed_tags_are_updated_to_match_prefixed_tags_too
+    @machine.with_repository(SLUG)
+    [["refs/tags/v*"], ["refs/tags/v1.0.0"]].zip(TAG_RULESETS).each do |old, ruleset|
+      @machine.with_ruleset(SLUG, ruleset.merge("conditions" => { "ref_name" => { "include" => old, "exclude" => [] } }))
+    end
+
+    assert_equal 0, run_cli
+
+    assert_equal wanted_rulesets, rulesets_on_github
+    assert_includes @out.string, "Changed: updated the ruleset \"Release tags\""
+    assert_includes @out.string, "Changed: updated the ruleset \"Release 1.0.0\""
   end
 
   def test_each_difference_in_a_ruleset_is_updated

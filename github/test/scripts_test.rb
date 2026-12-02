@@ -25,9 +25,9 @@ class GithubScriptsTest < Minitest::Test
       "api repos/setdef/widget/rulesets?includes_parents=false&per_page=100")
         echo '[{"id":1,"name":"Release tags","target":"tag"},{"id":2,"name":"Release 1.0.0","target":"tag"}]' ;;
       "api repos/setdef/widget/rulesets/1")
-        echo '{"name":"Release tags","target":"tag","enforcement":"active","conditions":{"ref_name":{"include":["refs/tags/v*"],"exclude":[]}},"rules":[{"type":"update"},{"type":"deletion"}],"bypass_actors":[]}' ;;
+        echo '{"name":"Release tags","target":"tag","enforcement":"active","conditions":{"ref_name":{"include":["refs/tags/**/v*"],"exclude":[]}},"rules":[{"type":"update"},{"type":"deletion"}],"bypass_actors":[]}' ;;
       "api repos/setdef/widget/rulesets/2")
-        echo '{"name":"Release 1.0.0","target":"tag","enforcement":"active","conditions":{"ref_name":{"include":["refs/tags/v1.0.0"],"exclude":[]}},"rules":[{"type":"creation"},{"type":"update"},{"type":"deletion"}],"bypass_actors":[{"actor_id":5,"actor_type":"RepositoryRole","bypass_mode":"always"}]}' ;;
+        echo '{"name":"Release 1.0.0","target":"tag","enforcement":"active","conditions":{"ref_name":{"include":["refs/tags/**/v1.0.0"],"exclude":[]}},"rules":[{"type":"creation"},{"type":"update"},{"type":"deletion"}],"bypass_actors":[{"actor_id":5,"actor_type":"RepositoryRole","bypass_mode":"always"}]}' ;;
       "api graphql "*) echo '{"data":{"repository":{"issueCreationPolicy":"COLLABORATORS_ONLY"}}}' ;;
       "api repos/setdef/widget/invitations?per_page=100" | "api repos/setdef/widget/collaborators?affiliation=direct&per_page=100") echo '[]' ;;
       "api repos/setdef/widget/collaborators/some-account/permission") echo '{"role_name":"maintain"}' ;;
