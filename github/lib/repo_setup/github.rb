@@ -211,13 +211,13 @@ module RepoSetup
       end
     end
 
-    # `missing` is what a 404 answers when `missing_ok` is set.
     def array_fields(items, name)
       return ["-f", name] if items.empty?
 
       items.flat_map { |item| item.is_a?(Hash) ? fields(item, name) : fields({ name => item }) }
     end
 
+    # `missing` is what a 404 answers when `missing_ok` is set.
     def run(args, write: false, missing_ok: false, missing: nil, forbidden_ok: false)
       argv = [*@gh, *args]
       result = @runner.call(argv, write: write)
