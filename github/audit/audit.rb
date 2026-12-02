@@ -24,6 +24,10 @@
 #     - private vulnerability reporting that is off for a public
 #       repository. When GitHub does not let the account read it, the
 #       audit says so under "To do" and does not call it drift.
+#     - immutable releases that are off. Only an admin of the
+#       repository can read the setting, so for any other account the
+#       audit says under "To do" that it was not checked, and does not
+#       call it drift.
 #     - a default branch that is not trunk: when the repository has a
 #       trunk branch, the change the setup would make, and when it has
 #       none, a "To do" line that says to push trunk

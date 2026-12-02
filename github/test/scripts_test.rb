@@ -18,9 +18,10 @@ class GithubScriptsTest < Minitest::Test
     case "$*" in
       "api user --jq .login") echo some-person ;;
       "api repos/setdef/widget")
-        echo '{"node_id":"N","private":false,"default_branch":"trunk","has_wiki":false,"has_projects":false,"has_discussions":true}' ;;
+        echo '{"node_id":"N","private":false,"default_branch":"trunk","has_wiki":false,"has_projects":false,"has_discussions":true,"permissions":{"admin":true}}' ;;
       "api --paginate repos/setdef/widget/tags?per_page=100 --jq .[].name") ;;
       "api repos/setdef/widget/private-vulnerability-reporting") echo '{"enabled":true}' ;;
+      "api repos/setdef/widget/immutable-releases") echo '{"enabled":true,"enforced_by_owner":false}' ;;
       "api graphql "*) echo '{"data":{"repository":{"issueCreationPolicy":"COLLABORATORS_ONLY"}}}' ;;
       "api repos/setdef/widget/invitations?per_page=100" | "api repos/setdef/widget/collaborators?affiliation=direct&per_page=100") echo '[]' ;;
       "api repos/setdef/widget/collaborators/some-account/permission") echo '{"role_name":"maintain"}' ;;

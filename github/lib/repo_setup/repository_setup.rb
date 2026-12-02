@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "shellwords"
+require_relative "immutable_releases"
 require_relative "local_repository"
 require_relative "private_vulnerability_reporting"
 require_relative "release_line"
@@ -63,6 +64,7 @@ module RepoSetup
       apply_rest_settings(repo)
       apply_graphql_settings(repo)
       reporting.call(repo)
+      ImmutableReleases.new(name: @name, github: @github, report: @report).call(repo)
       set_default_branch(repo)
       @roles.call
     end

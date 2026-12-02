@@ -6,7 +6,7 @@ Setting a repository up once doesn't keep it set up. Anyone with admin access ca
 
 ## Before you start
 
-- The GitHub CLI, `gh`, signed in to an account that can read each repository's settings and collaborators. The audit refuses no account, since it never creates a repository, so a read-only automation account works. Only an account with admin rights sees open invitations, though (see [What it checks](#what-it-checks)).
+- The GitHub CLI, `gh`, signed in to an account that can read each repository's settings and collaborators. The audit refuses no account, since it never creates a repository, so a read-only automation account works. Only an account with admin rights sees open invitations and immutable releases, though (see [What it checks](#what-it-checks)).
 - Ruby 3.2 or later. The script uses only Ruby's standard library.
 - The site file, `github/github.yml`, and one project file per repository in `projects/`, as [Setting up a new repository](../new_repo_setup/README.md#the-files) describes them.
 
@@ -91,7 +91,8 @@ The audit runs the new-repository script's comparison, through a runner that sen
 - with a `forum` part in the project file, pull requests and Discussions are off, and without one, Discussions are on (pull requests that are on, in a project without a `forum` part, are no drift);
 - only collaborators can open issues;
 - a public repository has private vulnerability reporting on. When GitHub doesn't let the account read the setting, the audit prints a "To do" reminder that it wasn't checked, and counts nothing as drift. A private repository isn't asked;
-- the default branch is `trunk` before 1.0.0 and `stable` from 1.0.0 on, judged by the repository's tags ([why](../new_repo_setup/README.md#6-check-the-default-branch-and-the-stable-branch)). When there is no `trunk` branch, the line says to push one;
+- immutable releases are on. Only an admin of the repository can read the setting, so for any other account the audit prints a "To do" reminder that it wasn't checked, and counts nothing as drift ([why](../new_repo_setup/README.md#6-protect-published-releases));
+- the default branch is `trunk` before 1.0.0 and `stable` from 1.0.0 on, judged by the repository's tags ([why](../new_repo_setup/README.md#7-check-the-default-branch-and-the-stable-branch)). When there is no `trunk` branch, the line says to push one;
 - from 1.0.0 on, `stable` is at the commit of the newest release tag, the tag with the highest version. A repository with no `stable` branch, or with one behind that commit, is drift, and the line says what the script would do: create the branch, or fast-forward it. A `stable` branch that is at that commit or past it is no drift. One that has diverged from it, for example after a release branch, is drift with a "To do" line that says to check by hand and, when the default branch isn't `stable`, says it was not changed;
 - each account in `github.yml` has its listed role, and no one else holds a role on the repository itself. The account that runs the audit isn't reported. The audit reads one page of up to 100 direct collaborators;
 - the clone that `github.yml` lists for the repository, under `local_folders` or `local_root`, is on the branch `trunk`, when the folder exists on this computer, is a Git repository, and the repository has no tag of 1.0.0 or later.

@@ -39,7 +39,14 @@
 #        it. It leaves a private repository alone and says nothing. When
 #        GitHub does not let the account read the setting, it says so
 #        under "To do" and changes nothing.
-#     6. Checks that trunk is the default branch, and makes it the
+#     6. Turns on immutable releases where they are off (GET, then PUT,
+#        on /repos/ORG/NAME/immutable-releases), so that nobody can
+#        change a published release's assets or move its tag. GitHub
+#        answers "not found" to an account that is not an admin of the
+#        repository whatever the setting is, so for such an account it
+#        says under "To do" that the setting was not checked, and
+#        changes nothing.
+#     7. Checks that trunk is the default branch, and makes it the
 #        default when the repository has a trunk branch and another
 #        default. GitHub usually makes the first branch pushed to an
 #        empty repository its default, so after the first push the run
@@ -48,16 +55,16 @@
 #        it again. When the local folder has no commit on trunk either,
 #        it says to make the first commit before the push, and gives the
 #        commands.
-#     7. Sets the role of each collaborator that github.yml lists
+#     8. Sets the role of each collaborator that github.yml lists
 #        (PUT /repos/ORG/NAME/collaborators/LOGIN), only where it
 #        differs. It reports anyone else with a role under "To do", and
 #        removes no one.
-#     8. When the file has a forum part and github.yml has a forum_url,
+#     9. When the file has a forum part and github.yml has a forum_url,
 #        asks the forum for the category (GET /c/SLUG/show.json), and
 #        reports under "To do" when the forum answers anything but 200
 #        or gives no answer. The script sets nothing from the answer,
 #        and the check fails nothing.
-#     9. Runs git init -b trunk in the local folder when the folder is
+#    10. Runs git init -b trunk in the local folder when the folder is
 #        not a Git repository, then adds origin, the repository's SSH
 #        address (git@github.com:ORG/NAME.git). An origin that names the
 #        same repository in any form (https://github.com/ORG/NAME,

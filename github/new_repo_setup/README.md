@@ -1,6 +1,6 @@
 # Setting up a new repository
 
-Give each new setdef repository the same settings, on GitHub and on your computer: no wiki, no Projects, issues that only collaborators can open, private vulnerability reporting for a public repository, `trunk` as the default branch before 1.0.0 and `stable` from then on, the same collaborators in the same roles, and a local clone whose `origin` is the repository. Two more settings follow from whether the project takes patches and questions on the forum: pull requests and Discussions. Made by hand, each of these is a change someone can forget, and you find a forgotten one only later, such as when someone outside the project opens an issue. `github/new_repo_setup/new_repo_setup.rb` makes every change, the same way on every run, and [What the script does](#what-the-script-does) shows each one as a command, with the reasons behind it, for doing it by hand or for seeing what the script changes.
+Give each new setdef repository the same settings, on GitHub and on your computer: no wiki, no Projects, issues that only collaborators can open, private vulnerability reporting for a public repository, immutable releases, `trunk` as the default branch before 1.0.0 and `stable` from then on, the same collaborators in the same roles, and a local clone whose `origin` is the repository. Two more settings follow from whether the project takes patches and questions on the forum: pull requests and Discussions. Made by hand, each of these is a change someone can forget, and you find a forgotten one only later, such as when someone outside the project opens an issue. `github/new_repo_setup/new_repo_setup.rb` makes every change, the same way on every run, and [What the script does](#what-the-script-does) shows each one as a command, with the reasons behind it, for doing it by hand or for seeing what the script changes.
 
 The examples set up a public repository, `setdef/widget`, with its clone in `~/code/setdef/widget`. Run every command from the root of this repository.
 
@@ -106,7 +106,7 @@ The examples set up a public repository, `setdef/widget`, with its clone in `~/c
 
    Before each command that changes something, the script prints it on standard error after "About to run". On standard output it prints the report: "Already" for each setting that is right, "Changed" for each change, "Nothing to change." when there is none, and "To do" for each thing it leaves to you.
 
-   It exits with status 0 when the repository is set up. It exits with 1 when a command fails, or when the clone's `origin` points at another repository, which it leaves alone. When step 4, 5, 6, or 7 of [What the script does](#what-the-script-does) fails, the script also prints the place in Settings to do it by hand. It exits with 2, and changes nothing, for bad usage, a bad site or project file, no folder for the clone, or `gh` signed in as an account that `github.yml` lists with a role below `admin`.
+   It exits with status 0 when the repository is set up. It exits with 1 when a command fails, or when the clone's `origin` points at another repository, which it leaves alone. When step 4, 5, 6, 7, or 8 of [What the script does](#what-the-script-does) fails, the script also prints the place in Settings to do it by hand. It exits with 2, and changes nothing, for bad usage, a bad site or project file, no folder for the clone, or `gh` signed in as an account that `github.yml` lists with a role below `admin`.
 
 5. Make the first commit in `~/code/setdef/widget`, with the repository's license and README, then push `trunk`. `git push` has nothing to push until there is a commit. Before the commit, run `git status` and check that it lists no file that mustn't be public. Private files that a project keeps beside its code belong in `.git/info/exclude`, which Git reads like `.gitignore` but which no commit carries.
 
@@ -123,7 +123,7 @@ The examples set up a public repository, `setdef/widget`, with its clone in `~/c
    ```
    <!-- SPDX-SnippetEnd -->
 
-6. Run the script again. A new repository has no branches, so the first run couldn't check the default branch. Now that `trunk` exists, the script checks that it is the default branch, and makes it the default if it isn't. (For a repository with a tag of 1.0.0 or later, the script brings `stable` to the newest release and checks it instead; see [step 6](#6-check-the-default-branch-and-the-stable-branch).) GitHub says the first branch in a repository is its default branch ([About the default branch](https://docs.github.com/en/pull-requests/reference/branches#about-the-default-branch)), so after your first push the report usually says "Already: the default branch is trunk" and "Nothing to change." That run confirms the state; it changes something only when the default branch is another branch, such as one that GitHub made the default before you pushed `trunk`.
+6. Run the script again. A new repository has no branches, so the first run couldn't check the default branch. Now that `trunk` exists, the script checks that it is the default branch, and makes it the default if it isn't. (For a repository with a tag of 1.0.0 or later, the script brings `stable` to the newest release and checks it instead; see [step 7](#7-check-the-default-branch-and-the-stable-branch).) GitHub says the first branch in a repository is its default branch ([About the default branch](https://docs.github.com/en/pull-requests/reference/branches#about-the-default-branch)), so after your first push the report usually says "Already: the default branch is trunk" and "Nothing to change." That run confirms the state; it changes something only when the default branch is another branch, such as one that GitHub made the default before you pushed `trunk`.
 
 The script can run again at any time. It creates only what is missing, and sends only the settings and roles that differ, so on an existing repository it creates nothing and applies the settings. An existing repository keeps its visibility: when that differs from the project file, the report says so under "To do" and the script leaves it, since making a repository public is hard to undo.
 
@@ -299,7 +299,27 @@ These are "Check if private vulnerability reporting is enabled for a repository"
 
 The script sends the `PUT` only when the answer is `enabled: false`. When GitHub answers `403` to the first call, the account may not read the setting, so the script prints a "To do" line that says it wasn't checked, and sends nothing. The audit prints the same line and doesn't count it as drift. In a dry run for a repository that doesn't exist yet, the script reads nothing, and prints the `PUT` it would send. When the `PUT` fails, the script prints the place in the web interface: Settings, then Advanced Security, then "Private vulnerability reporting".
 
-#### 6. Check the default branch and the stable branch
+#### 6. Protect published releases
+
+Every setdef repository has immutable releases on. Once a release is published, GitHub keeps its assets as they were, and keeps its tag on the same commit for as long as the release exists. Without the setting, anyone with a token that may write the repository's contents can replace a published release's assets ([Immutable releases](https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/immutable-releases)).
+
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
+```zsh
+gh api repos/setdef/widget/immutable-releases
+
+gh api -X PUT repos/setdef/widget/immutable-releases
+```
+<!-- SPDX-SnippetEnd -->
+
+These are "Check if immutable releases are enabled for a repository" and "Enable immutable releases" in [REST API endpoints for repositories](https://docs.github.com/en/rest/repos/repos#check-if-immutable-releases-are-enabled-for-a-repository). The first answers `200` with `{"enabled": true, "enforced_by_owner": false}` when the setting is on, and `404` when it is off, and it needs admin read access. The second needs admin access, and answers `204`. GitHub locks only the releases published after the setting is on ([Preventing changes to your releases](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/establish-provenance-and-integrity/prevent-release-changes)). It locks prereleases too: you can still change whether an immutable release is marked as a prerelease, and the `immutable` field of each release in the [Releases API](https://docs.github.com/en/rest/releases/releases) says whether it is locked.
+
+GitHub answers `404` to the first call for an account that isn't an admin of the repository, too, whether the setting is on or off. So the script asks only when `permissions.admin` is `true` in GitHub's answer for the repository (`gh api repos/setdef/widget`). For any other account it prints a "To do" line that says the setting wasn't checked, and sends nothing. The audit prints the same line and doesn't count it as drift. In a dry run for a repository that doesn't exist yet, the script reads nothing, and prints the `PUT` it would send. When the `PUT` fails, the script prints the place in the web interface: Settings, then Releases, then "Enable release immutability".
+
+#### 7. Check the default branch and the stable branch
 
 <!--
 SPDX-SnippetBegin
@@ -331,7 +351,7 @@ GitHub's page on branches says that "this first branch in the repository is the 
 
 A repository set up by an earlier version of the script reaches this state in one run. A run changes only what differs, so a second run changes nothing.
 
-#### 7. Set the collaborators' roles
+#### 8. Set the collaborators' roles
 
 For each account in `github.yml`, read its role, and set it when it differs:
 
@@ -353,7 +373,7 @@ Before it sets any role, the script lists the open invitations (`gh api 'repos/s
 
 Then the script lists the repository's direct collaborators (`gh api 'repos/setdef/widget/collaborators?affiliation=direct&per_page=100'`, one page), and prints a "To do" line for each account that `github.yml` doesn't list, other than the account that runs the script. It removes no one. Remove an account under Settings, Collaborators.
 
-#### 8. Ask the forum about the category
+#### 9. Ask the forum about the category
 
 When the project file has a `forum` part and `github.yml` has a `forum_url`:
 
@@ -369,7 +389,7 @@ curl -sS -o /dev/null -w '%{http_code}' https://forum.example.com/c/widget/show.
 
 The script prints a "To do" line that points to the forum runbook when the forum answers anything but `200`, or when `curl` fails. It sets nothing from the answer.
 
-#### 9. Make the local clone
+#### 10. Make the local clone
 
 <!--
 SPDX-SnippetBegin
@@ -418,7 +438,7 @@ The script runs the steps in the order of [What the script does](#what-the-scrip
 
 1. The sign-in check comes first, so a refused run changes nothing.
 2. The repository is created before anything that needs it.
-3. Private vulnerability reporting comes with the settings, and roles come after them, so a failed setting stops the script before it invites anyone.
+3. Private vulnerability reporting and the protection of releases come with the settings, and roles come after them, so a failed setting stops the script before it invites anyone.
 4. The forum check and the local clone come after the roles, so that a local problem, such as an `origin` that points elsewhere, doesn't stop the roles from being set.
 5. The forum check comes after every change on GitHub, since it only reports.
 

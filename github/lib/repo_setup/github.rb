@@ -96,6 +96,21 @@ module RepoSetup
       run(["api", "-X", "PUT", "repos/#{name}/private-vulnerability-reporting"], write: true)
     end
 
+    # GET /repos/ORG/NAME/immutable-releases: true when GitHub answers 200 with
+    # `enabled`, false when it answers 404, and nil when it answers 403.
+    # GitHub answers 404 to an account that isn't an admin of the repository
+    # whatever the setting is, so only an admin's false means off.
+    def immutable_releases?(name)
+      result = run(["api", "repos/#{name}/immutable-releases"], missing_ok: true, missing: false, forbidden_ok: true)
+      result && JSON.parse(result.stdout)["enabled"]
+    end
+
+    # PUT /repos/ORG/NAME/immutable-releases, which needs admin rights on the
+    # repository. GitHub answers 204.
+    def enable_immutable_releases(name)
+      run(["api", "-X", "PUT", "repos/#{name}/immutable-releases"], write: true)
+    end
+
     # The names of the repository's tags, or none when there is no such
     # repository. All pages, which `gh api --paginate` follows.
     def tags(name)
@@ -164,11 +179,12 @@ module RepoSetup
       end
     end
 
-    def run(args, write: false, missing_ok: false, forbidden_ok: false)
+    # `missing` is what a 404 answers when `missing_ok` is set.
+    def run(args, write: false, missing_ok: false, missing: nil, forbidden_ok: false)
       argv = [*@gh, *args]
       result = @runner.call(argv, write: write)
       return result if result.success?
-      return nil if missing_ok && result.stderr.include?("HTTP 404")
+      return missing if missing_ok && result.stderr.include?("HTTP 404")
       return nil if forbidden_ok && result.stderr.include?("HTTP 403")
 
       raise CommandFailed, "#{argv.first(4).join(' ')} failed: #{result.stderr.strip}"

@@ -4,7 +4,7 @@ Running setdef's projects takes steps that someone has to get right every time, 
 
 The runbooks here cover setting up a project's GitHub repository and its category on a Discourse forum, and checking the repositories later for drift. A runbook is for what people do to the projects; code that every project runs, such as its CI workflows, goes instead in a shared library, which for setdef is Cutter.
 
-The scripts set a project up the way setdef runs its projects: each repository has the same settings and collaborators, only collaborators open issues, the default branch is `trunk` before 1.0.0 and `stable` from then on, and people outside the project ask questions and send patches by email to the project's category on the forum. An admin of a GitHub organization or a Discourse forum who runs projects the same way can use the runbooks too.
+The scripts set a project up the way setdef runs its projects: each repository has the same settings and collaborators, only collaborators open issues, nobody can change a published release's assets or tag, the default branch is `trunk` before 1.0.0 and `stable` from then on, and people outside the project ask questions and send patches by email to the project's category on the forum. An admin of a GitHub organization or a Discourse forum who runs projects the same way can use the runbooks too.
 
 Each runbook is a Markdown page in two parts. In its steps, you run a script that makes every change, and that can run again at any time without making anything twice. Its reference part lists each change as the `gh`, `git`, or `curl` command to type by hand, with the reasons for each choice and links to the GitHub and Discourse documentation behind it, so you can check what a script does, or do it without the script.
 

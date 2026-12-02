@@ -7,6 +7,8 @@ class RepoSetupCliTest < Minitest::Test
   FORUM = "https://forum.example.com"
   ROOT = File.expand_path("../..", __dir__)
   CONFIG = "forum_url: #{FORUM}\ncollaborators:\n  widget-bot: maintain\n"
+  # The settings a repository has once the script has run, for tests about something else.
+  SETTLED = { "private_vulnerability_reporting" => true, "immutable_releases" => true }.freeze
 
   def setup
     @home = Dir.mktmpdir
@@ -677,15 +679,16 @@ class RepoSetupCliTest < Minitest::Test
       ["gh", "api", "graphql", "-f", "query=#{RepoSetup::Github::UPDATE_REPOSITORY}", "-f", "input[repositoryId]=R_1",
        "-f", "input[issueCreationPolicy]=COLLABORATORS_ONLY", "-F", "input[hasDiscussionsEnabled]=true"],
       %w[gh api -X PUT repos/setdef/widget/private-vulnerability-reporting],
+      %w[gh api -X PUT repos/setdef/widget/immutable-releases],
       %w[gh api -X PUT repos/setdef/widget/collaborators/widget-bot -f permission=maintain]
-    ], @machine.writes.first(5)
+    ], @machine.writes.first(6)
   end
 
   def test_dry_run_on_an_existing_repository_prints_the_changes_only
     write_project(forum: true)
     @machine.with_repository(SLUG, "has_wiki" => false, "has_projects" => false, "has_pull_requests" => false)
     @machine.repositories[SLUG].merge!("issue_creation_policy" => "COLLABORATORS_ONLY", "has_discussions" => false,
-                                       "private_vulnerability_reporting" => true)
+                                       **SETTLED)
     @machine.with_collaborator(SLUG, "widget-bot", "maintain")
     FileUtils.mkdir_p(File.join(folder, ".git"))
     @machine.with_remote(folder, "https://github.com/setdef/widget.git")
@@ -816,7 +819,7 @@ class RepoSetupCliTest < Minitest::Test
   end
 
   def test_a_role_that_already_matches_is_not_sent_and_the_report_says_so
-    @machine.with_repository(SLUG, "private_vulnerability_reporting" => true)
+    @machine.with_repository(SLUG, **SETTLED)
             .with_collaborator(SLUG, "widget-bot", "maintain")
 
     run_cli
@@ -827,7 +830,7 @@ class RepoSetupCliTest < Minitest::Test
 
   def test_only_the_roles_that_differ_are_sent
     write_config("collaborators:\n  widget-bot: maintain\n  other-bot: triage\n")
-    @machine.with_repository(SLUG, "private_vulnerability_reporting" => true)
+    @machine.with_repository(SLUG, **SETTLED)
             .with_collaborator(SLUG, "widget-bot", "maintain")
 
     run_cli
@@ -849,7 +852,7 @@ class RepoSetupCliTest < Minitest::Test
 
   def test_pull_and_push_are_compared_with_the_names_github_reports
     write_config("collaborators:\n  reader: pull\n  writer: push\n")
-    @machine.with_repository(SLUG, "private_vulnerability_reporting" => true).with_collaborator(SLUG, "reader", "read").with_collaborator(SLUG, "writer", "write")
+    @machine.with_repository(SLUG, **SETTLED).with_collaborator(SLUG, "reader", "read").with_collaborator(SLUG, "writer", "write")
 
     run_cli
 
@@ -1032,6 +1035,76 @@ class RepoSetupCliTest < Minitest::Test
 
     assert_includes @err.string, "Advanced Security"
     assert_includes @err.string, "Private vulnerability reporting"
+  end
+
+  IMMUTABLE_READ = ["gh", "api", "repos/setdef/widget/immutable-releases"].freeze
+  IMMUTABLE_ENABLE = ["gh", "api", "-X", "PUT", "repos/setdef/widget/immutable-releases"].freeze
+
+  def test_immutable_releases_are_turned_on_and_the_report_says_so
+    @machine.with_repository(SLUG)
+
+    assert_equal 0, run_cli
+
+    assert_equal true, repo["immutable_releases"]
+    assert_includes @out.string, "Changed: turned immutable releases on"
+  end
+
+  def test_immutable_releases_that_are_on_are_left_alone_and_the_report_says_so
+    @machine.with_repository(SLUG, "immutable_releases" => true)
+
+    assert_equal 0, run_cli
+
+    refute_includes @machine.writes, IMMUTABLE_ENABLE
+    assert_includes @out.string, "Already: immutable releases are on"
+  end
+
+  def test_a_new_repository_and_a_private_one_get_immutable_releases_too
+    write_project(visibility: "private")
+
+    assert_equal 0, run_cli
+
+    assert_equal true, repo["immutable_releases"]
+  end
+
+  def test_a_dry_run_prints_the_immutable_releases_call_and_turns_nothing_on
+    @machine.with_repository(SLUG)
+
+    assert_equal 0, run_cli("--dry-run")
+
+    assert_equal false, repo["immutable_releases"]
+    assert_includes @out.string, "Would run: gh api -X PUT repos/setdef/widget/immutable-releases"
+    assert_includes @out.string, "Would change: turned immutable releases on"
+  end
+
+  # GitHub answers 404 to an account that isn't an admin, whether the setting
+  # is on or off, so only an admin's 404 means off.
+  def test_an_account_that_is_not_an_admin_is_told_it_was_not_checked_and_nothing_is_sent
+    @machine.with_repository(SLUG, "immutable_releases" => true, "permissions" => { "admin" => false })
+
+    assert_equal 0, run_cli
+
+    refute_includes @machine.writes, IMMUTABLE_ENABLE
+    assert_includes @out.string, "To do: Immutable releases were not checked, because only an admin of the " \
+                                 "repository can read the setting."
+  end
+
+  def test_a_forbidden_answer_is_read_as_not_checked
+    @machine.with_repository(SLUG)
+    @machine.fail_with(IMMUTABLE_READ, "gh: Forbidden (HTTP 403)")
+
+    assert_equal 0, run_cli
+
+    refute_includes @machine.writes, IMMUTABLE_ENABLE
+    assert_includes @out.string, "To do: Immutable releases were not checked"
+  end
+
+  def test_a_refused_immutable_releases_call_prints_the_web_ui_step_and_exits_1
+    @machine.with_repository(SLUG)
+    @machine.fail_with(IMMUTABLE_ENABLE, "gh: Forbidden (HTTP 403)")
+
+    assert_equal 1, run_cli
+
+    assert_includes @err.string, "Enable release immutability"
   end
 
   def test_the_config_option_replaces_the_default_file

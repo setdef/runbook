@@ -6,7 +6,7 @@ class RepoSetupAuditTest < Minitest::Test
   CONFIG = "forum_url: https://forum.example.com\ncollaborators:\n  widget-bot: maintain\n"
   RIGHT = { "has_wiki" => false, "has_projects" => false, "has_pull_requests" => false, "has_discussions" => false,
             "default_branch" => "trunk", "issue_creation_policy" => "COLLABORATORS_ONLY",
-            "private_vulnerability_reporting" => true }.freeze
+            "private_vulnerability_reporting" => true, "immutable_releases" => true }.freeze
 
   def setup
     @home = Dir.mktmpdir
@@ -323,6 +323,27 @@ class RepoSetupAuditTest < Minitest::Test
     assert_includes @out.string, "setdef/widget: nothing has drifted."
     assert_includes @out.string, "To do: Private vulnerability reporting was not checked, because GitHub did not " \
                                  "let this account read it."
+  end
+
+  def test_immutable_releases_that_are_off_are_drift_and_are_not_changed
+    project("widget")
+    tidy("widget", "immutable_releases" => false)
+
+    assert_equal 1, run_audit
+
+    assert_includes @out.string, "Would change: turned immutable releases on"
+    assert_equal false, @machine.repositories["setdef/widget"]["immutable_releases"]
+  end
+
+  def test_immutable_releases_an_account_that_is_not_an_admin_cannot_read_are_no_drift_and_are_said_plainly
+    project("widget")
+    tidy("widget", "immutable_releases" => false, "permissions" => { "admin" => false })
+
+    assert_equal 0, run_audit
+
+    assert_includes @out.string, "setdef/widget: nothing has drifted."
+    assert_includes @out.string, "To do: Immutable releases were not checked, because only an admin of the " \
+                                 "repository can read the setting."
   end
 
   def test_a_visibility_that_differs_from_the_project_file_is_drift

@@ -12,6 +12,9 @@ class FakeMachine
   attr_accessor :user
 
   ROLE_NAMES = { "pull" => "read", "push" => "write" }.freeze
+  # What this fake keeps about a repository that GitHub's answer for it leaves out.
+  HIDDEN = %w[branches branch_shas tag_shas parents tags issue_creation_policy private_vulnerability_reporting
+              immutable_releases collaborators invitations].freeze
 
   # `user` is the account `gh` is signed in as. A repository it creates makes
   # it the repository's admin, as on GitHub.
@@ -135,7 +138,9 @@ class FakeMachine
   def new_repository(slug, extra)
     { "full_name" => slug, "node_id" => "R_#{@next_id += 1}", "default_branch" => "main", "has_wiki" => true,
       "has_projects" => true, "has_pull_requests" => true, "has_discussions" => false, "has_issues" => true,
-      "issue_creation_policy" => "ALL", "private_vulnerability_reporting" => false, "branches" => [], "branch_shas" => {}, "tag_shas" => {}, "parents" => {}, "tags" => [], "collaborators" => {}, "invitations" => {} }.merge(extra)
+      "issue_creation_policy" => "ALL", "private_vulnerability_reporting" => false, "immutable_releases" => false,
+      "permissions" => { "admin" => true }, "branches" => [], "branch_shas" => {}, "tag_shas" => {}, "parents" => {},
+      "tags" => [], "collaborators" => {}, "invitations" => {} }.merge(extra)
   end
 
   def gh(args)
@@ -147,6 +152,8 @@ class FakeMachine
       enable_private_vulnerability_reporting(Regexp.last_match(1))
     in ["api", %r{\Arepos/(.+)/private-vulnerability-reporting\z}]
       show_private_vulnerability_reporting(Regexp.last_match(1))
+    in ["api", "-X", "PUT", %r{\Arepos/(.+)/immutable-releases\z}] then enable_immutable_releases(Regexp.last_match(1))
+    in ["api", %r{\Arepos/(.+)/immutable-releases\z}] then show_immutable_releases(Regexp.last_match(1))
     in ["api", %r{\Arepos/(.+)/invitations\?per_page=100\z}] then list_invitations(Regexp.last_match(1))
     in ["api", %r{\Arepos/(.+)/collaborators/([^/]+)/permission\z}]
       show_permission(Regexp.last_match(1), Regexp.last_match(2))
@@ -181,8 +188,7 @@ class FakeMachine
 
   def show(slug)
     repo = @repositories[slug]
-    repo ? done(JSON.generate(repo.except("branches", "branch_shas", "tag_shas", "parents", "tags", "issue_creation_policy", "private_vulnerability_reporting", "collaborators",
-                                 "invitations"))) : not_found
+    repo ? done(JSON.generate(repo.except(*HIDDEN))) : not_found
   end
 
   def curl(url) = done(@forum_categories.include?(url) ? "200" : "404")
@@ -225,6 +231,22 @@ class FakeMachine
     return not_found unless @repositories.key?(slug)
 
     @repositories[slug]["private_vulnerability_reporting"] = true
+    done("")
+  end
+
+  # GitHub answers 404 both when the setting is off and when the account isn't
+  # the repository's admin.
+  def show_immutable_releases(slug)
+    repo = @repositories[slug]
+    return not_found unless repo && repo["immutable_releases"] && repo.dig("permissions", "admin")
+
+    done(JSON.generate(enabled: true, enforced_by_owner: false))
+  end
+
+  def enable_immutable_releases(slug)
+    return not_found unless @repositories.key?(slug)
+
+    @repositories[slug]["immutable_releases"] = true
     done("")
   end
 
