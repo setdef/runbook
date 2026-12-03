@@ -20,12 +20,15 @@ class OpCommandTest < Minitest::Test
     RepoSetup::OpCommand.new([RbConfig.ruby, script], **options)
   end
 
+  # The stand-in writes its input as hexadecimal, since Windows turns CRLF
+  # into LF in text that the script reads from `op`'s standard error.
   def test_passes_the_arguments_as_an_array_and_input_on_standard_input_byte_for_byte
     input = "{\"value\":\"-----BEGIN\\n\"}\r\nline two\n"
-    result = op(%($stdout.binmode; $stdin.binmode; $stderr.binmode; $stderr.write(ARGV.inspect + "|" + $stdin.read))).call("item", "create", "a b;c", "-", input: input)
+    result = op(%($stdin.binmode; $stderr.write(ARGV.inspect + "|" + $stdin.read.unpack1("H*"))))
+             .call("item", "create", "a b;c", "-", input: input)
 
     assert result.success?
-    assert_equal %(["item", "create", "a b;c", "-"]|#{input}), result.error
+    assert_equal %(["item", "create", "a b;c", "-"]|#{input.unpack1('H*')}), result.error
   end
 
   # `op item get` prints the item, so its standard output goes neither to the
