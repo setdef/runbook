@@ -43,6 +43,17 @@ class KeyFileTest < Minitest::Test
     assert_equal "mine", File.read(@path)
   end
 
+  # A link to nothing isn't a file that exists, yet creating the key file
+  # through it fails, after the App is registered.
+  def test_check_refuses_a_link_to_nothing_and_leaves_it_alone
+    File.symlink(File.join(@dir, "nothing"), @path)
+
+    error = assert_raises(RepoSetup::UsageError) { key_file.check }
+
+    assert_includes error.message, @path
+    assert File.symlink?(@path)
+  end
+
   def test_check_refuses_a_folder_that_does_not_exist
     path = File.join(@dir, "missing", "app.pem")
 

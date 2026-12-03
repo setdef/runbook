@@ -20,10 +20,10 @@ module RepoSetup
 
     def to_s = @path
 
-    # Raises UsageError when the file exists or its folder doesn't, so that
+    # Raises UsageError when the file exists (a link counts, even to nothing) or its folder doesn't, so that
     # the script stops before anything is registered.
     def check
-      raise UsageError, "#{@path} exists: give a file that doesn't, so no key is overwritten" if File.exist?(@path)
+      raise UsageError, "#{@path} exists: give a file that doesn't, so no key is overwritten" if File.exist?(@path) || File.symlink?(@path)
 
       folder = File.dirname(@path)
       raise UsageError, "#{folder} is not a folder: make it first" unless File.directory?(folder)
