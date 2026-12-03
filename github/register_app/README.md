@@ -9,7 +9,7 @@ The examples register the App in `setdef` and save its key to `~/keys/cutter-for
 - An account that owns the organization. GitHub lets you register an App under an organization you own, or one that has made you a GitHub App manager for all its Apps ([Registering a GitHub App](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app)), but the manager role doesn't let you install Apps on the organization ([Adding and removing GitHub App managers in your organization](https://docs.github.com/en/organizations/managing-programmatic-access-to-your-organization/adding-and-removing-github-app-managers-in-your-organization)), and in the last step you install it.
 - A browser signed in to GitHub with that account, on the computer where you run the script.
 - Ruby 3.2 or later. The script uses only Ruby's standard library, so there is nothing to install.
-- An hour. GitHub's manifest flow has to finish within one hour of when you click **Register on GitHub**.
+- An hour. GitHub's manifest flow has to finish within one hour ([Registering a GitHub App from a manifest](https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest)).
 
 ## Register the App
 
@@ -111,7 +111,7 @@ The script registers an App with these settings, sent to GitHub as the manifest'
 | `default_permissions` | `contents: write`, `workflows: write` | Write access to the repository's files, and to its Actions files in `.github/workflows` ([Choosing permissions for a GitHub App](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/choosing-permissions-for-a-github-app)). |
 | `redirect_url` | `https://github.com/organizations/setdef/settings/apps` | Where GitHub sends your browser once the App exists, with the code and the state in the address. |
 
-The manifest has no `hook_attributes`, so the App has no webhook: Cutter uses the App to act on repositories and needs no events from GitHub. It has no `default_events` either.
+The manifest leaves out `hook_attributes`, so it asks for no webhook: Cutter uses the App to act on repositories and needs no events from GitHub. It leaves out `default_events` too.
 
 GitHub takes names of up to 34 characters, unique across GitHub, and shows the name in lowercase with spaces replaced by `-` when the App acts, so `Cutter for setdef` shows as `cutter-for-setdef` ([Registering a GitHub App](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app)). The script refuses a longer name before it opens anything. "Cutter for ORG" is longer than 34 characters for an organization name of more than 23 characters; pass `--name` for such an organization.
 
@@ -129,7 +129,7 @@ Ruby on Windows doesn't apply a file's mode, so the script can't make the key fi
 
 #### 1. Check the options and the key file
 
-The script stops with exit status 2 when `--key-file` is missing, when the key file exists, when its folder doesn't, or when GitHub would refuse the organization or the App's name. It checks this in a dry run too, so a dry run that exits 0 means the real run can start.
+The script stops with exit status 2 when `--key-file` is missing, when the key file exists, when its folder doesn't, or when GitHub would refuse the organization or the App's name. It checks this in a dry run too.
 
 #### 2. Write the page and open it
 
@@ -171,7 +171,7 @@ Accept: application/vnd.github+json
 ```
 <!-- SPDX-SnippetEnd -->
 
-This is the REST call "Create a GitHub App from a manifest" ([REST API endpoints for GitHub Apps](https://docs.github.com/en/rest/apps/apps#create-a-github-app-from-a-manifest)). The script sends no token: the code is its only credential. It gives the request 30 seconds each to connect, send, and read. GitHub answers 201 with the App's `id`, `slug`, `html_url`, and `pem`, the private key, along with its client secret and webhook secret, which the script drops. Any other answer, or none, stops the script with exit status 1.
+This is the REST call "Create a GitHub App from a manifest" ([REST API endpoints for GitHub Apps](https://docs.github.com/en/rest/apps/apps#create-a-github-app-from-a-manifest)). The script sends no token: the code is its only credential. It gives the request 30 seconds each to connect, send, and read. GitHub answers 201 with the App's `id`, `slug`, `html_url`, and `pem`, the private key, along with its client secret and any webhook secret, which the script drops. Any other answer, or none, stops the script with exit status 1.
 
 #### 5. Write the key
 
