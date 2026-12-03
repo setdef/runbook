@@ -13,36 +13,40 @@ require "fileutils"
 # every other test, because the test helper loads that library, and fails here.
 class GithubScriptsTest < Minitest::Test
   ROOT = File.expand_path("../..", __dir__)
-  GH = <<~'SH'
-    #!/bin/sh
-    case "$*" in
-      "api user --jq .login") echo some-person ;;
-      "api repos/setdef/widget")
-        echo '{"node_id":"N","private":false,"default_branch":"trunk","has_wiki":false,"has_projects":false,"has_discussions":true,"permissions":{"admin":true}}' ;;
-      "api --paginate repos/setdef/widget/tags?per_page=100 --jq .[].name") ;;
-      "api repos/setdef/widget/private-vulnerability-reporting") echo '{"enabled":true}' ;;
-      "api repos/setdef/widget/immutable-releases") echo '{"enabled":true,"enforced_by_owner":false}' ;;
-      "api repos/setdef/widget/rulesets?includes_parents=false&per_page=100")
-        echo '[{"id":1,"name":"Release tags","target":"tag"},{"id":2,"name":"Release 1.0.0","target":"tag"}]' ;;
-      "api repos/setdef/widget/rulesets/1")
-        echo '{"name":"Release tags","target":"tag","enforcement":"active","conditions":{"ref_name":{"include":["refs/tags/**/v[0-9]*"],"exclude":[]}},"rules":[{"type":"update"},{"type":"deletion"}],"bypass_actors":[]}' ;;
-      "api repos/setdef/widget/rulesets/2")
-        echo '{"name":"Release 1.0.0","target":"tag","enforcement":"active","conditions":{"ref_name":{"include":["refs/tags/**/v1.0.0"],"exclude":[]}},"rules":[{"type":"creation"},{"type":"update"},{"type":"deletion"}],"bypass_actors":[{"actor_id":5,"actor_type":"RepositoryRole","bypass_mode":"always"}]}' ;;
-      "api graphql "*) echo '{"data":{"repository":{"issueCreationPolicy":"COLLABORATORS_ONLY"}}}' ;;
-      "api repos/setdef/widget/invitations?per_page=100" | "api repos/setdef/widget/collaborators?affiliation=direct&per_page=100") echo '[]' ;;
-      "api repos/setdef/widget/collaborators/some-account/permission") echo '{"role_name":"maintain"}' ;;
-      *) echo "stub gh: unexpected arguments: $*" >&2; exit 1 ;;
-    esac
-  SH
+  # A stand-in for gh, a Ruby script so that Windows can run it too.
+  GH = <<~'RUBY'
+    answer =
+      case ARGV.join(" ")
+      when "api user --jq .login" then "some-person"
+      when "api repos/setdef/widget"
+        '{"node_id":"N","private":false,"default_branch":"trunk","has_wiki":false,"has_projects":false,"has_discussions":true,"permissions":{"admin":true}}'
+      when "api --paginate repos/setdef/widget/tags?per_page=100 --jq .[].name" then nil
+      when "api repos/setdef/widget/private-vulnerability-reporting" then '{"enabled":true}'
+      when "api repos/setdef/widget/immutable-releases" then '{"enabled":true,"enforced_by_owner":false}'
+      when "api repos/setdef/widget/rulesets?includes_parents=false&per_page=100"
+        '[{"id":1,"name":"Release tags","target":"tag"},{"id":2,"name":"Release 1.0.0","target":"tag"}]'
+      when "api repos/setdef/widget/rulesets/1"
+        '{"name":"Release tags","target":"tag","enforcement":"active","conditions":{"ref_name":{"include":["refs/tags/**/v[0-9]*"],"exclude":[]}},"rules":[{"type":"update"},{"type":"deletion"}],"bypass_actors":[]}'
+      when "api repos/setdef/widget/rulesets/2"
+        '{"name":"Release 1.0.0","target":"tag","enforcement":"active","conditions":{"ref_name":{"include":["refs/tags/**/v1.0.0"],"exclude":[]}},"rules":[{"type":"creation"},{"type":"update"},{"type":"deletion"}],"bypass_actors":[{"actor_id":5,"actor_type":"RepositoryRole","bypass_mode":"always"}]}'
+      when /\Aapi graphql / then '{"data":{"repository":{"issueCreationPolicy":"COLLABORATORS_ONLY"}}}'
+      when "api repos/setdef/widget/invitations?per_page=100",
+           "api repos/setdef/widget/collaborators?affiliation=direct&per_page=100" then "[]"
+      when "api repos/setdef/widget/collaborators/some-account/permission" then '{"role_name":"maintain"}'
+      else
+        warn "stub gh: unexpected arguments: #{ARGV.join(' ')}"
+        exit 1
+      end
+    puts answer if answer
+  RUBY
 
   def setup
     @dir = Dir.mktmpdir
-    stub = File.join(@dir, "gh")
+    stub = File.join(@dir, "gh.rb")
     File.write(stub, GH)
-    File.chmod(0o755, stub)
     File.write(File.join(@dir, "github.yml"), "collaborators:\n  some-account: maintain\n")
     File.write(File.join(@dir, "widget.yml"), "github:\n  repository: setdef/widget\n  visibility: public\n")
-    @gh = Shellwords.escape(stub)
+    @gh = Shellwords.join([RbConfig.ruby, stub])
   end
 
   def teardown

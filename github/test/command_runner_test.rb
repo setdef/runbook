@@ -46,8 +46,9 @@ class CommandRunnerTest < Minitest::Test
   end
 
   def test_a_lone_dash_argument_reaches_the_command_unchanged
-    runner = RepoSetup::CommandRunner.new(stdin: File.open(caller_input("")))
-    result = runner.call(["ruby", "-e", "print ARGV.inspect", "-"])
+    result = File.open(caller_input("")) do |file|
+      RepoSetup::CommandRunner.new(stdin: file).call(["ruby", "-e", "print ARGV.inspect", "-"])
+    end
 
     assert_equal '["-"]', result.stdout
   end
