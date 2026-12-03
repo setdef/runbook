@@ -91,7 +91,7 @@ Ask a question or report a problem in the repository's [Discussions](https://git
 
 ## Contributing
 
-[CONTRIBUTING.md](CONTRIBUTING.md) holds the rules for every change. Run the tests with `rake`, from the repository's root. They use Minitest and in-memory fakes of GitHub and Discourse, and never reach the network. Minitest and Rake are bundled gems, which come with Ruby.
+[CONTRIBUTING.md](CONTRIBUTING.md) holds the rules for every change. Run the tests with `rake`, from the repository's root. They use Minitest and in-memory fakes of GitHub and Discourse, and never reach the network. Minitest and Rake are bundled gems, which come with Ruby. `shared/` holds the code that more than one runbook uses, in `shared/lib/`, with its tests in `shared/test/`.
 
 ## License
 
