@@ -62,6 +62,15 @@ class OnePasswordItemTest < Minitest::Test
     TEXT
   end
 
+  # 1Password may ask the person to sign in or unlock it, and op's prompt
+  # has to reach them. The script reads op's words only where it has to.
+  def test_lets_op_speak_to_the_person_when_it_checks_the_vault_and_reads_ops_words_about_the_item
+    item.check
+
+    assert_equal [%w[vault get Private]], @op.interactive_calls
+    assert_equal 2, @op.calls.size
+  end
+
   def test_check_runs_no_command_that_writes
     item.check
 
@@ -87,18 +96,33 @@ class OnePasswordItemTest < Minitest::Test
     assert_includes error.message, "already has an item named Cutter for setdef"
   end
 
-  def test_refuses_a_vault_that_does_not_exist
+  def test_refuses_a_vault_that_does_not_exist_and_lets_op_say_why
     error = assert_raises(RepoSetup::UsageError) { item("op://Shared/Cutter/key").check }
 
-    assert_includes error.message, "1Password has no vault named Shared"
+    assert_equal "op vault get Shared failed, and op says why above: install the 1Password CLI, op, sign in to 1Password " \
+                 "or unlock it, or give op_reference a vault that exists, and run the script again", error.message
+    assert_includes @op.terminal.string, %("Shared" isn't a vault)
     assert_equal 1, @op.calls.size
   end
 
-  def test_refuses_when_op_is_not_signed_in_and_gives_ops_message
-    error = assert_raises(RepoSetup::UsageError) { item(op: FakeOp.new(signed_in: false)).check }
+  def test_refuses_when_op_is_not_signed_in_and_lets_op_say_so
+    op = FakeOp.new(signed_in: false)
 
-    assert_includes error.message, "could not reach 1Password with op vault get Private"
-    assert_includes error.message, "You are not currently signed in"
+    error = assert_raises(RepoSetup::UsageError) { item(op: op).check }
+
+    assert_includes error.message, "op vault get Private failed, and op says why above"
+    assert_includes op.terminal.string, "You are not currently signed in"
+  end
+
+  # When op can't start, or runs past its time limit, op says nothing, and
+  # the script says what happened.
+  def test_refuses_when_op_cannot_start_and_says_why
+    op = FakeOp.new
+    op.define_singleton_method(:interactive) { |*| RepoSetup::OpCommand::Result.new(success: false, error: "op: No such file or directory\n") }
+
+    error = assert_raises(RepoSetup::UsageError) { item(op: op).check }
+
+    assert_includes error.message, "op vault get Private failed: op: No such file or directory: install the 1Password CLI"
   end
 
   def test_refuses_when_op_cannot_say_whether_the_item_exists

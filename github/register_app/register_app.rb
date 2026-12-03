@@ -65,11 +65,14 @@
 #        repositories. It then offers to open that page.
 #
 #     Each op command runs as an argument list, with no shell and a time
-#     limit of 120 seconds, and its standard output is thrown away. The
-#     code, the private key, the client secret, and the webhook secret
-#     never appear in what the script prints. Prompts, and what it is
-#     about to run or send, go to standard error. Steps 2 to 4 have to
-#     finish within an hour, GitHub's limit for the manifest flow.
+#     limit of 120 seconds, and its standard output is thrown away. op vault
+#     get writes to your terminal on standard error, so that a prompt to
+#     sign in or unlock 1Password reaches you. The script reads what op item
+#     get and op item create write there, and shows it only when it holds no
+#     part of the key. The code, the private key, the client secret, and the
+#     webhook secret never appear in what the script prints. Prompts, and
+#     what it is about to run or send, go to standard error. Steps 2 to 4
+#     have to finish within an hour, GitHub's limit for the manifest flow.
 #
 # OPTIONS
 #     --org ORG          The organization (default: setdef)

@@ -31,6 +31,9 @@ module RepoSetup
 
     # `reference` is an OpReference; `op` runs the 1Password CLI, as an
     # OpCommand does; `log` is where the script says what it is about to do.
+    # `op vault get` may write to the person's terminal, so that a prompt to
+    # sign in or unlock 1Password reaches them; the script reads what `op`
+    # says only about the item, where it has to.
     def initialize(reference, op:, log:)
       @reference = reference
       @op = op
@@ -57,8 +60,9 @@ module RepoSetup
     def check
       refuse_a_field_named_like_the_others
       vault = @reference.vault
-      result = run("check that 1Password has the vault #{vault}", "vault", "get", vault)
-      refuse_vault(result) unless result.success?
+      result = reach_vault
+      raise UsageError, "#{unreachable(result)}: install the 1Password CLI, op, sign in to 1Password or unlock it, or give " \
+                        "op_reference a vault that exists, and run the script again" unless result.success?
       refuse_item(run("check that the vault #{vault} has no item named #{@reference.item}",
                       "item", "get", @reference.item, "--vault", vault))
     end
@@ -83,6 +87,19 @@ module RepoSetup
 
     private
 
+    def reach_vault
+      vault = @reference.vault
+      @log.puts "About to check that 1Password has the vault #{vault}: #{@op.words('vault', 'get', vault)}"
+      @op.interactive("vault", "get", vault)
+    end
+
+    # What went wrong with `op vault get`: `op` said why on the person's
+    # terminal, unless it couldn't start or ran too long.
+    def unreachable(result)
+      reason = result.error.strip
+      "#{@op.words('vault', 'get', @reference.vault)} failed#{reason.empty? ? ', and op says why above' : ": #{reason}"}"
+    end
+
     def run(purpose, *args, input: nil)
       @log.puts "About to #{purpose}: #{@op.words(*args)}"
       @op.call(*args, input: input)
@@ -101,14 +118,6 @@ module RepoSetup
 
       raise UsageError, "op_reference names the field #{@reference.field}, but the item holds the fields " \
                         "#{TAKEN_LABELS.join(', ')} too: give the key's field another name"
-    end
-
-    def refuse_vault(result)
-      vault = @reference.vault
-      raise UsageError, "1Password has no vault named #{vault}: give op_reference a vault that exists" if result.error.include?("isn't a vault")
-
-      raise UsageError, "could not reach 1Password with #{@op.words('vault', 'get', vault)}: #{result.error.strip}. " \
-                        "Install the 1Password CLI, op, sign in, and run the script again"
     end
 
     # `op item get` says that it found no item only in its message.

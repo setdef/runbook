@@ -91,6 +91,41 @@ class OpCommandTest < Minitest::Test
     nil
   end
 
+  # A prompt to sign in or unlock has to reach the person, so `interactive`
+  # gives `op` the person's standard error, and keeps none of it.
+  def test_interactive_lets_op_write_to_the_persons_standard_error_and_throws_standard_output_away
+    terminal = File.join(@dir, "terminal")
+    result = File.open(terminal, "w") do |stderr|
+      op(%(print "the vault's details"; warn "Enter the password"; exit 1), stderr: stderr).interactive("vault", "get", "V")
+    end
+
+    refute result.success?
+    assert_equal "", result.error
+    assert_equal "Enter the password\n", File.read(terminal)
+  end
+
+  def test_interactive_gives_the_command_the_callers_standard_input
+    path = File.join(@dir, "typed")
+    File.write(path, "typed")
+    result = File.open(path) { |terminal| op(%(exit($stdin.read == "typed" ? 0 : 1)), stdin: terminal).interactive("vault", "get", "V") }
+
+    assert result.success?
+  end
+
+  def test_interactive_stops_a_command_that_runs_past_its_time_limit
+    result = op(%(sleep 30), timeout: 0.5, stderr: File::NULL).interactive("vault", "get", "V")
+
+    refute result.success?
+    assert_includes result.error, "did not finish within 0.5 seconds"
+  end
+
+  def test_interactive_says_why_a_command_cannot_start
+    result = RepoSetup::OpCommand.new([File.join(@dir, "no-such-op")]).interactive("vault", "get", "V")
+
+    refute result.success?
+    assert_includes result.error, "no-such-op"
+  end
+
   def test_a_command_that_cannot_start_fails_and_says_why
     result = RepoSetup::OpCommand.new([File.join(@dir, "no-such-op")]).call("vault", "get", "V")
 

@@ -4,12 +4,15 @@ require "json"
 require "shellwords"
 
 # 1Password and its CLI, `op`, in memory. It is the port that
-# RepoSetup::OnePasswordItem runs `op` through: `call(*args, input:)` answers
-# the commands the script runs, with what op 2.42.0 says on standard error,
-# and returns a RepoSetup::OpCommand::Result. `calls` lists the arguments of
-# each command, and `inputs` what each got on standard input.
+# RepoSetup::OnePasswordItem runs `op` through: `call(*args, input:)` and
+# `interactive(*args)` answer the commands the script runs, with what op
+# 2.42.0 says on standard error, and return a RepoSetup::OpCommand::Result.
+# `call` puts what op says in the Result; `interactive` writes it to
+# `terminal`, the person's standard error. `calls` lists the arguments of
+# each command, `interactive_calls` those of the commands run with
+# `interactive`, and `inputs` what each command got on standard input.
 class FakeOp
-  attr_reader :calls, :inputs, :items
+  attr_reader :calls, :interactive_calls, :inputs, :items, :terminal
 
   # `vaults` are the vaults the account has. `signed_in` false makes every
   # command fail as op does with no account signed in. `create_error`, when
@@ -20,7 +23,9 @@ class FakeOp
     @create_error = create_error
     @items = []
     @calls = []
+    @interactive_calls = []
     @inputs = []
+    @terminal = StringIO.new
   end
 
   # An item already in `vault`, titled `title`.
@@ -37,10 +42,17 @@ class FakeOp
     return failed("You are not currently signed in. Please run `op signin --help` for instructions") unless @signed_in
 
     case args
-    in ["vault", "get", vault] then vault?(vault) ? done : failed("#{vault.inspect} isn't a vault in this account. Specify the vault with its ID or name.")
+    in ["vault", "get", vault] then get_vault(vault)
     in ["item", "get", title, "--vault", vault] then get_item(title, vault)
     in ["item", "create", "--vault", vault, "-"] then create(vault, input)
     end
+  end
+
+  def interactive(*args)
+    @interactive_calls << args
+    result = call(*args)
+    @terminal.write(result.error)
+    RepoSetup::OpCommand::Result.new(success: result.success?, error: "")
   end
 
   # What `op read -n REFERENCE` prints: the value of the field whose label
@@ -61,6 +73,10 @@ class FakeOp
   private
 
   def vault?(name) = @vaults.any? { |vault| vault.casecmp?(name) }
+
+  def get_vault(vault)
+    vault?(vault) ? done : failed("#{vault.inspect} isn't a vault in this account. Specify the vault with its ID or name.")
+  end
 
   def find(title, vault) = @items.find { |item| item["vault"].casecmp?(vault) && item["title"].casecmp?(title) }
 

@@ -4,10 +4,11 @@ require "shellwords"
 
 module RepoSetup
   # The 1Password CLI, `op`: runs it as an argument array, with no shell and
-  # a time limit, throws its standard output away so that no item's secrets
-  # reach this process, and keeps what it says on standard error. `command`
-  # is the argument array that starts it, ["op"] unless the person passes
-  # --op.
+  # a time limit, and throws its standard output away so that no item's
+  # secrets reach this process. `call` keeps what `op` says on standard
+  # error, for the script to read; `interactive` lets `op` say it to the
+  # person. `command` is the argument array that starts it, ["op"] unless the
+  # person passes --op.
   class OpCommand
     # Whether `op` succeeded, and what it said on standard error.
     Result = Data.define(:success, :error) do
@@ -25,10 +26,12 @@ module RepoSetup
 
     # `stdin` is what `op` reads when the call sends no input: the person's
     # terminal, so that `op` can ask them to sign in or unlock 1Password.
-    # `timeout` and `drain` are in seconds, as TIMEOUT and DRAIN are.
-    def initialize(command = ["op"], stdin: $stdin, timeout: TIMEOUT, drain: DRAIN)
+    # `stderr` is where `interactive` lets `op` write: the person's terminal
+    # too. `timeout` and `drain` are in seconds, as TIMEOUT and DRAIN are.
+    def initialize(command = ["op"], stdin: $stdin, stderr: $stderr, timeout: TIMEOUT, drain: DRAIN)
       @command = command
       @stdin = stdin
+      @stderr = stderr
       @timeout = timeout
       @drain = drain
     end
@@ -41,16 +44,31 @@ module RepoSetup
     def call(*args, input: nil)
       err_reader, err_writer = IO.pipe
       in_reader, in_writer = IO.pipe if input
-      pid = Process.spawn(*@command, *args, in: in_reader || @stdin, out: File::NULL, err: err_writer)
+      pid = spawn(args, in: in_reader || @stdin, err: err_writer)
       [err_writer, in_reader].compact.each(&:close)
       finish(pid, err_reader, input && feed(in_writer, input))
     rescue SystemCallError => error
-      Result.new(success: false, error: "#{@command.first}: #{error.message}")
+      not_started(error)
     ensure
       [err_reader, err_writer, in_reader, in_writer].each { |io| io.close if io && !io.closed? }
     end
 
+    # Runs `op` with `args` and the caller's standard input, as `call` does,
+    # but lets `op` write to the person's terminal on standard error, so that
+    # a prompt to sign in or unlock 1Password, and any message, reaches them.
+    # The Result's error is empty, unless `op` couldn't start or ran past its
+    # time limit, which the script says itself.
+    def interactive(*args)
+      finish(spawn(args, in: @stdin, err: @stderr), nil, nil)
+    rescue SystemCallError => error
+      not_started(error)
+    end
+
     private
+
+    def spawn(args, **streams) = Process.spawn(*@command, *args, out: File::NULL, **streams)
+
+    def not_started(error) = Result.new(success: false, error: "#{@command.first}: #{error.message}")
 
     def feed(writer, input)
       Thread.new do
@@ -64,7 +82,7 @@ module RepoSetup
 
     def finish(pid, err_reader, feeder)
       error = +""
-      reader = Thread.new { collect(err_reader, error) }
+      reader = err_reader && Thread.new { collect(err_reader, error) }
       waiter = Thread.new { Process.wait2(pid).last }
       status = waiter.join(@timeout)&.value
       stop(pid, waiter) unless status
