@@ -1,0 +1,14 @@
+github:
+  repository: setdef/Conveyance
+  visibility: public
+  description: Moves each doc comment in a project's implementation onto the matching declaration in its signature files, and keeps it there
+
+forum:
+  name: Conveyance
+  slug: conveyance
+  color: "0F7C80"
+  text_color: "FFFFFF"
+  style: emoji
+  emoji: delivery_truck
+  about: conveyance/about.md
+  template: conveyance/template.md
