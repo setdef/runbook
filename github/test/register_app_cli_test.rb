@@ -469,7 +469,7 @@ class RegisterAppCliTest < Minitest::Test
     use_1password
     signing_out_on_open(@op)
 
-    assert_equal 0, run_cli(typed: ["", ADDRESS, -> { @op.signed_in = true and "" }, ""])
+    assert_equal 0, run_cli(typed: ["", ADDRESS, -> { @op.signed_in = true; "" }, ""])
 
     assert_includes @err.string, "op vault get Private failed, and op says why above: sign in to 1Password or unlock it. " \
                                  "The script hasn't asked GitHub for the App's private key yet."
@@ -510,13 +510,56 @@ class RegisterAppCliTest < Minitest::Test
     use_1password
     before = Dir.children(@home).sort
 
-    assert_equal 1, run_cli(op: FakeOp.new(create_error: "unable to save the item"))
+    assert_equal 1, run_cli(op: FakeOp.new(create_error: "unable to save the item"), typed: ["", ADDRESS])
 
     assert_includes @err.string, "could not save the private key in 1Password as op://Private/Cutter for setdef/private key: " \
                                  "[ERROR] 2026/12/02 10:00:00 unable to save the item"
     assert_includes @err.string, "GitHub registered the App Cutter for setdef, ID 123456, slug cutter-for-setdef, and keeps no copy " \
                                  "of its private key: generate a new one on GitHub: #{NEW_KEY_STEPS}"
     assert_equal before, Dir.children(@home).sort
+    refute_includes all_output, "MIIE"
+  end
+
+  def test_when_op_item_create_fails_keeps_the_key_and_saves_it_on_a_later_try
+    use_1password
+    op = FakeOp.new(create_errors: ["connection reset by peer"])
+
+    assert_equal 0, run_cli(op: op, typed: ["", ADDRESS, "", ""])
+
+    assert_includes @err.string, "could not save the private key in 1Password as op://Private/Cutter for setdef/private key: " \
+                                 "[ERROR] 2026/12/02 10:00:00 connection reset by peer. The script still holds the key, in memory " \
+                                 "only, and writes it nowhere else."
+    assert_includes @err.string, "Press Enter to try again, or end the input to give up (Ctrl-D, or Ctrl-Z then Enter on Windows)."
+    assert_equal PEM, op.read("op://Private/Cutter for setdef/private key")
+    assert_equal 1, op.items.size
+    assert_equal 1, @http.requests.size
+    refute_includes all_output, "MIIE"
+  end
+
+  def test_a_later_try_lets_op_ask_the_person_to_approve_it_again
+    use_1password
+    op = FakeOp.new(create_errors: ["authorization timeout"])
+
+    assert_equal 0, run_cli(op: op, typed: ["", ADDRESS, -> { op.signed_in = false; "" }, -> { op.signed_in = true; "" }, ""])
+
+    assert_includes @err.string, "op vault get Private failed, and op says why above: sign in to 1Password or unlock it. The " \
+                                 "script still holds the key"
+    assert_equal 4, op.interactive_calls.size
+    assert_equal PEM, op.read("op://Private/Cutter for setdef/private key")
+  end
+
+  def test_an_item_that_appears_after_a_failed_create_stops_the_run_and_says_to_check_it_without_a_second_item
+    use_1password
+    op = FakeOp.new(create_errors: ["connection reset by peer"], saved_anyway: true)
+
+    assert_equal 1, run_cli(op: op, typed: ["", ADDRESS, ""])
+
+    assert_includes @err.string, "so op may have saved the key after all. The script creates no second item. Check that " \
+                                 "1Password gives the key back whole, as step 7 of the runbook says: " \
+                                 "op read 'op://Private/Cutter for setdef/private key' | wc -l"
+    assert_includes @err.string, "GitHub registered the App Cutter for setdef, ID 123456, slug cutter-for-setdef. If the check " \
+                                 "prints 1 or fails, generate a new key on GitHub: #{NEW_KEY_STEPS}"
+    assert_equal 1, op.items.size
     refute_includes all_output, "MIIE"
   end
 

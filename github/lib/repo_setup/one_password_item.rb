@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "json"
+require_relative "key_maybe_saved"
 require_relative "key_not_saved"
 require_relative "key_store_unavailable"
 require_relative "op_command"
@@ -28,8 +29,8 @@ module RepoSetup
       # Raises KeyStoreUnavailable unless 1Password answers now, as OnePasswordItem#ready does.
       def ready = @item.ready
 
-      # Creates the item with the key of `app`, a RegisteredApp. Raises
-      # KeyNotSaved, without the key in its message, when `op` fails.
+      # Creates the item with the key of `app`, a RegisteredApp, as
+      # OnePasswordItem#create does.
       def save(app) = @item.create(app)
     end
 
@@ -42,6 +43,8 @@ module RepoSetup
       @reference = reference
       @op = op
       @log = log
+      @tries = 0
+      @created = false
     end
 
     def to_s = @reference.to_s
@@ -89,25 +92,59 @@ module RepoSetup
     # person spends in the browser, so the script asks again just before
     # GitHub gives it the key, while stopping still costs nothing. Use
     # Reserved#ready.
-    def ready
-      result = reach_vault
-      return if result.success?
-
-      raise KeyStoreUnavailable, "#{unreachable(result)}: sign in to 1Password or unlock it. The script hasn't asked GitHub " \
-                                 "for the App's private key yet."
-    end
+    def ready = reach_vault_or_raise
 
     # Creates the item, sending it to `op` on standard input, never in an
-    # argument. Use Reserved#save.
+    # argument, once `op item get` finds no item of that name. Use
+    # Reserved#save. Raises KeyStoreUnavailable, without the key in its
+    # message, when `op` fails or an item of that name is in the way; the
+    # caller may call it again, with the same `app`. A call after a failed
+    # one first runs `op vault get`, as `ready` does, so that `op` may ask the
+    # person to approve it again. Raises KeyMaybeSaved when the item exists
+    # after an `op item create` of this run failed, since `op` may have saved
+    # it after all, and never creates a second one.
     def create(app)
+      @tries += 1
+      reach_vault_or_raise if @tries > 1
+      make_way
       result = run("save the App's private key in 1Password as #{@reference}", "item", "create", "--vault", @reference.vault, "-",
                    input: JSON.generate(item(app)))
       return if result.success?
 
-      raise KeyNotSaved, "could not save the private key in 1Password as #{@reference}: #{shown(result.error, app.pem)}"
+      @created = true
+      unavailable("could not save the private key in 1Password as #{@reference}: #{shown(result.error, app.pem)}")
     end
 
     private
+
+    def unavailable(reason) = raise(KeyStoreUnavailable, reason)
+
+    def reach_vault_or_raise
+      result = reach_vault
+      unavailable("#{unreachable(result)}: sign in to 1Password or unlock it") unless result.success?
+    end
+
+    # Raises unless the item is still missing.
+    def make_way
+      result = run("check that the vault #{@reference.vault} has no item named #{@reference.item}",
+                   "item", "get", @reference.item, "--vault", @reference.vault)
+      return if missing?(result)
+      return unavailable(unknown(result)) unless found?(result)
+      raise KeyMaybeSaved, maybe_saved if @created
+
+      unavailable(in_the_way)
+    end
+
+    def maybe_saved
+      "op item create failed, but the vault #{@reference.vault} has an item named #{@reference.item} now, so op may have saved " \
+        "the key after all. The script creates no second item. Check that 1Password gives the key back whole, as step 7 of " \
+        "the runbook says: op read '#{@reference}' | wc -l"
+    end
+
+    def in_the_way
+      "1Password's vault #{@reference.vault} has an item named #{@reference.item} now, which this run didn't create: rename " \
+        "that item in 1Password, so no key is overwritten"
+    end
 
     def reach_vault
       vault = @reference.vault
@@ -142,17 +179,24 @@ module RepoSetup
                         "#{TAKEN_LABELS.join(', ')} too: give the key's field another name"
     end
 
-    # `op item get` says that it found no item only in its message.
     def refuse_item(result)
-      return if !result.success? && result.error.include?("isn't an item")
+      return if missing?(result)
 
-      if result.success? || result.error.include?("More than one item matches")
+      if found?(result)
         raise UsageError, "1Password's vault #{@reference.vault} already has an item named #{@reference.item}: give " \
                           "op_reference an item that doesn't exist, so no key is overwritten"
       end
 
-      raise UsageError, "could not tell whether the vault #{@reference.vault} has an item named #{@reference.item}: " \
-                        "#{result.error.strip}"
+      raise UsageError, unknown(result)
+    end
+
+    # `op item get` says that it found no item only in its message.
+    def missing?(result) = !result.success? && result.error.include?("isn't an item")
+
+    def found?(result) = result.success? || result.error.include?("More than one item matches")
+
+    def unknown(result)
+      "could not tell whether the vault #{@reference.vault} has an item named #{@reference.item}: #{result.error.strip}"
     end
 
     # How many characters of the key in a row count as part of it.

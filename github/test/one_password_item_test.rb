@@ -58,6 +58,7 @@ class OnePasswordItemTest < Minitest::Test
     assert_equal <<~TEXT, @log.string
       About to check that 1Password has the vault Private: op vault get Private
       About to check that the vault Private has no item named Cutter for setdef: op item get Cutter\\ for\\ setdef --vault Private
+      About to check that the vault Private has no item named Cutter for setdef: op item get Cutter\\ for\\ setdef --vault Private
       About to save the App's private key in 1Password as #{REFERENCE}: op item create --vault Private -
     TEXT
   end
@@ -144,10 +145,10 @@ class OnePasswordItemTest < Minitest::Test
     end
   end
 
-  def test_a_failed_create_says_so_with_ops_message_and_never_the_key
+  def test_a_failed_create_says_so_with_ops_message_and_never_the_key_and_may_be_tried_again
     op = FakeOp.new(create_error: "unable to save the item: rate limit exceeded")
 
-    error = assert_raises(RepoSetup::KeyNotSaved) { save(item(op: op)) }
+    error = assert_raises(RepoSetup::KeyStoreUnavailable) { save(item(op: op)) }
 
     assert_equal "could not save the private key in 1Password as #{REFERENCE}: [ERROR] 2026/12/02 10:00:00 unable to save " \
                  "the item: rate limit exceeded", error.message
@@ -156,10 +157,100 @@ class OnePasswordItemTest < Minitest::Test
   def test_a_failed_create_whose_message_holds_part_of_the_key_leaves_the_message_out
     op = FakeOp.new(create_error: "invalid value near MIIEpAIBAAKCAQEA")
 
-    error = assert_raises(RepoSetup::KeyNotSaved) { save(item(op: op)) }
+    error = assert_raises(RepoSetup::KeyStoreUnavailable) { save(item(op: op)) }
 
     refute_includes error.message, "MIIE"
     assert_includes error.message, "op's message held part of the key, so it isn't shown"
+  end
+
+  # Each try of saving the key once a try has failed.
+  def save_again(op, times: 1)
+    item(op: op).reserve do |reserved|
+      assert_raises(RepoSetup::KeyStoreUnavailable) { reserved.save(APP) }
+      (times - 1).times { assert_raises(RepoSetup::KeyStoreUnavailable) { reserved.save(APP) } }
+      op.calls.clear
+      op.interactive_calls.clear
+      reserved.save(APP)
+    end
+  end
+
+  def test_saves_the_key_on_a_later_try_after_op_item_create_fails
+    op = FakeOp.new(create_errors: ["connection reset"])
+
+    save_again(op)
+
+    assert_equal PEM, op.read(REFERENCE)
+    assert_equal 1, op.items.size
+  end
+
+  # 1Password may need the person's approval again by the time they try
+  # again, so the script lets op ask for it, then checks that no item has
+  # appeared, then creates one.
+  def test_a_later_try_checks_the_vault_aloud_and_that_the_item_is_still_missing_before_it_creates_one
+    op = FakeOp.new(create_errors: ["connection reset"])
+
+    save_again(op)
+
+    assert_equal [%w[vault get Private]], op.interactive_calls
+    assert_equal [%w[vault get Private], ["item", "get", "Cutter for setdef", "--vault", "Private"],
+                  ["item", "create", "--vault", "Private", "-"]], op.calls
+  end
+
+  def test_a_later_try_while_1password_does_not_answer_says_so_and_may_be_tried_again
+    op = FakeOp.new(create_errors: ["connection reset"])
+
+    item(op: op).reserve do |reserved|
+      assert_raises(RepoSetup::KeyStoreUnavailable) { reserved.save(APP) }
+      op.signed_in = false
+      error = assert_raises(RepoSetup::KeyStoreUnavailable) { reserved.save(APP) }
+
+      assert_equal "op vault get Private failed, and op says why above: sign in to 1Password or unlock it", error.message
+      op.signed_in = true
+      reserved.save(APP)
+    end
+
+    assert_equal PEM, op.read(REFERENCE)
+  end
+
+  # op can fail after 1Password has saved the item. A second item would
+  # leave a secret reference that matches two items, which op won't read.
+  def test_an_item_that_appears_after_a_failed_create_is_never_created_twice
+    op = FakeOp.new(create_errors: ["connection reset"], saved_anyway: true)
+
+    error = assert_raises(RepoSetup::KeyMaybeSaved) { save_again(op) }
+
+    assert_equal "op item create failed, but the vault Private has an item named Cutter for setdef now, so op may have " \
+                 "saved the key after all. The script creates no second item. Check that 1Password gives the key back " \
+                 "whole, as step 7 of the runbook says: op read '#{REFERENCE}' | wc -l", error.message
+    assert_equal 1, op.items.size
+    refute_includes op.calls, ["item", "create", "--vault", "Private", "-"]
+  end
+
+  def test_an_item_that_someone_else_made_during_the_run_is_left_alone_and_the_save_may_be_tried_again
+    op = FakeOp.new
+    item(op: op).reserve do |reserved|
+      op.with_item("Private", "Cutter for setdef")
+
+      error = assert_raises(RepoSetup::KeyStoreUnavailable) { reserved.save(APP) }
+
+      assert_equal "1Password's vault Private has an item named Cutter for setdef now, which this run didn't create: " \
+                   "rename that item in 1Password, so no key is overwritten", error.message
+    end
+    assert_equal 1, op.items.size
+    assert_equal [], op.items.first["fields"]
+  end
+
+  def test_a_later_try_that_cannot_tell_whether_the_item_exists_may_be_tried_again
+    op = FakeOp.new(create_errors: ["connection reset"])
+    item(op: op).reserve do |reserved|
+      assert_raises(RepoSetup::KeyStoreUnavailable) { reserved.save(APP) }
+      op.define_singleton_method(:get_item) { |*| failed("rate limit exceeded") }
+
+      error = assert_raises(RepoSetup::KeyStoreUnavailable) { reserved.save(APP) }
+
+      assert_includes error.message, "could not tell whether the vault Private has an item named Cutter for setdef: " \
+                                     "[ERROR] 2026/12/02 10:00:00 rate limit exceeded"
+    end
   end
 
   def test_reports_where_the_key_is_and_to_keep_it

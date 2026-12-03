@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "command_failed"
+require_relative "key_maybe_saved"
 require_relative "key_not_saved"
 require_relative "key_store_unavailable"
 require_relative "manifest_conversion"
@@ -13,9 +14,11 @@ module RepoSetup
   # doing at their browser what only a browser can: the script opens a local
   # page whose form posts the manifest to GitHub, the person creates the App
   # there and pastes back the address GitHub then shows, and the script
-  # trades the code in it for the App's ID and private key. It writes the key
-  # to the key file, prints the report, and offers to open the page where the
-  # person installs the App.
+  # trades the code in it for the App's ID and private key. Just before the
+  # trade, and again while saving the key fails in a way another try may get
+  # past, it asks the person to fix what stops the key's place and press
+  # Enter. It saves the key, prints the report, and offers to open the page
+  # where the person installs the App.
   class AppRegistration
     # What the person does on GitHub to generate a new private key for an
     # organization's App: the steps of GitHub's "Managing private keys for
@@ -74,7 +77,7 @@ module RepoSetup
     def register(reserved)
       state = @new_state.call
       code = RegistrationPage.new(@manifest, state).write(tmpdir: @tmpdir) { |page| code_from_browser(page, state) }
-      until_available("stop", stopped_before_exchange) { reserved.ready }
+      wait_for_key_store(reserved)
       app = exchange(code)
       save_key(reserved, app)
       app
@@ -118,16 +121,24 @@ module RepoSetup
     end
 
     # Runs the block until it raises no KeyStoreUnavailable. After each such
-    # error, says why and waits for Enter to run it again; when the input
-    # ends instead, raises CommandFailed with `gave_up`. `ending` says what
-    # ending the input does.
-    def until_available(ending, gave_up)
+    # error, says why, then `note`, and waits for Enter to run it again; when
+    # the input ends instead, raises CommandFailed with what `gave_up` makes
+    # of the error. `ending` says what ending the input does.
+    def until_available(ending, note, gave_up)
       yield
     rescue KeyStoreUnavailable => error
-      @terminal.say error.message
-      raise CommandFailed, gave_up unless @terminal.confirm("Press Enter to try again, or end the input to #{ending} #{END_OF_INPUT}.")
+      @terminal.say "#{error.message}. #{note}"
+      raise CommandFailed, gave_up.call(error) unless @terminal.confirm("Press Enter to try again, or end the input to #{ending} #{END_OF_INPUT}.")
 
       retry
+    end
+
+    # Asks the key's place whether it can take the key, just before GitHub
+    # sends it, while stopping still loses no key.
+    def wait_for_key_store(reserved)
+      until_available("stop", "The script hasn't asked GitHub for the App's private key yet.", ->(_) { stopped_before_exchange }) do
+        reserved.ready
+      end
     end
 
     def stopped_before_exchange
@@ -144,12 +155,23 @@ module RepoSetup
                            "and the script has no key for it. If it did, generate one #{NEW_KEY_STEPS}"
     end
 
+    # Never writes the key anywhere but where `reserved` keeps it: while
+    # that fails in a way another try may get past, the key stays in memory
+    # alone, for as long as the person keeps trying.
     def save_key(reserved, app)
-      reserved.save(app)
+      until_available("give up", "The script still holds the key, in memory only, and writes it nowhere else.",
+                      ->(error) { lost(error, app) }) { reserved.save(app) }
     rescue KeyNotSaved => error
-      raise CommandFailed, "#{error.message}. GitHub registered the App #{app.name}, ID #{app.id}, slug #{app.slug}, " \
-                           "and keeps no copy of its private key: generate a new one #{NEW_KEY_STEPS}"
+      raise CommandFailed, lost(error, app)
+    rescue KeyMaybeSaved => error
+      raise CommandFailed, "#{error.message}. #{registered(app)}. If the check prints 1 or fails, generate a new key #{NEW_KEY_STEPS}"
     end
+
+    def lost(error, app)
+      "#{error.message}. #{registered(app)}, and keeps no copy of its private key: generate a new one #{NEW_KEY_STEPS}"
+    end
+
+    def registered(app) = "GitHub registered the App #{app.name}, ID #{app.id}, slug #{app.slug}"
 
     def report(install_url, app_text)
       @report.changed("registered the GitHub App #{app_text}")

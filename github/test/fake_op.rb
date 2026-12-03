@@ -17,11 +17,16 @@ class FakeOp
 
   # `vaults` are the vaults the account has. `signed_in` false makes every
   # command fail as op does with no account signed in. `create_error`, when
-  # given, is what `op item create` says as it fails.
-  def initialize(vaults: ["Private"], signed_in: true, create_error: nil)
+  # given, is what `op item create` says as it fails, every time;
+  # `create_errors` is what it says on each try in turn, and it succeeds
+  # once they run out. `saved_anyway` makes a failed `op item create` save
+  # the item all the same, as when op loses its answer from 1Password.
+  def initialize(vaults: ["Private"], signed_in: true, create_error: nil, create_errors: [], saved_anyway: false)
     @vaults = vaults
     @signed_in = signed_in
     @create_error = create_error
+    @create_errors = create_errors.dup
+    @saved_anyway = saved_anyway
     @items = []
     @calls = []
     @interactive_calls = []
@@ -91,10 +96,9 @@ class FakeOp
   end
 
   def create(vault, input)
-    return failed(@create_error) if @create_error
-
-    @items << JSON.parse(input).merge("vault" => vault)
-    done
+    error = @create_error || @create_errors.shift
+    @items << JSON.parse(input).merge("vault" => vault) if error.nil? || @saved_anyway
+    error ? failed(error) : done
   end
 
   def done = RepoSetup::OpCommand::Result.new(success: true, error: "")

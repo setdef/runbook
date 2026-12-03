@@ -57,9 +57,14 @@
 #        POST https://api.github.com/app-manifests/CODE/conversions, with
 #        a time limit of 30 seconds each to connect, send, and read, and
 #        no credential: the code is the credential.
-#     5. Saves the private key. With op_reference, it runs
+#     5. Saves the private key. With op_reference, it checks with op item
+#        get that the item is still missing, then runs
 #        op item create --vault VAULT - and sends the item to op on
-#        standard input, never in an argument. With file, it writes the
+#        standard input, never in an argument. When that fails, it keeps
+#        the key in memory, and asks you to press Enter to try again, or
+#        end the input to give up; each later try runs op vault get first.
+#        When the item exists after a failed op item create, it creates no
+#        second one and says to check it. With file, it writes the
 #        key to PATH, which step 1 created, readable by you alone except
 #        on Windows.
 #     6. Prints the report on standard output: the App's name, ID, slug,
@@ -103,7 +108,8 @@
 #     1    You stopped before the browser opened, ended the input before
 #          you gave an address, or ended it while op vault get failed before
 #          the exchange, GitHub refused the code or gave no answer,
-#          or the key could not be saved. When it stops after you pasted
+#          or the key could not be saved and you gave up, or the item
+#          exists after a failed op item create. When it stops after you pasted
 #          an address, the message says GitHub may already have created the
 #          App, which has no saved key, and gives the steps to generate a
 #          new key.
