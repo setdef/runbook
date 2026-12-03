@@ -40,8 +40,11 @@ module RepoSetup
     # questions there, so pull requests and Discussions are off for it.
     # `roles` is a CollaboratorRoles. `forum` is a Forum, or nil when the
     # site config has no forum address; it is asked only to report.
-    def initialize(project:, github:, runner:, path:, report:, roles:, forum: nil)
+    # `options` are the options a person gave, each path made absolute, which
+    # every line that says to run the script again repeats.
+    def initialize(project:, github:, runner:, path:, report:, roles:, forum: nil, options: [])
       @project = project
+      @rerun = Scripts.command(Scripts::NEW_REPO_SETUP, project.file, options)
       @name = project.repository
       @github = github
       @runner = runner
@@ -73,7 +76,7 @@ module RepoSetup
       apply_graphql_settings(repo)
       reporting.call(repo)
       ImmutableReleases.new(name: @name, github: @github, report: @report).call(repo)
-      TagRulesets.new(name: @name, project_file: @project.file, github: @github, report: @report).call(repo)
+      TagRulesets.new(name: @name, rerun: @rerun, github: @github, report: @report).call(repo)
       set_default_branch(repo)
       @roles.call
     end
@@ -217,12 +220,11 @@ module RepoSetup
     # may hold files that must not be public, so the step says to look first.
     def push_step(default_branch)
       now = " (it is #{default_branch} now)" if default_branch
-      rerun = Scripts.command("github/new_repo_setup/new_repo_setup.rb", @project.file)
-      return "Push #{TRUNK} (git push -u origin #{TRUNK}), then run #{rerun} again; " \
+      return "Push #{TRUNK} (git push -u origin #{TRUNK}), then run #{@rerun} again; " \
              "#{DEFAULT_BRANCH_CHECK}#{now}." if @path.nil? || commit_on_trunk?
 
       git = "git -C #{Shellwords.escape(@path)}"
-      "Make the first commit, then push #{TRUNK}, then run #{rerun} again; " \
+      "Make the first commit, then push #{TRUNK}, then run #{@rerun} again; " \
         "#{DEFAULT_BRANCH_CHECK}#{now}. First check that #{git} status lists no file that mustn't be public. Then run: " \
         "#{git} add -A, #{git} commit -m \"chore: first commit\", #{git} push -u origin #{TRUNK}"
     end

@@ -79,7 +79,7 @@ When you add a repository, add its project file to `projects/`, so that the audi
 
 ## Reference
 
-`ruby github/audit/audit.rb --help` prints the script's manual, with every option and exit status. `--config FILE` reads another site file in place of `github/github.yml` (a relative path is taken from the current folder, and one that starts with `~/` from your home folder), and `--gh COMMAND` runs another command in place of `gh`, one that takes the same arguments.
+`ruby github/audit/audit.rb --help` prints the script's manual, with every option and exit status. `--config FILE` reads another site file in place of `github/github.yml` (a relative path is taken from the current folder, and one that starts with `~/` from your home folder), and `--gh COMMAND` runs another command in place of `gh`, one that takes the same arguments. A line that says to run the new-repository script again gives the command with the `--config` and `--gh` you gave, the site file's path made absolute.
 
 ### What it checks
 

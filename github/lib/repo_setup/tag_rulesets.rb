@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require_relative "command_failed"
-require_relative "scripts"
 require_relative "tag_ruleset"
 
 module RepoSetup
@@ -36,9 +35,10 @@ module RepoSetup
     STEP = "In the repository's Settings, under Rules, Rulesets, make a tag ruleset named %<name>s under which " \
            "%<purpose>s."
 
-    def initialize(name:, project_file:, github:, report:)
+    # `rerun` is the command that runs the new-repository script again.
+    def initialize(name:, rerun:, github:, report:)
       @name = name
-      @project_file = project_file
+      @rerun = rerun
       @github = github
       @report = report
     end
@@ -79,7 +79,7 @@ module RepoSetup
     def report_other_target(wanted, found)
       @report.todo("The ruleset #{wanted.name.inspect} targets #{found['target']}, not tags, so it was left as it is. " \
                    "Rename it in the repository's Settings, under Rules, Rulesets, then run " \
-                   "#{Scripts.command('github/new_repo_setup/new_repo_setup.rb', @project_file)} again.", drift: true)
+                   "#{@rerun} again.", drift: true)
     end
 
     # An account that may not change a ruleset doesn't see its bypass list. The

@@ -206,6 +206,20 @@ class RepoSetupAuditTest < Minitest::Test
                                  "the run checks that trunk is the default branch and sets it if not (it is main now)."
   end
 
+  def test_the_line_that_says_to_run_the_setup_again_repeats_the_site_file_and_gh_given
+    File.write(File.join(@home, "other.yml"), CONFIG)
+    project("widget")
+    machine = FakeMachine.new(gh: ["my-gh"])
+    machine.with_repository("setdef/widget", **RIGHT, "default_branch" => "main")
+    machine.branch("setdef/widget", "main")
+
+    assert_equal 1, run_audit("--config", "~/other.yml", "--gh", "my-gh", machine: machine)
+
+    rerun = Shellwords.join(["ruby", "#{File.expand_path('../..', __dir__)}/github/new_repo_setup/new_repo_setup.rb",
+                             "--config", File.join(@home, "other.yml"), "--gh", "my-gh", File.join(@projects, "widget.yml")])
+    assert_includes @out.string, "then run #{rerun} again;"
+  end
+
   def test_from_1_0_0_on_stable_as_the_default_branch_has_not_drifted
     project("widget")
     tidy("widget")

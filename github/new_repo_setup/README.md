@@ -141,7 +141,7 @@ The script can run again at any time. It creates only what is missing, and sends
 
 ## Reference
 
-`ruby github/new_repo_setup/new_repo_setup.rb --help` prints the script's manual, with every option and exit status. `--config FILE` reads another site file in place of `github/github.yml` (a relative path is taken from the current folder), and `--gh COMMAND` runs another command in place of `gh`, one that takes the same arguments.
+`ruby github/new_repo_setup/new_repo_setup.rb --help` prints the script's manual, with every option and exit status. `--config FILE` reads another site file in place of `github/github.yml` (a relative path is taken from the current folder), and `--gh COMMAND` runs another command in place of `gh`, one that takes the same arguments. A "To do" line that says to run the script again gives the command with the `--config`, `--path`, and `--gh` you gave, each path made absolute, so the next run reads the same files.
 
 ### The files
 

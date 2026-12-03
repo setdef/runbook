@@ -791,6 +791,23 @@ class RepoSetupCliTest < Minitest::Test
                                  "the run checks that trunk is the default branch and sets it if not (it is main now)."
   end
 
+  def test_every_run_again_line_repeats_the_options_given_with_each_path_made_absolute
+    here = File.join(@home, "here")
+    FileUtils.mkdir_p(here)
+    File.write(File.join(here, "other site.yml"), CONFIG)
+    machine = FakeMachine.new(gh: ["env", "GH_HOST=github.com"]).with_forum_category(FORUM, "widget")
+    machine.with_repository(SLUG).with_ruleset(SLUG, TAG_RULESETS.first.merge("target" => "push"))
+
+    assert_equal 0, run_cli("--config", "other site.yml", "--path", "w", "--gh", "env GH_HOST=github.com",
+                            machine: machine, cwd: here)
+
+    rerun = Shellwords.join(["ruby", "#{ROOT}/github/new_repo_setup/new_repo_setup.rb",
+                             "--config", File.join(here, "other site.yml"), "--path", File.join(here, "w"),
+                             "--gh", "env GH_HOST=github.com", @project])
+    assert_includes @out.string, "then run #{rerun} again; the run checks"
+    assert_includes @out.string, "under Rules, Rulesets, then run #{rerun} again."
+  end
+
   def test_the_push_to_do_asks_for_the_first_commit_when_trunk_has_none
     run_cli
 

@@ -61,19 +61,21 @@ module RepoSetup
     private
 
     def parse
-      options = { gh: ["gh"], config: @default_config, dry_run: false, help: false }
+      options = { given: {}, dry_run: false, help: false }
       rest = parser(options).parse(@argv)
       return options if options[:help]
       raise OptionParser::MissingArgument, "a project file" unless rest.size == 1
 
-      options.merge(project: rest.first)
+      given = options[:given]
+      options.merge(project: rest.first, config: given.fetch("--config", @default_config), path: given["--path"],
+                    gh: Shellwords.split(given.fetch("--gh", "gh")))
     end
 
     def parser(options)
       OptionParser.new do |o|
-        o.on("--path DIR") { |dir| options[:path] = @paths.resolve(dir) }
-        o.on("--gh COMMAND") { |command| options[:gh] = Shellwords.split(command) }
-        o.on("--config FILE") { |file| options[:config] = @paths.resolve(file) }
+        o.on("--path DIR") { |dir| options[:given]["--path"] = @paths.resolve(dir) }
+        o.on("--gh COMMAND") { |command| options[:given]["--gh"] = command }
+        o.on("--config FILE") { |file| options[:given]["--config"] = @paths.resolve(file) }
         o.on("-n", "--dry-run") { options[:dry_run] = true }
         o.on("-h", "--help") do
           options[:help] = true
@@ -91,7 +93,7 @@ module RepoSetup
       report = Report.new(dry_run: options[:dry_run])
       RepositorySetup.new(
         project: project, github: github, runner: runner, report: report,
-        path: options.fetch(:path) { local_folder(config, name, options[:config]) },
+        path: options[:path] || local_folder(config, name, options[:config]), options: options[:given].to_a.flatten,
         roles: CollaboratorRoles.new(name: name, github: github, wanted: config.collaborators, report: report),
         forum: config.forum_url && Forum.new(runner: runner, url: config.forum_url)
       )

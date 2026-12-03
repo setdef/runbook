@@ -59,17 +59,19 @@ module RepoSetup
     private
 
     def parse
-      options = { gh: ["gh"], config: @default_config, help: false }
+      options = { given: {}, help: false }
       rest = parser(options).parse(@argv)
       return options if options[:help]
 
-      options.merge(files: rest.empty? ? Dir[File.join(@default_projects, "*.yml")].sort : rest)
+      given = options[:given]
+      options.merge(files: rest.empty? ? Dir[File.join(@default_projects, "*.yml")].sort : rest,
+                    config: given.fetch("--config", @default_config), gh: Shellwords.split(given.fetch("--gh", "gh")))
     end
 
     def parser(options)
       OptionParser.new do |o|
-        o.on("--config FILE") { |file| options[:config] = @paths.resolve(file) }
-        o.on("--gh COMMAND") { |command| options[:gh] = Shellwords.split(command) }
+        o.on("--config FILE") { |file| options[:given]["--config"] = @paths.resolve(file) }
+        o.on("--gh COMMAND") { |command| options[:given]["--gh"] = command }
         o.on("-h", "--help") do
           options[:help] = true
           @out.puts @help
@@ -82,7 +84,7 @@ module RepoSetup
 
       config = SiteConfig.load(options[:config], windows: @windows)
       Audit.new(projects: options[:files].map { |file| ProjectConfig.load(file) },
-                config: config, gh: options[:gh], home: @home,
+                config: config, gh: options[:gh], home: @home, options: options[:given].to_a.flatten,
                 runner: DryRunRunner.new(@runner, StringIO.new))
     end
   end

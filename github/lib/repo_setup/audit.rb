@@ -17,7 +17,10 @@ module RepoSetup
     # What an audit found: the `lines` to print, and whether anything `drifted`.
     Result = Data.define(:lines, :drifted)
 
-    def initialize(projects:, config:, runner:, home:, gh: ["gh"])
+    # `options` are the options a person gave, which every line that says to
+    # run the new-repository script again repeats.
+    def initialize(projects:, config:, runner:, home:, gh: ["gh"], options: [])
+      @options = options
       @projects = projects
       @config = config
       @runner = runner
@@ -48,7 +51,7 @@ module RepoSetup
       report = Report.new(dry_run: true)
       roles = CollaboratorRoles.new(name: project.repository, github: github, wanted: @config.collaborators, report: report)
       setup = RepositorySetup.new(project: project, github: github, runner: @runner, path: nil, report: report,
-                                  roles: roles)
+                                  roles: roles, options: @options)
       setup.converge
       local_folder(project, setup, report)
       [report.differences, report.reminders]

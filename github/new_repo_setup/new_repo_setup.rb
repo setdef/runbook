@@ -94,9 +94,12 @@
 #     sends only the settings and roles that differ. It prints a report
 #     on standard output: "Already:" for each setting that is right,
 #     "Changed:" for each change, "Nothing to change." when there is
-#     none, and "To do:" for each thing it leaves to you. Before each
-#     command that changes something, it says on standard error what it
-#     is about to run. It runs every command without a shell.
+#     none, and "To do:" for each thing it leaves to you. A "To do:" line
+#     that says to run the script again gives the command with the
+#     --config, --path, and --gh you gave, each path made absolute.
+#     Before each command that changes something, it says on standard
+#     error what it is about to run. It runs every command without a
+#     shell.
 #
 # FILES
 #     PROJECT_FILE    YAML, one per project, shared with the other runbooks
