@@ -1123,6 +1123,26 @@ class RepoSetupCliTest < Minitest::Test
     assert_includes @out.string, "Would run: gh api -X PUT repos/#{PERSONAL}/collaborators/widget-bot\n"
   end
 
+  def test_on_a_personal_repository_the_owner_is_known_whatever_the_letter_case_of_the_site_file
+    personal_repository("A-Person" => "push")
+
+    assert_equal 0, run_cli
+
+    assert_includes @out.string, "To do: The site file lists A-Person as push, but A-Person owns #{PERSONAL}"
+    assert(@machine.writes.none? { |c| c.join(" ").include?("collaborators") })
+  end
+
+  def test_a_dry_run_for_a_personal_repository_that_does_not_exist_leaves_its_owner_as_admin
+    write_project(repository: PERSONAL)
+    write_config("collaborators:\n  a-person: admin\n", folders: "local_root: #{File.join(@home, 'code')}\n")
+    @machine.with_personal_account("a-person")
+
+    assert_equal 0, run_cli("--dry-run")
+
+    assert_includes @out.string, "Already: a-person is admin"
+    refute_includes @out.string, "collaborators/a-person"
+  end
+
   PVR_READ = ["gh", "api", "repos/setdef/widget/private-vulnerability-reporting"].freeze
   PVR_ENABLE = ["gh", "api", "-X", "PUT", "repos/setdef/widget/private-vulnerability-reporting"].freeze
 

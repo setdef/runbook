@@ -25,6 +25,11 @@ module RepoSetup
       role == (owner?(login) ? "admin" : "push")
     end
 
+    # Whether `login` owns a personal account's repository, where the owner is
+    # always its admin. Nothing asks GitHub, which has no such repository in a
+    # dry run before the first run.
+    def owns?(login) = personal && owner?(login)
+
     # Whether `login` is the owner's account. GitHub ignores letter case in
     # account names, so this does too.
     def owner?(login) = login.casecmp?(self.login)

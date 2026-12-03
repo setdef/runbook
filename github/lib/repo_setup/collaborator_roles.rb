@@ -53,7 +53,7 @@ module RepoSetup
     def apply(login, role)
       return ungrantable(login, role) unless @owner.grantable?(login, role)
 
-      current = @github.collaborator_role(@name, login)
+      current = @owner.owns?(login) ? "admin" : @github.collaborator_role(@name, login)
       return @report.unchanged("#{login} is #{role}") if current == REPORTED_AS.fetch(role, role)
       return pending(login, role) if invited_as?(login, role)
 
@@ -92,7 +92,7 @@ module RepoSetup
 
     def report_unlisted
       @github.direct_collaborators(@name).each do |login, role|
-        next if same?(login, signed_in) || (@owner.personal && @owner.owner?(login)) ||
+        next if same?(login, signed_in) || @owner.owns?(login) ||
                 @wanted.keys.any? { |listed| same?(listed, login) }
 
         @report.todo("#{login} has the role #{role}, which github.yml doesn't list. Add #{login} to github.yml, " \
