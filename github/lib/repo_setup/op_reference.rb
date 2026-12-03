@@ -18,7 +18,11 @@ module RepoSetup
     # The whole of a reference to a field outside any section.
     PATTERN = %r{\Aop://(#{NAME})/(#{NAME})/(#{NAME})\z}
 
-    # The reference that `text` spells. Raises Invalid when it isn't one.
+    # The reference that `text` spells. Raises Invalid when it isn't one, or
+    # when a name starts with -: `op` takes an argument that starts with -
+    # for an option, and - alone for its standard input, and the script
+    # passes the vault and the item to `op` as arguments. The field gets the
+    # same rule, so that every name follows one.
     def self.parse(text)
       match = PATTERN.match(text.to_s)
       unless match
@@ -26,7 +30,15 @@ module RepoSetup
                        "-, _, and ., the characters a 1Password secret reference takes"
       end
 
-      new(vault: match[1], item: match[2], field: match[3])
+      names = { vault: match[1], item: match[2], field: match[3] }
+      part, = names.find { |_, name| name.start_with?("-") }
+      if part
+        raise Invalid, "op_reference's #{part} starts with -. op reads an argument that starts with - as an option, and - " \
+                       "alone as its standard input, so the script takes no name that starts with -: give the #{part} " \
+                       "a name that starts with a letter, a digit, _, or ."
+      end
+
+      new(**names)
     end
 
     def to_s = "op://#{vault}/#{item}/#{field}"

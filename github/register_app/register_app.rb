@@ -23,7 +23,8 @@
 #           field labeled FIELD and the App's ID and page in the fields
 #           "App ID" and "App page", so that op read op://VAULT/ITEM/FIELD
 #           gives the key. Each name has only letters, digits, spaces, -,
-#           _, and .
+#           _, and ., and doesn't start with -, which op reads as an
+#           option.
 #       file: PATH
 #           A file that doesn't exist yet, in a folder that does. A
 #           relative PATH is taken from the current folder, and one that

@@ -40,9 +40,10 @@ local_root: ~/code
 # child process inherits it.
 app_key:
   # A 1Password secret reference, written op://VAULT/ITEM/FIELD, where each
-  # name has only letters, digits, spaces, -, _, and . The script creates the
-  # item ITEM in the vault VAULT, with the key in the field FIELD, and stops
-  # with exit status 2 when the item exists already.
+  # name has only letters, digits, spaces, -, _, and ., and doesn't start
+  # with -, which op reads as an option. The script creates the item ITEM
+  # in the vault VAULT, with the key in the field FIELD, and stops with exit
+  # status 2 when the item exists already.
   op_reference: op://VAULT/ITEM/FIELD
   # The path of a file that doesn't exist yet, in a folder that does. The
   # script creates it, readable by you alone except on Windows, and stops

@@ -582,6 +582,16 @@ class RegisterAppCliTest < Minitest::Test
     assert_equal 2, run_cli("--dry-run", typed: [], op: FakeOp.new.with_item("Private", "Cutter for setdef"))
   end
 
+  def test_an_item_name_that_starts_with_a_hyphen_exits_with_2_before_running_op
+    use_1password("op://Private/-Cutter/private key")
+
+    assert_equal 2, run_cli
+
+    assert_includes @err.string, "op_reference's item starts with -"
+    assert_empty @op.calls
+    assert_empty @opener.targets
+  end
+
   def test_runs_the_op_command_the_person_gives
     use_1password
 

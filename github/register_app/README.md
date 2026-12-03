@@ -27,7 +27,7 @@ The examples register the App in `setdef` and save its key in 1Password as `op:/
    ```
    <!-- SPDX-SnippetEnd -->
 
-   The reference is written `op://VAULT/ITEM/FIELD`. The vault must exist, and the vault must have no item named ITEM yet: the script creates the item, and never overwrites one, because the item in the way may hold another App's only copy of its key. Write each name with letters, digits, spaces, `-`, `_`, and `.` only, the characters 1Password accepts in a name in a secret reference ([Secret reference syntax](https://www.1password.dev/cli/secret-reference-syntax)). The script puts the App's ID and page in two more fields, `App ID` and `App page`, and 1Password gives an item its notes in a field labeled `notesPlain`, so FIELD can be none of these.
+   The reference is written `op://VAULT/ITEM/FIELD`. The vault must exist, and the vault must have no item named ITEM yet: the script creates the item, and never overwrites one, because the item in the way may hold another App's only copy of its key. Write each name with letters, digits, spaces, `-`, `_`, and `.` only, the characters 1Password accepts in a name in a secret reference ([Secret reference syntax](https://www.1password.dev/cli/secret-reference-syntax)), and start none with `-`: `op` reads an argument that starts with `-` as an option, and `-` alone as its standard input. The script puts the App's ID and page in two more fields, `App ID` and `App page`, and 1Password gives an item its notes in a field labeled `notesPlain`, so FIELD can be none of these.
 
    To save the key in a file instead, give `file` in place of `op_reference`, never both. Make a folder for it first, under your home folder and outside every repository and every folder a cloud service copies:
 
@@ -175,7 +175,7 @@ The script doesn't save a key you generate this way. Keep the downloaded file as
 
 | Key | What it holds |
 | --- | --- |
-| `op_reference` | A 1Password secret reference, `op://VAULT/ITEM/FIELD`, to a vault that exists and an item that doesn't. Each name has only letters, digits, spaces, `-`, `_`, and `.`, and FIELD is none of `App ID`, `App page`, and `notesPlain`, in any letter case. |
+| `op_reference` | A 1Password secret reference, `op://VAULT/ITEM/FIELD`, to a vault that exists and an item that doesn't. Each name has only letters, digits, spaces, `-`, `_`, and `.`, and doesn't start with `-`, and FIELD is none of `App ID`, `App page`, and `notesPlain`, in any letter case. |
 | `file` | The path of a file that doesn't exist, in a folder that does. A relative path is taken from the current folder, and one that starts with `~/` from your home folder. |
 
 With `op_reference`, the script creates a Secure Note titled ITEM in the vault VAULT, with three fields:
