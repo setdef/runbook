@@ -20,9 +20,9 @@ module RepoSetup
     # organization's App: the steps of GitHub's "Managing private keys for
     # GitHub Apps", under "Generating private keys". Follows "generate a new
     # key" in a sentence.
-    KEY_PAIRS = "on GitHub: in the upper-right corner of any page, click your profile picture, then Your organizations, " \
-                "then Settings to the right of the organization; in the left sidebar, click Developer settings, then " \
-                "GitHub Apps; next to the App, click Edit; in the left sidebar, click Credentials, then Key pairs; click New key."
+    NEW_KEY_STEPS = "on GitHub: in the upper-right corner of any page, click your profile picture, then Your organizations, " \
+                    "then Settings to the right of the organization; in the left sidebar, click Developer settings, then " \
+                    "GitHub Apps; next to the App, click Edit; in the left sidebar, click Credentials, then Key pairs; click New key."
 
     # What the script says when the person types a blank line at the address prompt.
     NOTHING_TYPED = "Nothing typed. Paste the address, or end the input to stop (Ctrl-D, or Ctrl-Z then Enter on Windows)."
@@ -108,7 +108,7 @@ module RepoSetup
     end
 
     def no_address
-      "The input ended before an address, so the script stopped. If you created the App, it has no saved private key: generate one #{KEY_PAIRS}"
+      "The input ended before an address, so the script stopped. If you created the App, it has no saved private key: generate one #{NEW_KEY_STEPS}"
     end
 
     # The person has created the App by now, so whatever stops the exchange
@@ -117,14 +117,14 @@ module RepoSetup
       @conversion.call(code)
     rescue CommandFailed => error
       raise CommandFailed, "#{error.message.delete_suffix('.')}. GitHub may already have created the App #{@manifest.name}, " \
-                           "and the script has no key for it. If it did, generate one #{KEY_PAIRS}"
+                           "and the script has no key for it. If it did, generate one #{NEW_KEY_STEPS}"
     end
 
     def save_key(reserved, app)
       reserved.write(app.pem)
     rescue KeyFile::NotWritten => error
       raise CommandFailed, "#{error.message}. GitHub registered the App #{app.name}, ID #{app.id}, slug #{app.slug}, " \
-                           "and keeps no copy of its private key: generate a new one #{KEY_PAIRS}"
+                           "and keeps no copy of its private key: generate a new one #{NEW_KEY_STEPS}"
     end
 
     def report(install_url, app_text)

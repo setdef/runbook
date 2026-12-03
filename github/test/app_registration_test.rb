@@ -37,7 +37,7 @@ class AppRegistrationTest < Minitest::Test
 
     assert_includes error.message, "could not write the private key to KEY: No space left on device"
     assert_includes error.message, "GitHub registered the App Cutter for setdef, ID 123456, slug cutter-for-setdef"
-    assert_includes error.message, "generate a new one #{RepoSetup::AppRegistration::KEY_PAIRS}"
+    assert_includes error.message, "generate a new one #{RepoSetup::AppRegistration::NEW_KEY_STEPS}"
     assert_empty @out.string
   end
 end
