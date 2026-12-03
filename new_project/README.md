@@ -45,7 +45,7 @@ The examples set up a project named Widget, with the repository `setdef/widget` 
 
 5. For a project with a `forum` part, make a second commit in the clone, and don't push it. It is the test patch, so make it one worth having, such as a commit that links the category from the project's README, which the forum runbook's [Afterward](../forum/new_project_setup/README.md#afterward) asks for anyway. Send it to the category, and apply it (steps 5 and 6 of [Set up the category](../forum/new_project_setup/README.md#set-up-the-category)). Its optional step 7 checks that the category takes mail from an address with no forum account.
 
-This order needs the least rework. The repository comes first, because its clone is where the first commit and the test patch come from. The category comes before the test patch, because the category's incoming address is where the patch goes. The test patch is a second commit, after the first commit is pushed, because the forum runbook applies it by moving the branch back to `origin/trunk` and running `git am` there: the commit it sends has to be one that `origin/trunk` doesn't have yet.
+This order needs the least rework. The repository comes first, because its clone is where the first commit and the test patch come from. The category comes before the test patch, because the category's incoming address is where the patch goes. The test patch is a second commit, after the first commit is pushed, because you apply it, in the forum runbook, by moving the branch back to `origin/trunk` and running `git am` there: the commit you send has to be one that `origin/trunk` doesn't have yet.
 
 ## Afterward
 
