@@ -85,6 +85,14 @@ class ManifestConversionTest < Minitest::Test
     refute_includes error.message, "CLIENT-SECRET"
   end
 
+  def test_an_answer_with_an_empty_or_null_field_fails_instead_of_saving_an_empty_key
+    [nil, ""].each do |blank|
+      error = assert_raises(RepoSetup::CommandFailed) { convert(answer(201, JSON.generate(ANSWER.merge("pem" => blank)))) }
+
+      assert_includes error.message, "pem"
+    end
+  end
+
   def test_an_answer_that_is_not_json_fails
     assert_raises(RepoSetup::CommandFailed) { convert(answer(201, "not json")) }
   end

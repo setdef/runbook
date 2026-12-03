@@ -41,7 +41,7 @@ module RepoSetup
 
     def app(body)
       answer = JSON.parse(body)
-      missing = FIELDS.reject { |field| answer.is_a?(Hash) && answer.key?(field) }
+      missing = FIELDS.reject { |field| answer.is_a?(Hash) && !answer[field].to_s.empty? }
       raise CommandFailed, "GitHub's answer has no #{missing.join(', ')}" unless missing.empty?
 
       RegisteredApp.new(**answer.slice(*FIELDS).transform_keys(&:to_sym))
