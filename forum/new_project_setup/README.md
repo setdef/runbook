@@ -2,7 +2,7 @@
 
 Give a project a category on a Discourse forum, where people outside the project ask questions, report problems, and send patches by email. This runbook is for a Discourse admin. A category that people send email to needs settings beyond its name and colors, and it's easy to miss one: unless the category's `email_in_allow_strangers` is on, Discourse rejects mail from anyone with no forum account, and patches by email come from people who have never signed up. `forum/new_project_setup/new_project_setup.rb` sets the category up the same way every time, and [What the script does](#what-the-script-does) shows each of its API calls as a `curl` command, for doing it by hand or for seeing what the script changes.
 
-The examples set up a project named Widget, with the slug `widget`, on the forum `forum.example.com`. Run every command from the root of this repository.
+The examples set up a project named Widget, with the slug `widget`, on the forum `forum.example.com`, and send its test patch from its clone in `~/code/setdef/widget`. Run every command from the root of this repository; the commands for the clone reach it with `git -C`.
 
 ## Before you start
 
@@ -175,7 +175,7 @@ The examples set up a project named Widget, with the slug `widget`, on the forum
 
    When `widget.yml` has a `github` part and GitHub answers anything but 200 for its repository, the script prints a "To do" line on standard output, with the command that creates the repository. The command gives the script and the project file by absolute path, so you can run it from any folder. GitHub answers 404 for a private repository to a request with no key, so read the line as a clue. The script changes nothing because of it, and still exits with 0.
 
-5. Send a test patch. From a clone of the project, with [`git send-email`](https://git-send-email.io) set up, send one commit worth having to the category's address. Send a commit that you haven't pushed, since step 6 applies it to the clone, where it must not be the branch tip already:
+5. Send a test patch. From the project's clone, with [`git send-email`](https://git-send-email.io) set up, send one commit worth having to the category's address. Send a commit that you haven't pushed, since step 6 applies it to the clone, where it must not be the branch tip already:
 
    <!--
    SPDX-SnippetBegin
@@ -183,7 +183,7 @@ The examples set up a project named Widget, with the slug `widget`, on the forum
    SPDX-SnippetCopyrightText: 2026 setdef
    -->
    ```zsh
-   git send-email --to=replies+widget@forum.example.com \
+   git -C ~/code/setdef/widget send-email --to=replies+widget@forum.example.com \
      --8bit-encoding=UTF-8 --suppress-cc=all -1
    ```
    <!-- SPDX-SnippetEnd -->
@@ -202,9 +202,9 @@ The examples set up a project named Widget, with the slug `widget`, on the forum
    SPDX-SnippetCopyrightText: 2026 setdef
    -->
    ```zsh
-   git reset --keep origin/trunk
+   git -C ~/code/setdef/widget reset --keep origin/trunk
 
-   curl -sL https://forum.example.com/git-patches/POST_ID.patch | git am
+   curl -sL https://forum.example.com/git-patches/POST_ID.patch | git -C ~/code/setdef/widget am
    ```
    <!-- SPDX-SnippetEnd -->
 
@@ -222,13 +222,11 @@ The examples set up a project named Widget, with the slug `widget`, on the forum
      | jq '.post_stream.posts[0].id'
 
    forum_curl https://forum.example.com/posts/POST_ID/raw-email.json \
-     | jq -r .raw_email > patch.eml
-
-   git am patch.eml
+     | jq -r .raw_email | git -C ~/code/setdef/widget am
    ```
    <!-- SPDX-SnippetEnd -->
 
-   `TOPIC_ID` is the number at the end of the topic's address, and `POST_ID` is the number the first command prints. Check that the applied commit is the one you sent, then push it.
+   `TOPIC_ID` is the number at the end of the topic's address, and `POST_ID` is the number the first command prints. Check that the applied commit is the one you sent, with `git -C ~/code/setdef/widget show --stat`, then push it with `git -C ~/code/setdef/widget push`.
 
 To change the template or the description later, edit the project's Markdown files and run the script again. To change the incoming address, edit `address_pattern` and run it again. A second run creates no second category: it finds the one with the slug, reads its template, address, strangers setting, and description, and sends only what differs from the files.
 
