@@ -75,11 +75,11 @@ The examples register the App in `setdef` and save its key to `~/keys/cutter-for
 
 4. On the page, click **Register on GitHub**. GitHub shows the App's name, which you can still change. Click **Create GitHub App**.
 
-5. Copy the address from your browser's address bar, and paste it at the script's prompt. The script checks that the address is on `https://github.com` and comes from this run, and asks again when it doesn't. It then asks GitHub for the App's ID and private key, writes the key to the file, and prints a report with the App's ID, slug, and page.
+5. Copy the address from your browser's address bar, and paste it at the script's prompt. The script checks that the address is on `https://github.com` and comes from this run, and asks again when it doesn't, or when you press Enter with nothing typed. To stop instead, end the input (Ctrl-D, or Ctrl-Z then Enter on Windows). The script then asks GitHub for the App's ID and private key, writes the key to the file, and prints a report with the App's ID, slug, and page.
 
 6. The script says "Press Enter to open the installation page, where you pick the repositories." Press Enter, choose **Only select repositories**, pick the repositories that use Cutter, and click **Install** ([Installing your own GitHub App](https://docs.github.com/en/apps/using-github-apps/installing-your-own-github-app)). [Why only the repositories that use it](#why-only-the-repositories-that-use-it) says why. To leave it for later, end the input instead (Ctrl-D, or Ctrl-Z then Enter on Windows): the report holds the page's address.
 
-The script exits with status 0 when the App is registered and its key saved. It exits with 1 when you stop before the browser opens or give no address, when GitHub refuses the code or gives no answer, or when the key can't be written. It exits with 2, before it writes or opens anything, for bad usage: no `--key-file`, a key file that exists or whose folder doesn't, or an organization or App name that GitHub would refuse.
+The script exits with status 0 when the App is registered and its key saved. It exits with 1 when you stop before the browser opens or end the input before you give an address, when GitHub refuses the code or gives no answer, or when the key can't be written. It exits with 2, before it writes or opens anything, for bad usage: no `--key-file`, a key file that exists or whose folder doesn't, or an organization or App name that GitHub would refuse.
 
 ## Afterward
 

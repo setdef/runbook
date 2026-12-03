@@ -112,7 +112,15 @@ class RegisterAppCliTest < Minitest::Test
     assert_equal 1, @http.requests.size
   end
 
-  def test_no_address_registers_nothing_and_says_where_a_created_app_would_be
+  def test_a_blank_line_at_the_address_prompt_asks_again_and_says_how_to_stop
+    assert_equal 0, run_cli("--key-file", @key, typed: ["", "", "   ", ADDRESS, ""])
+
+    assert_equal 3, @err.string.scan("Paste the address your browser shows after you create the App:").size
+    assert_includes @err.string, "end the input to stop (Ctrl-D, or Ctrl-Z then Enter on Windows)"
+    assert_equal 1, @http.requests.size
+  end
+
+  def test_the_end_of_input_at_the_address_prompt_registers_nothing_and_says_where_a_created_app_would_be
     assert_equal 1, run_cli("--key-file", @key, typed: [""])
 
     assert_empty @http.requests

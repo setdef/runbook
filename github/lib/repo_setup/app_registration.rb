@@ -20,6 +20,9 @@ module RepoSetup
     # generate a new key for an organization's App.
     KEY_PAIRS = "in the organization's Settings: Developer settings, GitHub Apps, Edit beside the App, Key pairs, New key."
 
+    # What the script says when the person types a blank line at the address prompt.
+    NOTHING_TYPED = "Nothing typed. Paste the address, or end the input to stop (Ctrl-D, or Ctrl-Z then Enter on Windows)."
+
     # `manifest` is an AppManifest, `key_file` a KeyFile, `terminal` a
     # Terminal, `opener` an Opener, `conversion` a ManifestConversion, and
     # `report` a Report, on which the run lists what it did. `new_state`
@@ -82,7 +85,8 @@ module RepoSetup
     def code_from_address(address)
       loop do
         text = @terminal.ask("Paste the address your browser shows after you create the App:")
-        raise CommandFailed, no_address if text.nil? || text.empty?
+        raise CommandFailed, no_address if text.nil?
+        next @terminal.say(NOTHING_TYPED) if text.empty?
 
         return address.code(text)
       rescue RedirectAddress::Refused => error
@@ -91,7 +95,7 @@ module RepoSetup
     end
 
     def no_address
-      "No address, so the script stopped. If you created the App, it has no saved private key: generate one #{KEY_PAIRS}"
+      "The input ended before an address, so the script stopped. If you created the App, it has no saved private key: generate one #{KEY_PAIRS}"
     end
 
     def save_key(app)

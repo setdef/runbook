@@ -25,8 +25,8 @@
 #        App" on GitHub, and paste back the address your browser then
 #        shows. The script checks that the address is on
 #        https://github.com and carries this run's state, takes the code
-#        from it, and asks again when it doesn't. It removes the page once
-#        it has the code, or when you stop.
+#        from it, and asks again when it doesn't, or when you type a blank
+#        line. It removes the page once it has the code, or when you stop.
 #     4. Trades the code for the App's ID and private key with
 #        POST https://api.github.com/app-manifests/CODE/conversions, with
 #        a time limit of 30 seconds each to connect, send, and read, and
@@ -59,10 +59,10 @@
 # EXIT STATUS
 #     0    The App is registered and its key saved (or, with --dry-run,
 #          the steps are printed)
-#     1    You stopped before the browser opened or gave no address,
-#          GitHub refused the code or gave no answer, or the key could not
-#          be written. When GitHub has registered the App, the message
-#          names it and says where to generate a new key.
+#     1    You stopped before the browser opened, or ended the input before
+#          you gave an address, GitHub refused the code or gave no answer,
+#          or the key could not be written. When GitHub has registered the
+#          App, the message names it and says where to generate a new key.
 #     2    Bad usage: no --key-file, a key file that exists or whose
 #          folder doesn't, or an organization or App name GitHub would
 #          refuse
