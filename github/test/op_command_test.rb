@@ -59,14 +59,26 @@ class OpCommandTest < Minitest::Test
     assert_equal "typed", result.error
   end
 
+  # A time limit that leaves the stand-in time to start and write its process
+  # ID, as long as a start takes here: a fixed half second is too short for
+  # Ruby on a Windows machine that is busy, where the limit would stop the
+  # stand-in before it wrote anything.
+  def time_limit_after_a_start(pid_file)
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    op(%(File.write(#{pid_file.inspect}, Process.pid.to_s))).call("vault", "get", "V")
+    0.5 + (3 * (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started))
+  end
+
   def test_stops_a_command_that_runs_past_its_time_limit
     pid_file = File.join(@dir, "pid")
+    limit = time_limit_after_a_start(pid_file)
+    File.delete(pid_file)
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-    result = op(%(File.write(#{pid_file.inspect}, Process.pid.to_s); sleep 30), timeout: 0.5).call("vault", "get", "V")
+    result = op(%(File.write(#{pid_file.inspect}, Process.pid.to_s); sleep 30), timeout: limit).call("vault", "get", "V")
 
     refute result.success?
-    assert_includes result.error, "did not finish within 0.5 seconds"
-    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 10
+    assert_includes result.error, "did not finish within #{limit} seconds"
+    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, limit + 10
     assert_raises(Errno::ESRCH, "op is still running") { Process.kill(0, Integer(File.read(pid_file))) }
   end
 
