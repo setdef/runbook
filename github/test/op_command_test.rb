@@ -60,12 +60,35 @@ class OpCommandTest < Minitest::Test
   end
 
   def test_stops_a_command_that_runs_past_its_time_limit
+    pid_file = File.join(@dir, "pid")
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-    result = op("sleep 30", timeout: 0.5).call("vault", "get", "V")
+    result = op(%(File.write(#{pid_file.inspect}, Process.pid.to_s); sleep 30), timeout: 0.5).call("vault", "get", "V")
 
     refute result.success?
     assert_includes result.error, "did not finish within 0.5 seconds"
     assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 10
+    assert_raises(Errno::ESRCH, "op is still running") { Process.kill(0, Integer(File.read(pid_file))) }
+  end
+
+  # A process that `op` starts may keep its standard error open after `op`
+  # ends, and the script still finishes within its time limit.
+  def test_finishes_when_a_process_op_started_keeps_its_standard_error_open
+    pid_file = File.join(@dir, "pid")
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    result = op(%(File.write(#{pid_file.inspect}, Process.spawn(#{RbConfig.ruby.inspect}, "-e", "sleep 30").to_s); warn "done"),
+                drain: 0.5).call("vault", "get", "V")
+
+    assert result.success?
+    assert_includes result.error, "done"
+    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 10
+  ensure
+    stop_left_running(pid_file)
+  end
+
+  def stop_left_running(pid_file)
+    Process.kill(:KILL, Integer(File.read(pid_file))) if File.exist?(pid_file)
+  rescue Errno::ESRCH
+    nil
   end
 
   def test_a_command_that_cannot_start_fails_and_says_why

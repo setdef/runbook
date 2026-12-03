@@ -66,7 +66,9 @@ class FakeOp
 
   def get_item(title, vault)
     return failed("#{vault.inspect} isn't a vault in this account. Specify the vault with its ID or name.") unless vault?(vault)
-    return done if find(title, vault)
+    matches = @items.count { |item| item["vault"].casecmp?(vault) && item["title"].casecmp?(title) }
+    return failed("More than one item matches #{title.inspect}. Try again and specify the item by its ID: ") if matches > 1
+    return done if matches == 1
 
     failed("#{title.inspect} isn't an item in the #{vault.inspect} vault. Specify the item with its UUID, name, or domain.")
   end

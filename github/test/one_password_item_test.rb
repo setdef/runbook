@@ -79,6 +79,14 @@ class OnePasswordItemTest < Minitest::Test
     assert_equal 1, @op.items.size
   end
 
+  def test_refuses_an_item_title_that_several_items_have
+    @op.with_item("Private", "Cutter for setdef").with_item("Private", "Cutter for setdef")
+
+    error = assert_raises(RepoSetup::UsageError) { item.check }
+
+    assert_includes error.message, "already has an item named Cutter for setdef"
+  end
+
   def test_refuses_a_vault_that_does_not_exist
     error = assert_raises(RepoSetup::UsageError) { item("op://Shared/Cutter/key").check }
 

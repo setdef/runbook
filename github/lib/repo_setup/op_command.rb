@@ -25,10 +25,12 @@ module RepoSetup
 
     # `stdin` is what `op` reads when the call sends no input: the person's
     # terminal, so that `op` can ask them to sign in or unlock 1Password.
-    def initialize(command = ["op"], stdin: $stdin, timeout: TIMEOUT)
+    # `timeout` and `drain` are in seconds, as TIMEOUT and DRAIN are.
+    def initialize(command = ["op"], stdin: $stdin, timeout: TIMEOUT, drain: DRAIN)
       @command = command
       @stdin = stdin
       @timeout = timeout
+      @drain = drain
     end
 
     # The command line for `args`, written as a person would type it.
@@ -66,7 +68,7 @@ module RepoSetup
       waiter = Thread.new { Process.wait2(pid).last }
       status = waiter.join(@timeout)&.value
       stop(pid, waiter) unless status
-      [reader, feeder].compact.each { |thread| thread.join(DRAIN) || thread.kill }
+      [reader, feeder].compact.each { |thread| thread.join(@drain) || thread.kill }
       return Result.new(success: status.success?, error: error) if status
 
       Result.new(success: false, error: "#{error}#{@command.first} did not finish within #{@timeout} seconds, so the script stopped it")
