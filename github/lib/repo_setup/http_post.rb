@@ -29,7 +29,8 @@ module RepoSetup
         http.post(uri.request_uri, "", headers)
       end
       Response.new(status: answer.code.to_i, body: answer.body.to_s)
-    rescue Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError, IOError => error
+    rescue Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError, IOError,
+           Net::ProtocolError, Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError => error
       raise Failed, "#{error.class}: #{error.message}"
     end
   end

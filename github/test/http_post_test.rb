@@ -65,6 +65,14 @@ class HttpPostTest < Minitest::Test
     refute_includes error.message, "secret-code"
   end
 
+  def test_fails_cleanly_on_an_answer_that_is_not_http
+    serve("garbage\r\n\r\n")
+
+    error = assert_raises(RepoSetup::HttpPost::Failed) { RepoSetup::HttpPost.new.call(@server.uri("/app-manifests/secret-code/conversions"), {}) }
+
+    refute_includes error.message, "secret-code"
+  end
+
   def test_says_why_when_nothing_listens
     server = TCPServer.new("127.0.0.1", 0)
     uri = URI("http://127.0.0.1:#{server.addr[1]}/app-manifests/secret-code/conversions")
