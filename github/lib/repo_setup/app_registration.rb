@@ -28,7 +28,7 @@ module RepoSetup
     NOTHING_TYPED = "Nothing typed. Paste the address, or end the input to stop (Ctrl-D, or Ctrl-Z then Enter on Windows)."
 
     # `manifest` is an AppManifest; `key_store` is where the key goes, a
-    # KeyFile; `terminal` a Terminal, `opener` an Opener, `conversion` a
+    # KeyFile or a OnePasswordItem; `terminal` a Terminal, `opener` an Opener, `conversion` a
     # ManifestConversion, and `report` a Report, on which the run lists what
     # it did. `new_state` makes the unguessable state; `tmpdir` is where the
     # page's folder goes.
@@ -59,6 +59,7 @@ module RepoSetup
       @out.puts "Would write a page that posts this manifest to #{@manifest.form_action('STATE')}:", @manifest.pretty_json
       @out.puts "Would run: #{[*@opener.command, 'PAGE'].join(' ')}",
                 "Would run: POST #{format(ManifestConversion::URL, 'CODE')}",
+                *@key_store.would_run.map { |command| "Would run: #{command}" },
                 "Would run: #{[*@opener.command, 'https://github.com/apps/SLUG/installations/new'].join(' ')}"
       report("https://github.com/apps/SLUG/installations/new", "#{@manifest.name} in #{@manifest.org}")
     end

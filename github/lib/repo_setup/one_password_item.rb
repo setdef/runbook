@@ -16,6 +16,10 @@ module RepoSetup
     # The labels of the fields beside the key.
     OTHER_FIELDS = ["App ID", "App page"].freeze
 
+    # The labels a secret reference to the key may not use: the fields beside
+    # it, and the notes, which 1Password labels notesPlain in every item.
+    TAKEN_LABELS = [*OTHER_FIELDS, "notesPlain"].freeze
+
     # The note that `reserve` yields, which saves the key.
     class Reserved
       def initialize(item) = @item = item
@@ -34,6 +38,9 @@ module RepoSetup
     end
 
     def to_s = @reference.to_s
+
+    # The commands that saving the key runs, for a dry run.
+    def would_run = [@op.words("item", "create", "--vault", @reference.vault, "-")]
 
     # What a run that saved the key did, for the report.
     def saved = "saved its private key in 1Password as #{@reference}"
@@ -90,10 +97,10 @@ module RepoSetup
 
     # A secret reference that matches two fields of an item reads neither.
     def refuse_a_field_named_like_the_others
-      return unless OTHER_FIELDS.any? { |label| label.casecmp?(@reference.field) }
+      return unless TAKEN_LABELS.any? { |label| label.casecmp?(@reference.field) }
 
       raise UsageError, "op_reference names the field #{@reference.field}, but the item holds the fields " \
-                        "#{OTHER_FIELDS.join(' and ')} too: give the key's field another name"
+                        "#{TAKEN_LABELS.join(', ')} too: give the key's field another name"
     end
 
     def refuse_vault(result)

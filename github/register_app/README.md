@@ -1,19 +1,35 @@
 # Registering the GitHub App for CI
 
-setdef/Cutter acts on a project's repository as a GitHub App, with write access to the repository's contents and its workflow files, so the organization needs that App registered once. `github/register_app/register_app.rb` registers it through GitHub's App manifest flow ([Registering a GitHub App from a manifest](https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest)): the script prepares the App's settings, you create the App in your browser, and the script saves the App's private key to a file. You do this once for each organization. [What the script does](#what-the-script-does) shows each step, for seeing what it sends and where.
+setdef/Cutter acts on a project's repository as a GitHub App, with write access to the repository's contents and its workflow files, so the organization needs that App registered once. `github/register_app/register_app.rb` registers it through GitHub's App manifest flow ([Registering a GitHub App from a manifest](https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest)): the script prepares the App's settings, you create the App in your browser, and the script saves the App's private key in 1Password, or in a file, where the site file says. GitHub keeps no copy of the private key, so the place the script saves it holds the only one. You do this once for each organization. [What the script does](#what-the-script-does) shows each step, for seeing what it runs and sends, and where.
 
-The examples register the App in `setdef` and save its key to `~/keys/cutter-for-setdef.pem`. Run every command from the root of this repository.
+The examples register the App in `setdef` and save its key in 1Password as `op://Private/Cutter for setdef/private key`: the item `Cutter for setdef` in the vault `Private`, with the key in its field `private key`. Run every command from the root of this repository.
 
 ## Before you start
 
 - An account that owns the organization. GitHub lets you register an App under an organization you own, or one that has made you a GitHub App manager for all its Apps ([Registering a GitHub App](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app)), but the manager role doesn't let you install Apps on the organization ([Adding and removing GitHub App managers in your organization](https://docs.github.com/en/organizations/managing-programmatic-access-to-your-organization/adding-and-removing-github-app-managers-in-your-organization)), and in the last step you install it.
 - A browser signed in to GitHub with that account, on the computer where you run the script.
 - Ruby 3.2 or later. The script uses only Ruby's standard library, so there is nothing to install.
+- The 1Password CLI, `op`, signed in, with a vault where you may create items ([Get started with 1Password CLI](https://www.1password.dev/cli/get-started)). To save the key in a file instead, you need no `op`.
 - An hour. GitHub's manifest flow has to finish within one hour ([Registering a GitHub App from a manifest](https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest)).
 
 ## Register the App
 
-1. Make a folder for the key, under your home folder and outside every repository and every folder a cloud service copies:
+1. Say where the key goes. In the site file, `github/github.yml`, add `app_key` with a 1Password secret reference. Copy `github/github.example.yml` to `github/github.yml` first if you have no site file yet; Git ignores `github/github.yml`. The other GitHub scripts read the same file and ignore `app_key`:
+
+   <!--
+   SPDX-SnippetBegin
+   SPDX-License-Identifier: MIT-0
+   SPDX-SnippetCopyrightText: 2026 setdef
+   -->
+   ```yaml
+   app_key:
+     op_reference: op://Private/Cutter for setdef/private key
+   ```
+   <!-- SPDX-SnippetEnd -->
+
+   The reference is written `op://VAULT/ITEM/FIELD`. The vault must exist, and the vault must have no item named ITEM yet: the script creates the item, and never overwrites one, because the item in the way may hold another App's only copy of its key. Write each name with letters, digits, spaces, `-`, `_`, and `.` only, the characters 1Password accepts in a name in a secret reference ([Secret reference syntax](https://www.1password.dev/cli/secret-reference-syntax)). The script puts the App's ID and page in two more fields, `App ID` and `App page`, and 1Password gives an item its notes in a field labeled `notesPlain`, so FIELD can be none of these.
+
+   To save the key in a file instead, give `file` in place of `op_reference`, never both. Make a folder for it first, under your home folder and outside every repository and every folder a cloud service copies:
 
    <!--
    SPDX-SnippetBegin
@@ -25,9 +41,20 @@ The examples register the App in `setdef` and save its key to `~/keys/cutter-for
    ```
    <!-- SPDX-SnippetEnd -->
 
-   The script writes the key only to a file that doesn't exist yet, in a folder that does. It never overwrites a file, because the file in the way may hold another App's only copy of its key. A real run creates that file, empty, before it opens your browser.
+   <!--
+   SPDX-SnippetBegin
+   SPDX-License-Identifier: MIT-0
+   SPDX-SnippetCopyrightText: 2026 setdef
+   -->
+   ```yaml
+   app_key:
+     file: ~/keys/cutter-for-setdef.pem
+   ```
+   <!-- SPDX-SnippetEnd -->
 
-2. Run the script with `--dry-run` to see the App's settings and each step. A dry run checks the options and the key file, and contacts no one, opens nothing, and writes nothing:
+   The script writes the key only to a file that doesn't exist yet, in a folder that does, and never overwrites a file. An environment variable is not a place for the key: every child process inherits the environment.
+
+2. Run the script with `--dry-run` to see the App's settings and each step:
 
    <!--
    SPDX-SnippetBegin
@@ -35,11 +62,24 @@ The examples register the App in `setdef` and save its key to `~/keys/cutter-for
    SPDX-SnippetCopyrightText: 2026 setdef
    -->
    ```zsh
-   ruby github/register_app/register_app.rb --dry-run --key-file ~/keys/cutter-for-setdef.pem
+   ruby github/register_app/register_app.rb --dry-run
    ```
    <!-- SPDX-SnippetEnd -->
 
-   It prints the manifest it would send, then:
+   A dry run checks the site file and `app_key` as a real run does, so it runs the two `op` commands that only read, and says so on standard error:
+
+   <!--
+   SPDX-SnippetBegin
+   SPDX-License-Identifier: MIT-0
+   SPDX-SnippetCopyrightText: 2026 setdef
+   -->
+   ```text
+   About to check that 1Password has the vault Private: op vault get Private
+   About to check that the vault Private has no item named Cutter for setdef: op item get Cutter\ for\ setdef --vault Private
+   ```
+   <!-- SPDX-SnippetEnd -->
+
+   So `op` must be signed in for a dry run too. The dry run then prints the manifest it would send, and:
 
    <!--
    SPDX-SnippetBegin
@@ -49,15 +89,16 @@ The examples register the App in `setdef` and save its key to `~/keys/cutter-for
    ```text
    Would run: open PAGE
    Would run: POST https://api.github.com/app-manifests/CODE/conversions
+   Would run: op item create --vault Private -
    Would run: open https://github.com/apps/SLUG/installations/new
    Would change: registered the GitHub App Cutter for setdef in setdef
-   Would change: wrote its private key to /Users/you/keys/cutter-for-setdef.pem
+   Would change: saved its private key in 1Password as op://Private/Cutter for setdef/private key
    To do: install the App on the repositories that use it, and on no others: https://github.com/apps/SLUG/installations/new
-   To do: keep /Users/you/keys/cutter-for-setdef.pem until each repository that uses the App has the key, and out of every repository and cloud folder: GitHub keeps no copy of the private key
+   To do: keep the item Cutter for setdef in the 1Password vault Private until each repository that uses the App has the key: GitHub keeps no copy of the private key
    ```
    <!-- SPDX-SnippetEnd -->
 
-   `open` is the command that opens a page in your browser on macOS. On Windows the script runs `explorer.exe`, and elsewhere `xdg-open`.
+   It sends nothing to GitHub, opens nothing, and creates nothing. With `file`, it runs no `op` command, and its report says `wrote its private key to` the file's path. `open` is the command that opens a page in your browser on macOS. On Windows the script runs `explorer.exe`, and elsewhere `xdg-open`.
 
 3. Run it for real:
 
@@ -67,23 +108,39 @@ The examples register the App in `setdef` and save its key to `~/keys/cutter-for
    SPDX-SnippetCopyrightText: 2026 setdef
    -->
    ```zsh
-   ruby github/register_app/register_app.rb --key-file ~/keys/cutter-for-setdef.pem
+   ruby github/register_app/register_app.rb
    ```
    <!-- SPDX-SnippetEnd -->
 
-   The script creates the empty key file, so a folder it can't write to stops it now, before anything is registered. It then prints the path of a page it wrote on your computer, and says "Press Enter to open your browser." Press Enter. If your browser doesn't open the page, open the path it printed.
+   The script checks 1Password again, or, with `file`, creates the empty key file, so a vault that doesn't exist, an item in the way, or a folder it can't write to stops it now, before anything is registered. It then prints the path of a page it wrote on your computer, and says "Press Enter to open your browser." Press Enter. If your browser doesn't open the page, open the path it printed.
 
 4. On the page, click **Register on GitHub**. GitHub shows the App's name, which you can still change. Click **Create GitHub App**.
 
-5. Copy the address from your browser's address bar, and paste it at the script's prompt. The script checks that the address is on `https://github.com` and comes from this run, and asks again when it doesn't, or when you press Enter with nothing typed. To stop instead, end the input (Ctrl-D, or Ctrl-Z then Enter on Windows). The script then asks GitHub for the App's ID and private key, writes the key to the file it created, and prints a report with the App's ID, slug, and page.
+5. Copy the address from your browser's address bar, and paste it at the script's prompt. The script checks that the address is on `https://github.com` and comes from this run, and asks again when it doesn't, or when you press Enter with nothing typed. To stop instead, end the input (Ctrl-D, or Ctrl-Z then Enter on Windows). The script then asks GitHub for the App's ID and private key, saves the key, and prints a report with the App's ID, slug, and page.
+
+   Work through steps 3 to 5 without a break. The script saves the key in 1Password with `op item create` only after you paste the address. If `op` can't save it then, for example because its sign-in has expired, the script writes the key nowhere, and you generate a new key, as [Afterward](#afterward) says.
 
 6. The script says "Press Enter to open the installation page, where you pick the repositories." Press Enter, choose **Only select repositories**, pick the repositories that use Cutter, and click **Install** ([Installing your own GitHub App](https://docs.github.com/en/apps/using-github-apps/installing-your-own-github-app)). [Why only the repositories that use it](#why-only-the-repositories-that-use-it) says why. To leave it for later, end the input instead (Ctrl-D, or Ctrl-Z then Enter on Windows): the report holds the page's address.
 
-The script exits with status 0 when the App is registered and its key saved. It exits with 1 when you stop before the browser opens or end the input before you give an address, when GitHub refuses the code or gives no answer, or when the key can't be written. When it stops after you paste an address, the script says that GitHub may already have created the App, and gives the steps to generate a new key. It exits with 2, before it writes or opens anything, for bad usage: no `--key-file`, a key file that exists, that is in a folder that doesn't, or that the script can't create, or an organization or App name that GitHub would refuse. A run that is killed, with `kill -9` for example, can't remove the empty key file it made, so the next run exits with 2 and says the file may be left over from it: delete the file if it holds nothing.
+7. Check that 1Password gives the key back whole. This prints the number of lines in the key, never the key:
+
+   <!--
+   SPDX-SnippetBegin
+   SPDX-License-Identifier: MIT-0
+   SPDX-SnippetCopyrightText: 2026 setdef
+   -->
+   ```zsh
+   op read 'op://Private/Cutter for setdef/private key' | wc -l
+   ```
+   <!-- SPDX-SnippetEnd -->
+
+   A private key in PEM form has a line for its start, a line for its end, and lines of base64 between them, so the number is well over 1. A `1` means the key came back on one line; generate a new key, as [Afterward](#afterward) says, and keep it in a file until you have a way to keep its lines in 1Password. Keep the single quotes, which a reference with spaces in it needs.
+
+The script exits with status 0 when the App is registered and its key saved. It exits with 1 when you stop before the browser opens or end the input before you give an address, when GitHub refuses the code or gives no answer, or when the key can't be saved. When it stops after you paste an address, the script says that GitHub may already have created the App, gives the App's name, and gives the steps to generate a new key. It never prints the key, and when it can't save the key in 1Password, it writes it nowhere else. It exits with 2, before it opens anything, for bad usage: a site file that is missing, has no `app_key`, or has a bad one; an `op` that is missing, signed out, or locked; a vault that doesn't exist, or an item that does; a key file that exists, that is in a folder that doesn't, or that the script can't create; or an organization or App name that GitHub would refuse. A run that is killed, with `kill -9` for example, can't remove the empty key file it made, so the next run exits with 2 and says the file may be left over from it: delete the file if it holds nothing.
 
 ## Afterward
 
-Keep the key file until each repository that uses the App has the key, and keep it out of every repository and every cloud folder. GitHub stores only the public part of the key ([Managing private keys for GitHub Apps](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/managing-private-keys-for-github-apps)), so this file is the only copy. [setdef/runbook#3](https://github.com/setdef/runbook/issues/3) tracks the step that gives each repository the key.
+Keep the item, or the key file, until each repository that uses the App has the key. Keep a key file out of every repository and every cloud folder. GitHub stores only the public part of the key ([Managing private keys for GitHub Apps](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/managing-private-keys-for-github-apps)), so the place the script saved it holds the only copy. [setdef/runbook#3](https://github.com/setdef/runbook/issues/3) tracks the step that gives each repository the key.
 
 If the key is lost, or the script stopped after GitHub created the App, generate a new key. The script's message gives these steps from GitHub's [Managing private keys for GitHub Apps](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/managing-private-keys-for-github-apps):
 
@@ -92,7 +149,9 @@ If the key is lost, or the script stopped after GitHub created the App, generate
 3. In the left sidebar, click **Developer settings**, then **GitHub Apps**.
 4. Next to the App, click **Edit**.
 5. In the left sidebar, click **Credentials**, then **Key pairs**.
-6. Click **New key**. GitHub downloads the private key to your computer as a PEM file. GitHub keeps no copy of it, so keep that file as you keep the key file.
+6. Click **New key**. GitHub downloads the private key to your computer as a PEM file, and keeps no copy of it.
+
+The script doesn't save a key you generate this way. Keep the downloaded file as a key file, and keep it out of every repository and every cloud folder.
 
 ## Reference
 
@@ -102,9 +161,29 @@ If the key is lost, or the script stopped after GitHub created the App, generate
 | --- | --- | --- |
 | `--org ORG` | `setdef` | The organization: letters, digits, and hyphens. |
 | `--name NAME` | `Cutter for ORG` | The App's name, at most 34 characters. |
-| `--key-file FILE` | none; required | Where to save the private key. A relative path is taken from the current folder, and one that starts with `~/` from your home folder. |
-| `-n`, `--dry-run` | off | Print the manifest and each step, and do none of them. |
+| `--config FILE` | `github/github.yml` | The site file. A relative path is taken from the current folder, and one that starts with `~/` from your home folder. |
+| `--op COMMAND` | `op` | The command to run in place of `op`, one that takes the same arguments, with any leading arguments, split as a shell splits them. |
+| `-n`, `--dry-run` | off | Check the site file and `app_key`, print the manifest and each step, and do none of them. |
 | `-h`, `--help` | | Print the manual. |
+
+### `app_key` in the site file
+
+`app_key` is a mapping with exactly one of two keys. The other GitHub scripts ignore it.
+
+| Key | What it holds |
+| --- | --- |
+| `op_reference` | A 1Password secret reference, `op://VAULT/ITEM/FIELD`, to a vault that exists and an item that doesn't. Each name has only letters, digits, spaces, `-`, `_`, and `.`, and FIELD is none of `App ID`, `App page`, and `notesPlain`, in any letter case. |
+| `file` | The path of a file that doesn't exist, in a folder that does. A relative path is taken from the current folder, and one that starts with `~/` from your home folder. |
+
+With `op_reference`, the script creates a Secure Note titled ITEM in the vault VAULT, with three fields:
+
+| Label | Type | Value |
+| --- | --- | --- |
+| FIELD | concealed | The private key, every line of it. |
+| `App ID` | text | The App's ID, such as `123456`. |
+| `App page` | URL | The App's page, such as `https://github.com/apps/cutter-for-setdef`. |
+
+`op read op://VAULT/ITEM/FIELD` prints the key. `op` finds a secret reference's field by its label, and fails when two fields share the label ([Secret reference syntax](https://www.1password.dev/cli/secret-reference-syntax)), so the script makes the item a Secure Note, a category whose only built-in field is its notes, rather than one such as Login, whose built-in fields include `password`.
 
 ### The App
 
@@ -128,17 +207,34 @@ The App can write to a repository's files and to its workflows, and a workflow c
 
 To add a repository later, open the organization's Settings, click GitHub Apps under Third-party Access, then Configure beside the App, and pick it under Repository access ([Reviewing and modifying installed GitHub Apps](https://docs.github.com/en/apps/using-github-apps/reviewing-and-modifying-installed-github-apps)).
 
-### On Windows
+### A key file on Windows
 
-Ruby on Windows doesn't apply a file's mode, so the script can't make the key file readable by you alone. The file takes the permissions of its folder instead. A folder under your user folder, such as `C:\Users\you\keys`, takes its permissions from your user folder, which only you, the administrators, and the system can open by default. Keep the key there, and the report adds a "To do" line that says so. A folder elsewhere, such as one at the top of a drive, may be open to every account on the computer.
+Ruby on Windows doesn't apply a file's mode, so the script can't make a key file readable by you alone. The file takes the permissions of its folder instead. A folder under your user folder, such as `C:\Users\you\keys`, takes its permissions from your user folder, which only you, the administrators, and the system can open by default. Keep the key there, and the report adds a "To do" line that says so. A folder elsewhere, such as one at the top of a drive, may be open to every account on the computer.
 
 ### What the script does
 
-#### 1. Check the options and reserve the key file
+The script runs each `op` command as an argument list, without a shell, gives it 120 seconds, and throws away what it prints on standard output, which for `op item get` would be the item. Before each one, it says on standard error what it is about to do. The code, the private key, the client secret, and the webhook secret never appear in the script's output, its messages, or a dry run.
 
-The script stops with exit status 2 when `--key-file` is missing, when the key file exists, when its folder doesn't, or when GitHub would refuse the organization or the App's name. It checks this in a dry run too, and a dry run creates nothing.
+#### 1. Check where the key goes
 
-A real run then creates the key file, empty, only if it doesn't exist, and writes the key only to that file, never through a link that another program puts at its path. The file is readable and writable by you alone (mode 600) on macOS and Linux. When the script can't create it, for example because you can't write to its folder, it stops with exit status 2 before it opens or registers anything. The script keeps the file for the rest of the run. When the run stops before a key is written, because you decline to open the browser, end the input, press Ctrl-C, or GitHub refuses the code or gives no answer, the script removes the empty file it created, and no other file. When the system won't let it remove that file, the script says so on standard error, with the file's path, and the run ends as it would have: the file stays, and you delete it.
+The script stops with exit status 2 when the site file is missing, has no `app_key`, or has one that isn't exactly one of `op_reference` and `file`, or when GitHub would refuse the organization or the App's name. It checks all of this in a dry run too.
+
+With `op_reference`, it then runs:
+
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
+```zsh
+op vault get Private
+op item get 'Cutter for setdef' --vault Private
+```
+<!-- SPDX-SnippetEnd -->
+
+Both commands get your terminal as their standard input, so `op` can ask you to unlock 1Password. The first fails when `op` is missing, signed out, or locked, or when the vault doesn't exist, and the script stops with exit status 2. The second succeeds when the vault has an item of that name, and the script stops with exit status 2 then too. The script takes the item to be missing only when `op` fails and says that it "isn't an item", which is how `op` 2.42.0 words it; when `op` fails for another reason, the script stops with exit status 2 and gives `op`'s message. A dry run runs both commands, as the forum runbook's dry run reads its API key through `op`: a dry run that passes means the real run gets past this step.
+
+With `file`, the script stops with exit status 2 when the key file exists, or its folder doesn't. A real run then creates the key file, empty, only if it doesn't exist, and writes the key only to that file, never through a link that another program puts at its path. The file is readable and writable by you alone (mode 600) on macOS and Linux. When the script can't create it, for example because you can't write to its folder, it stops with exit status 2 before it opens or registers anything. The script keeps the file for the rest of the run. When the run stops before a key is written, because you decline to open the browser, end the input, press Ctrl-C, or GitHub refuses the code or gives no answer, the script removes the empty file it created, and no other file. When the system won't let it remove that file, the script says so on standard error, with the file's path, and the run ends as it would have: the file stays, and you delete it. A dry run creates nothing.
 
 #### 2. Write the page and open it
 
@@ -182,12 +278,42 @@ Accept: application/vnd.github+json
 
 This is the REST call "Create a GitHub App from a manifest" ([REST API endpoints for GitHub Apps](https://docs.github.com/en/rest/apps/apps#create-a-github-app-from-a-manifest)). The script sends no token: the code is its only credential. It gives the request 30 seconds each to connect, send, and read. GitHub answers 201 with the App's `id`, `slug`, `html_url`, and `pem`, the private key, along with its client secret and any webhook secret, which the script drops. Any other answer, or none, stops the script with exit status 1, and says that GitHub may already have created the App, and gives the steps to generate a new key.
 
-#### 5. Write the key
+#### 5. Save the key
 
-The script writes the key to the file it created in step 1, and keeps it. When another program has replaced that file, or put a link in its place, during the run, the script leaves the other file or link alone, stops with exit status 1, and names the App, so you can generate a new key.
+With `op_reference`, the script runs `op item create` and sends it the item as JSON on standard input, so that the key is in no process's arguments and on no disk:
+
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
+```zsh
+op item create --vault Private - < item.json
+```
+<!-- SPDX-SnippetEnd -->
+
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
+```json
+{
+  "title": "Cutter for setdef",
+  "category": "SECURE_NOTE",
+  "fields": [
+    { "type": "CONCEALED", "label": "private key", "value": "-----BEGIN RSA PRIVATE KEY-----\n…\n-----END RSA PRIVATE KEY-----\n" },
+    { "type": "STRING", "label": "App ID", "value": "123456" },
+    { "type": "URL", "label": "App page", "value": "https://github.com/apps/cutter-for-setdef" }
+  ]
+}
+```
+<!-- SPDX-SnippetEnd -->
+
+`item.json` stands for what the script sends; the script writes no such file. `op item create -` reads an item JSON template from standard input, and 1Password's documentation says to use a template, not arguments, for sensitive values, since other processes can see arguments ([Create an item](https://www.1password.dev/cli/item-create), [Item JSON template](https://www.1password.dev/cli/item-template-json)). When `op` fails, the script stops with exit status 1, gives `op`'s message, unless the message holds part of the key, names the App, and gives the steps to generate a new key. It doesn't fall back to a file.
+
+With `file`, the script writes the key to the file it created in step 1, and keeps it. When another program has replaced that file, or put a link in its place, during the run, the script leaves the other file or link alone, stops with exit status 1, and names the App, so you can generate a new key.
 
 #### 6. Report, and offer the installation page
 
-On standard output the script prints the report: "Changed" for the App it registered and the file it wrote, and "To do" for installing the App, with the address of its installation page, and for keeping the key. On Windows it adds the line about the key file's folder. It then offers to open `https://github.com/apps/SLUG/installations/new`, the page where you pick the repositories.
-
-The code, the private key, the client secret, and the webhook secret never appear in the script's output, its messages, or a dry run.
+On standard output the script prints the report: "Changed" for the App it registered and the key it saved, and "To do" for installing the App, with the address of its installation page, and for keeping the key. For a key file on Windows it adds the line about the file's folder. It then offers to open `https://github.com/apps/SLUG/installations/new`, the page where you pick the repositories.

@@ -2,6 +2,7 @@
 
 require_relative "test_helper"
 require_relative "fake_http"
+require_relative "fake_op"
 
 class RegisterAppCliTest < Minitest::Test
   STATE = "the-state"
@@ -46,6 +47,14 @@ class RegisterAppCliTest < Minitest::Test
     @err = StringIO.new
     @opener = FakeOpener.new
     @http = FakeHttp.answering(201, ANSWER)
+    @op = FakeOp.new
+    @config = File.join(@home, "github.yml")
+    site("file" => @key)
+  end
+
+  # Writes the site file, with `app_key` as its app_key entry, or none when nil.
+  def site(app_key)
+    File.write(@config, YAML.dump({ "collaborators" => {}, "app_key" => app_key }.compact))
   end
 
   def teardown
@@ -53,17 +62,21 @@ class RegisterAppCliTest < Minitest::Test
   end
 
   # `typed` is what the person types, a line each: Enter, the address, Enter.
-  def run_cli(*argv, typed: ["", ADDRESS, ""], windows: false, opener: @opener, http: @http,
+  # Each run reads the site file `config` names with --config, or, when it is
+  # nil, the default site file, default.yml in @home.
+  def run_cli(*argv, config: @config, typed: ["", ADDRESS, ""], windows: false, opener: @opener, http: @http, op: @op,
               input: StringIO.new(typed.map { |line| "#{line}\n" }.join))
-    RepoSetup::RegisterAppCli.new(argv, help: "HELP TEXT\n", home: @home, cwd: @home, out: @out, err: @err, input: input,
-                                        opener: opener, http: http, new_state: -> { STATE }, tmpdir: @tmp,
-                                        windows: windows).run
+    argv = ["--config", config, *argv] if config
+    RepoSetup::RegisterAppCli.new(argv, help: "HELP TEXT\n", default_config: File.join(@home, "default.yml"), home: @home,
+                                        cwd: @home, out: @out, err: @err, input: input, opener: opener, http: http,
+                                        op: ->(command) { op.tap { @op_command = command } }, new_state: -> { STATE },
+                                        tmpdir: @tmp, windows: windows).run
   end
 
   def all_output = @out.string + @err.string
 
   def test_registers_the_app_saves_its_key_and_reports_it
-    assert_equal 0, run_cli("--key-file", @key)
+    assert_equal 0, run_cli
 
     assert_equal PEM, File.binread(@key)
     assert_includes @out.string, "Changed: registered the GitHub App Cutter for setdef in setdef: ID 123456, slug cutter-for-setdef, " \
@@ -73,7 +86,7 @@ class RegisterAppCliTest < Minitest::Test
   end
 
   def test_opens_a_page_that_posts_the_manifest_with_the_state
-    run_cli("--key-file", @key)
+    run_cli
 
     page = @opener.targets.first
     assert_equal File.join(@tmp, File.basename(File.dirname(page)), "register_app.html"), page
@@ -82,13 +95,13 @@ class RegisterAppCliTest < Minitest::Test
   end
 
   def test_removes_the_page_once_the_address_is_in
-    run_cli("--key-file", @key)
+    run_cli
 
     assert_empty Dir.children(@tmp)
   end
 
   def test_says_what_will_happen_and_waits_for_enter_before_opening
-    run_cli("--key-file", @key, typed: [])
+    run_cli(typed: [])
 
     assert_includes @err.string, "Press Enter to open your browser"
     assert_includes @err.string, File.join(@tmp, "")
@@ -96,7 +109,7 @@ class RegisterAppCliTest < Minitest::Test
   end
 
   def test_stopping_before_the_browser_opens_registers_nothing
-    assert_equal 1, run_cli("--key-file", @key, typed: [])
+    assert_equal 1, run_cli(typed: [])
 
     assert_empty @http.requests
     refute File.exist?(@key)
@@ -104,20 +117,20 @@ class RegisterAppCliTest < Minitest::Test
   end
 
   def test_exchanges_the_code_from_the_pasted_address
-    run_cli("--key-file", @key)
+    run_cli
 
     assert_equal "/app-manifests/#{CODE}/conversions", @http.requests.fetch(0).first.path
   end
 
   def test_asks_again_when_the_address_is_wrong
-    assert_equal 0, run_cli("--key-file", @key, typed: ["", "https://github.com/organizations/setdef/settings/apps?code=#{CODE}&state=other", ADDRESS, ""])
+    assert_equal 0, run_cli(typed: ["", "https://github.com/organizations/setdef/settings/apps?code=#{CODE}&state=other", ADDRESS, ""])
 
     assert_includes @err.string, "another state"
     assert_equal 1, @http.requests.size
   end
 
   def test_a_blank_line_at_the_address_prompt_asks_again_and_says_how_to_stop
-    assert_equal 0, run_cli("--key-file", @key, typed: ["", "", "   ", ADDRESS, ""])
+    assert_equal 0, run_cli(typed: ["", "", "   ", ADDRESS, ""])
 
     assert_equal 3, @err.string.scan("Paste the address your browser shows after you create the App:").size
     assert_includes @err.string, "end the input to stop (Ctrl-D, or Ctrl-Z then Enter on Windows)"
@@ -125,7 +138,7 @@ class RegisterAppCliTest < Minitest::Test
   end
 
   def test_the_end_of_input_at_the_address_prompt_registers_nothing_and_says_where_a_created_app_would_be
-    assert_equal 1, run_cli("--key-file", @key, typed: [""])
+    assert_equal 1, run_cli(typed: [""])
 
     assert_empty @http.requests
     assert_includes @err.string, "generate one on GitHub: #{NEW_KEY_STEPS}"
@@ -133,41 +146,41 @@ class RegisterAppCliTest < Minitest::Test
   end
 
   def test_offers_to_open_the_installation_page
-    run_cli("--key-file", @key)
+    run_cli
 
     assert_equal INSTALL, @opener.targets.last
     assert_includes @err.string, "Press Enter to open the installation page"
   end
 
   def test_leaves_the_installation_page_closed_when_the_person_types_nothing_more
-    assert_equal 0, run_cli("--key-file", @key, typed: ["", ADDRESS])
+    assert_equal 0, run_cli(typed: ["", ADDRESS])
 
     assert_equal 1, @opener.targets.size
   end
 
   def test_when_the_browser_cannot_open_says_to_open_the_page_by_hand
-    assert_equal 0, run_cli("--key-file", @key, opener: FakeOpener.new(failure: "xdg-open: No such file or directory"))
+    assert_equal 0, run_cli(opener: FakeOpener.new(failure: "xdg-open: No such file or directory"))
 
     assert_includes @err.string, "xdg-open: No such file or directory"
     assert_includes @err.string, "open #{INSTALL}"
   end
 
   def test_never_prints_the_code_or_any_secret
-    run_cli("--key-file", @key, typed: ["", "https://github.com/x?code=#{CODE}&state=other", ADDRESS, ""])
+    run_cli(typed: ["", "https://github.com/x?code=#{CODE}&state=other", ADDRESS, ""])
 
     [CODE, "MIIE", "CLIENT-SECRET", "WEBHOOK-SECRET"].each { |secret| refute_includes all_output, secret }
     assert_includes @err.string, "About to ask GitHub for the App's ID and private key: POST https://api.github.com/app-manifests/CODE/conversions"
   end
 
   def test_takes_the_organization_and_the_name
-    run_cli("--org", "widgets", "--name", "Widget CI", "--key-file", @key)
+    run_cli("--org", "widgets", "--name", "Widget CI")
 
     assert_includes @opener.pages.first, "https://github.com/organizations/widgets/settings/apps/new"
     assert_includes @opener.pages.first, "Widget CI"
   end
 
   def test_names_the_app_for_another_organization_by_default
-    run_cli("--org", "widgets", "--key-file", @key)
+    run_cli("--org", "widgets")
 
     assert_includes @opener.pages.first, "Cutter for widgets"
   end
@@ -175,7 +188,7 @@ class RegisterAppCliTest < Minitest::Test
   def test_a_failed_exchange_exits_with_1_and_writes_no_key
     http = FakeHttp.answering(404, JSON.generate("message" => "Not Found"))
 
-    assert_equal 1, run_cli("--key-file", @key, http: http)
+    assert_equal 1, run_cli(http: http)
 
     assert_includes @err.string, "Not Found"
     refute File.exist?(@key)
@@ -191,14 +204,14 @@ class RegisterAppCliTest < Minitest::Test
       @err.truncate(0)
       @err.rewind
 
-      assert_equal 1, run_cli("--key-file", @key, http: http), failure
+      assert_equal 1, run_cli(http: http), failure
       assert_includes @err.string, "GitHub may already have created the App Cutter for setdef, and the script has no key for it. " \
                                    "If it did, generate one on GitHub: #{NEW_KEY_STEPS}", failure
     end
   end
 
   def test_stopping_before_the_address_does_not_say_github_may_have_created_the_app
-    run_cli("--key-file", @key, typed: [])
+    run_cli(typed: [])
 
     refute_includes @err.string, "may already have created"
   end
@@ -211,7 +224,7 @@ class RegisterAppCliTest < Minitest::Test
       super(target)
     end
 
-    run_cli("--key-file", @key)
+    run_cli
 
     assert_equal [[true, 0]], seen
     assert_equal PEM, File.binread(@key)
@@ -224,7 +237,7 @@ class RegisterAppCliTest < Minitest::Test
       "a failed exchange" => { http: FakeHttp.answering(404, JSON.generate("message" => "Not Found")) }
     }
     stops.each do |stop, options|
-      assert_equal 1, run_cli("--key-file", @key, **options), stop
+      assert_equal 1, run_cli(**options), stop
       refute File.exist?(@key), stop
     end
   end
@@ -233,7 +246,7 @@ class RegisterAppCliTest < Minitest::Test
     input = StringIO.new("\n")
     input.define_singleton_method(:gets) { |*args| super(*args) || raise(Interrupt) }
 
-    assert_raises(Interrupt) { run_cli("--key-file", @key, input: input) }
+    assert_raises(Interrupt) { run_cli(input: input) }
 
     refute File.exist?(@key)
     assert_empty Dir.children(@tmp)
@@ -256,7 +269,9 @@ class RegisterAppCliTest < Minitest::Test
   end
 
   def test_a_key_file_that_cannot_be_created_exits_with_2_before_opening_or_registering_anything
-    assert_equal 2, run_cli("--key-file", File.join(@home, "k" * 300))
+    site("file" => File.join(@home, "k" * 300))
+
+    assert_equal 2, run_cli
 
     assert_includes @err.string, "could not create"
     assert_empty @opener.targets
@@ -267,7 +282,7 @@ class RegisterAppCliTest < Minitest::Test
   def test_refuses_a_key_file_that_exists_before_opening_anything
     File.write(@key, "mine")
 
-    assert_equal 2, run_cli("--key-file", @key)
+    assert_equal 2, run_cli
 
     assert_empty @opener.targets
     assert_empty @http.requests
@@ -277,7 +292,7 @@ class RegisterAppCliTest < Minitest::Test
   def test_an_empty_key_file_exits_with_2_and_says_an_earlier_run_that_was_stopped_may_have_left_it
     File.write(@key, "")
 
-    assert_equal 2, run_cli("--key-file", @key)
+    assert_equal 2, run_cli
 
     assert_includes @err.string, "may be left over from an earlier run that was stopped: delete it if it holds nothing"
     assert_empty @opener.targets
@@ -285,31 +300,55 @@ class RegisterAppCliTest < Minitest::Test
     assert File.exist?(@key)
   end
 
-  def test_needs_a_key_file
+  def test_a_site_file_with_no_app_key_exits_with_2_before_opening_anything_and_says_to_add_it
+    site(nil)
+
     assert_equal 2, run_cli
 
-    assert_includes @err.string, "--key-file"
+    assert_includes @err.string, "#{@config} has no app_key: add app_key, with op_reference or file, as github.example.yml shows"
+    assert_empty @opener.targets
+    assert_empty @op.calls
+  end
+
+  def test_a_site_file_that_is_missing_or_wrong_exits_with_2
+    assert_equal 2, run_cli(config: File.join(@home, "none.yml"))
+    assert_includes @err.string, "github.example.yml"
+
+    site("op_reference" => "op://Private/Cutter/section/key")
+    assert_equal 2, run_cli
+    assert_includes @err.string, "op://VAULT/ITEM/FIELD"
     assert_empty @opener.targets
   end
 
+  def test_reads_the_site_file_from_the_default_place_and_a_relative_config_from_the_current_folder
+    assert_equal 2, run_cli("--dry-run", config: nil, typed: [])
+    assert_includes @err.string, File.join(@home, "default.yml")
+
+    FileUtils.cp(@config, File.join(@home, "default.yml"))
+    assert_equal 0, run_cli("--dry-run", config: nil, typed: [])
+    assert_equal 0, run_cli("--dry-run", config: "github.yml", typed: [])
+  end
+
   def test_takes_a_relative_key_file_from_the_current_folder_and_a_tilde_from_home
-    assert_equal 0, run_cli("--key-file", "cutter.pem")
+    site("file" => "cutter.pem")
+    assert_equal 0, run_cli
     assert File.exist?(@key)
 
     @out = StringIO.new
-    assert_equal 0, run_cli("--key-file", "~/other.pem")
+    site("file" => "~/other.pem")
+    assert_equal 0, run_cli
     assert File.exist?(File.join(@home, "other.pem"))
   end
 
   def test_refuses_a_name_github_would_refuse_before_opening_anything
-    assert_equal 2, run_cli("--name", "x" * 35, "--key-file", @key)
+    assert_equal 2, run_cli("--name", "x" * 35)
 
     assert_includes @err.string, "34"
     assert_empty @opener.targets
   end
 
   def test_refuses_arguments_it_does_not_take
-    assert_equal 2, run_cli("--key-file", @key, "extra")
+    assert_equal 2, run_cli("extra")
 
     assert_includes @err.string, "Run with --help for usage."
   end
@@ -321,19 +360,19 @@ class RegisterAppCliTest < Minitest::Test
   end
 
   def test_on_windows_says_where_to_keep_the_key_file
-    run_cli("--key-file", @key, windows: true)
+    run_cli(windows: true)
 
     assert_includes @out.string, "To do: this script can't make #{@key} readable by you alone on Windows"
   end
 
   def test_elsewhere_says_nothing_about_windows
-    run_cli("--key-file", @key)
+    run_cli
 
     refute_includes @out.string, "Windows"
   end
 
   def test_a_dry_run_shows_the_manifest_and_the_steps_and_changes_nothing
-    assert_equal 0, run_cli("--dry-run", "--key-file", @key, typed: [])
+    assert_equal 0, run_cli("--dry-run", typed: [])
 
     assert_includes @out.string, "Would write a page that posts this manifest to " \
                                  "https://github.com/organizations/setdef/settings/apps/new?state=STATE:"
@@ -351,6 +390,103 @@ class RegisterAppCliTest < Minitest::Test
   def test_a_dry_run_checks_the_key_file_too
     File.write(@key, "mine")
 
-    assert_equal 2, run_cli("-n", "--key-file", @key)
+    assert_equal 2, run_cli("-n")
+  end
+
+  def use_1password(reference = "op://Private/Cutter for setdef/private key") = site("op_reference" => reference)
+
+  def test_saves_the_key_in_1password_where_op_read_finds_it_unchanged
+    use_1password
+
+    assert_equal 0, run_cli
+
+    assert_equal PEM, @op.read("op://Private/Cutter for setdef/private key")
+    assert_includes @out.string, "Changed: saved its private key in 1Password as op://Private/Cutter for setdef/private key"
+    assert_includes @out.string, "To do: keep the item Cutter for setdef in the 1Password vault Private"
+    refute File.exist?(@key)
+    [CODE, "MIIE", "CLIENT-SECRET", "WEBHOOK-SECRET"].each { |secret| refute_includes all_output, secret }
+  end
+
+  def test_checks_1password_before_the_browser_opens
+    use_1password
+    seen = []
+    op = @op
+    @opener.define_singleton_method(:call) do |target|
+      seen << op.calls.dup if target.end_with?(".html")
+      super(target)
+    end
+
+    run_cli
+
+    assert_equal [[%w[vault get Private], ["item", "get", "Cutter for setdef", "--vault", "Private"]]], seen
+  end
+
+  def test_an_item_that_exists_vault_that_does_not_or_op_that_is_signed_out_exits_with_2_before_opening_anything
+    {
+      "an item in the way" => FakeOp.new.with_item("Private", "Cutter for setdef"),
+      "no such vault" => FakeOp.new(vaults: ["Shared"]),
+      "op signed out" => FakeOp.new(signed_in: false)
+    }.each do |what, op|
+      use_1password
+
+      assert_equal 2, run_cli(op: op), what
+      assert_empty @opener.targets, what
+      assert_empty @http.requests, what
+      refute(op.calls.any? { |args| args.include?("create") }, what)
+    end
+  end
+
+  def test_a_failed_save_in_1password_exits_with_1_names_the_app_says_how_to_generate_a_key_and_writes_no_file
+    use_1password
+    before = Dir.children(@home).sort
+
+    assert_equal 1, run_cli(op: FakeOp.new(create_error: "unable to save the item"))
+
+    assert_includes @err.string, "could not save the private key in 1Password as op://Private/Cutter for setdef/private key: " \
+                                 "[ERROR] 2026/12/02 10:00:00 unable to save the item"
+    assert_includes @err.string, "GitHub registered the App Cutter for setdef, ID 123456, slug cutter-for-setdef, and keeps no copy " \
+                                 "of its private key: generate a new one on GitHub: #{NEW_KEY_STEPS}"
+    assert_equal before, Dir.children(@home).sort
+    refute_includes all_output, "MIIE"
+  end
+
+  def test_a_dry_run_with_1password_runs_only_the_checks_that_read_and_shows_the_save
+    use_1password
+
+    assert_equal 0, run_cli("--dry-run", typed: [])
+
+    assert_equal [%w[vault get Private], ["item", "get", "Cutter for setdef", "--vault", "Private"]], @op.calls
+    assert_includes @out.string, "Would run: op item create --vault Private -"
+    assert_includes @out.string, "Would change: saved its private key in 1Password as op://Private/Cutter for setdef/private key"
+    assert_empty @opener.targets
+    assert_empty @http.requests
+  end
+
+  def test_a_dry_run_with_1password_checks_it_too
+    use_1password
+
+    assert_equal 2, run_cli("--dry-run", typed: [], op: FakeOp.new.with_item("Private", "Cutter for setdef"))
+  end
+
+  def test_runs_the_op_command_the_person_gives
+    use_1password
+
+    run_cli("--op", "/opt/op --account 'my team'", "--dry-run", typed: [])
+
+    assert_equal ["/opt/op", "--account", "my team"], @op_command
+  end
+
+  def test_runs_op_by_default
+    use_1password
+
+    run_cli("--dry-run", typed: [])
+
+    assert_equal ["op"], @op_command
+  end
+
+  def test_a_file_runs_no_op_command
+    run_cli
+
+    assert_empty @op.calls
   end
 end

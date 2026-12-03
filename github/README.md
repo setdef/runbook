@@ -4,7 +4,7 @@ Runbooks for setdef's GitHub repositories. setdef gives every repository the sam
 
 - [Setting up a new repository](new_repo_setup/README.md): create a repository with setdef's settings and collaborators, and a local clone whose `origin` is the repository.
 - [Checking repositories for drift](audit/README.md): compare every project's repository with the same settings, and report each difference.
-- [Registering the GitHub App for CI](register_app/README.md): register the GitHub App that setdef/Cutter uses, save its private key, and install it on the repositories that use it.
+- [Registering the GitHub App for CI](register_app/README.md): register the GitHub App that setdef/Cutter uses, save its private key in 1Password or in a file, and install the App on the repositories that use it.
 
 This folder also holds:
 

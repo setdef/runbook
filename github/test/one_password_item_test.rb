@@ -104,10 +104,10 @@ class OnePasswordItemTest < Minitest::Test
   end
 
   def test_refuses_a_field_named_like_the_fields_beside_it
-    ["app id", "App page"].each do |field|
+    ["app id", "App page", "NOTESPLAIN"].each do |field|
       error = assert_raises(RepoSetup::UsageError) { item("op://Private/Cutter/#{field}").check }
 
-      assert_includes error.message, "App ID and App page"
+      assert_includes error.message, "App ID, App page, notesPlain"
       assert_empty @op.calls
     end
   end

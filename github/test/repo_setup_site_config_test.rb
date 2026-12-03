@@ -91,4 +91,41 @@ class RepoSetupSiteConfigTest < Minitest::Test
       assert_raises(RepoSetup::ConfigError, yaml) { load_config("collaborators: {}\n#{yaml}\n") }
     end
   end
+
+  def test_app_key_is_optional
+    assert_nil load_config("collaborators: {}\n").app_key
+  end
+
+  def test_app_key_takes_a_secret_reference_or_a_file
+    reference = load_config("collaborators: {}\napp_key:\n  op_reference: op://Private/Cutter for setdef/private key\n").app_key
+    file = load_config("collaborators: {}\napp_key:\n  file: ~/keys/cutter.pem\n").app_key
+
+    assert_equal ["op://Private/Cutter for setdef/private key", nil], [reference.op_reference, reference.file]
+    assert_equal [nil, "~/keys/cutter.pem"], [file.op_reference, file.file]
+  end
+
+  def test_an_app_key_with_both_sources_neither_or_an_environment_variable_is_a_config_error
+    ["app_key:\n  op_reference: op://V/I/F\n  file: /k", "app_key: {}", "app_key:\n  env: APP_KEY", "app_key: op://V/I/F"].each do |yaml|
+      error = assert_raises(RepoSetup::ConfigError, yaml) { load_config("collaborators: {}\n#{yaml}\n") }
+
+      assert_match(/\A#{Regexp.escape(@path)}: (under app_key, give op_reference or file, not both|app_key must have)/, error.message)
+    end
+  end
+
+  def test_an_app_key_reference_that_is_not_a_vault_an_item_and_a_field_is_a_config_error
+    ["VAULT/ITEM/FIELD", "op://V/I", "op://V/I/S/F", "op://V/I/a:b"].each do |reference|
+      error = assert_raises(RepoSetup::ConfigError, reference) do
+        load_config("collaborators: {}\napp_key:\n  op_reference: \"#{reference}\"\n")
+      end
+
+      assert_includes error.message, "#{@path}: "
+      assert_includes error.message, "op://VAULT/ITEM/FIELD"
+    end
+  end
+
+  def test_an_app_key_file_that_is_not_a_path_is_a_config_error_with_an_example
+    error = assert_raises(RepoSetup::ConfigError) { load_config("collaborators: {}\napp_key:\n  file: [a]\n") }
+
+    assert_equal "#{@path}: file must be a path such as ~/keys/cutter-for-setdef.pem", error.message
+  end
 end

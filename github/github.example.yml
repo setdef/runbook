@@ -25,3 +25,19 @@ forum_url: https://forum.example.com
 local_folders:
   SOME-ORG/SOME-REPOSITORY: ~/code/some-repository
 local_root: ~/code
+
+# Where register_app.rb saves the private key of the GitHub App it
+# registers. The other scripts ignore it, and register_app.rb stops with exit
+# status 2 without it. GitHub keeps no copy of the key. Give exactly one of
+# these. An environment variable is not a place for the key, since every
+# child process inherits it.
+app_key:
+  # A 1Password secret reference, written op://VAULT/ITEM/FIELD, where each
+  # name has only letters, digits, spaces, -, _, and . The script creates the
+  # item ITEM in the vault VAULT, with the key in the field FIELD, and stops
+  # with exit status 2 when the item exists already.
+  op_reference: op://VAULT/ITEM/FIELD
+  # The path of a file that doesn't exist yet, in a folder that does. The
+  # script creates it, readable by you alone except on Windows, and stops
+  # with exit status 2 when it exists already.
+  # file: ~/keys/cutter-for-setdef.pem

@@ -40,6 +40,12 @@ class RepoSetupManPageTest < Minitest::Test
     page = RepoSetup::ManPage.new(File.expand_path("../register_app/register_app.rb", __dir__)).to_s
 
     assert_includes page, "EXIT STATUS"
-    %w[--org --name --key-file --dry-run --help].each { |option| assert_includes page, option }
+    %w[--org --name --config --op --dry-run --help app_key op_reference].each { |option| assert_includes page, option }
+  end
+
+  def test_the_register_app_script_has_no_key_file_option
+    page = RepoSetup::ManPage.new(File.expand_path("../register_app/register_app.rb", __dir__)).to_s
+
+    refute_includes page, "--key-file"
   end
 end

@@ -105,6 +105,9 @@ module RepoSetup
 
     def to_s = @path
 
+    # The commands that saving the key runs, for a dry run: none.
+    def would_run = []
+
     # What a run that saved the key did, for the report.
     def saved = "wrote its private key to #{@path}"
 

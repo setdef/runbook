@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
 require "yaml"
+require_relative "../../../shared/lib/runbook/secret_source"
 require_relative "config_error"
+require_relative "op_reference"
 require_relative "repository_name"
 require_relative "usage_error"
 
@@ -15,7 +17,10 @@ module RepoSetup
   # repository (ORG/NAME) to path, and `local_root`, optional, a folder that
   # holds ORG/NAME for each repository the mapping does not list.
   # A role is one of GitHub's repository roles. A path starts with "/" or "~/".
-  SiteConfig = Data.define(:forum_url, :collaborators, :local_folders, :local_root) do
+  # `app_key`, optional, is where register_app.rb saves a GitHub App's
+  # private key, a Runbook::SecretSource: a 1Password secret reference to a
+  # field outside any section, or a file.
+  SiteConfig = Data.define(:forum_url, :collaborators, :local_folders, :local_root, :app_key) do
     # The roles GitHub gives a collaborator on a repository.
     ROLES = %w[pull triage push maintain admin].freeze
 
@@ -24,7 +29,8 @@ module RepoSetup
       raise ConfigError, "#{path}: expected a mapping" unless data.is_a?(Hash)
 
       new(forum_url: forum_url(data, path), collaborators: collaborators(data, path),
-          local_folders: local_folders(data, path), local_root: local_path(data["local_root"], "local_root", path))
+          local_folders: local_folders(data, path), local_root: local_path(data["local_root"], "local_root", path),
+          app_key: app_key(data, path))
     rescue Errno::ENOENT
       raise ConfigError, "#{path}: no such file (copy github.example.yml to github.yml and edit it)"
     rescue Psych::Exception => error
@@ -37,6 +43,16 @@ module RepoSetup
       raise ConfigError, "#{path}: forum_url must be an address such as https://forum.example.com" unless url.is_a?(String)
 
       url.chomp("/")
+    end
+
+    def self.app_key(data, path)
+      return nil unless data.key?("app_key")
+
+      Runbook::SecretSource.parse(data["app_key"], key: "app_key", file_example: "~/keys/cutter-for-setdef.pem").tap do |source|
+        OpReference.parse(source.op_reference) if source.op_reference
+      end
+    rescue Runbook::SecretSource::Invalid, OpReference::Invalid => error
+      raise ConfigError, "#{path}: #{error.message}"
     end
 
     def self.local_folders(data, path)

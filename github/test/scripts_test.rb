@@ -66,13 +66,35 @@ class GithubScriptsTest < Minitest::Test
     assert_includes out, "Would run: git init -b trunk #{File.join(@dir, 'clone')}"
   end
 
-  def test_register_app_runs_in_a_fresh_process_and_a_dry_run_contacts_no_one
+  def test_register_app_runs_in_a_fresh_process_and_a_dry_run_writes_nothing
     key = File.join(@dir, "cutter.pem")
-    out, err, status = run_script("github/register_app/register_app.rb", "--dry-run", "--key-file", key)
+    File.write(File.join(@dir, "github.yml"), "app_key:\n  file: #{key}\n", mode: "a")
+    out, err, status = run_script("github/register_app/register_app.rb", "--dry-run", "--config", File.join(@dir, "github.yml"))
 
     assert_equal ["", 0], [err, status.exitstatus]
     assert_includes out, "Would change: wrote its private key to #{key}"
     refute File.exist?(key)
+  end
+
+  # A stand-in for op: the vault exists, and the item doesn't.
+  OP = <<~'RUBY'
+    case ARGV
+    in ["vault", "get", "Private"] then exit 0
+    in ["item", "get", "Cutter", "--vault", "Private"]
+      warn %("Cutter" isn't an item in the "Private" vault. Specify the item with its UUID, name, or domain.)
+      exit 1
+    end
+  RUBY
+
+  def test_register_app_runs_op_in_a_fresh_process
+    File.write(File.join(@dir, "op.rb"), OP)
+    File.write(File.join(@dir, "github.yml"), "app_key:\n  op_reference: op://Private/Cutter/private key\n", mode: "a")
+    out, err, status = run_script("github/register_app/register_app.rb", "--dry-run", "--config", File.join(@dir, "github.yml"),
+                                  "--op", Shellwords.join([RbConfig.ruby, File.join(@dir, "op.rb")]))
+
+    assert_equal 0, status.exitstatus, err
+    assert_includes err, "About to check that the vault Private has no item named Cutter"
+    assert_includes out, "Would change: saved its private key in 1Password as op://Private/Cutter/private key"
   end
 
   private
