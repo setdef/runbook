@@ -25,17 +25,17 @@ module RepoSetup
       super
     end
 
-    # The fields GitHub reads. Cutter uses the App only for its token, so the
+    # The fields GitHub reads, as a Hash. Cutter uses the App only for its token, so the
     # manifest has no hook_attributes and no default_events. GitHub sends the
     # browser to redirect_url with the code and the state once the App exists.
-    def to_h
+    def fields
       { name: name, url: "https://github.com/#{org}", public: false,
         default_permissions: PERMISSIONS, redirect_url: redirect_url }
     end
 
-    def to_json(*) = JSON.generate(to_h)
+    def to_json(*) = JSON.generate(fields)
 
-    def pretty_json = JSON.pretty_generate(to_h)
+    def pretty_json = JSON.pretty_generate(fields)
 
     # The organization's page of Apps, where GitHub sends the browser back.
     def redirect_url = "https://github.com/organizations/#{org}/settings/apps"

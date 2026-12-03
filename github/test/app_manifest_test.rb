@@ -14,7 +14,7 @@ class AppManifestTest < Minitest::Test
   end
 
   def test_asks_for_write_access_to_contents_and_workflows_only_with_no_webhook
-    fields = manifest(org: "setdef").to_h
+    fields = manifest(org: "setdef").fields
 
     assert_equal({ contents: "write", workflows: "write" }, fields[:default_permissions])
     assert_equal false, fields[:public]
@@ -25,7 +25,7 @@ class AppManifestTest < Minitest::Test
   end
 
   def test_json_holds_the_fields
-    assert_equal manifest(org: "setdef").to_h.transform_keys(&:to_s).merge("default_permissions" => { "contents" => "write", "workflows" => "write" }),
+    assert_equal manifest(org: "setdef").fields.transform_keys(&:to_s).merge("default_permissions" => { "contents" => "write", "workflows" => "write" }),
                  JSON.parse(manifest(org: "setdef").to_json)
   end
 
