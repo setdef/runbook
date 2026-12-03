@@ -6,8 +6,8 @@ github:
 forum:
   name: discourse-git-patches
   slug: discourse-git-patches
-  color: 3D7BFD
-  text_color: FFFFFF
+  color: "3D7BFD"
+  text_color: "FFFFFF"
   style: emoji
   emoji: page_facing_up
   about: discourse-git-patches/about.md
