@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `github/new_repo_setup/new_repo_setup.rb` and `github/audit/audit.rb`: report an account that GitHub gives no role, an empty `role_name` in its answer for a private repository, as "was none". Before, the line read "(was )".
 - `github/new_repo_setup/new_repo_setup.rb`: for a repository with no branches yet, the "To do" line that says to push `trunk` says that GitHub makes the first branch pushed its default branch, and that the next run checks it. Before, it gave the default branch that GitHub names before the first push, such as `main`, as though it needed fixing.
 - `github/new_repo_setup/new_repo_setup.rb`: refuses an account that the site file lists below `admin` only when the run would create the repository. A dry run and a run on a repository that exists go ahead with any account, and the dry run says under "To do" where a real run would stop. Before, it refused every such run, though only creating a repository makes the account its admin.
 - `github/new_repo_setup/new_repo_setup.rb` and `github/audit/audit.rb`: a "To do" line that says to run the new-repository script again gives the `--config`, `--path`, and `--gh` you gave, each path made absolute. Before, it left them out, so the command it printed read `github/github.yml` and the folder that file lists.

@@ -872,6 +872,14 @@ class RepoSetupCliTest < Minitest::Test
     assert_match(/Changed: set widget-bot to maintain \(was none\)/, @out.string)
   end
 
+  def test_a_private_repositorys_non_collaborator_has_the_role_none
+    settled_repository.with_collaborator(SLUG, "widget-bot", "")
+
+    assert_equal 0, run_cli
+
+    assert_includes @out.string, "Changed: set widget-bot to maintain (was none)"
+  end
+
   def test_a_role_that_already_matches_is_not_sent_and_the_report_says_so
     settled_repository
             .with_collaborator(SLUG, "widget-bot", "maintain")

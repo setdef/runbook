@@ -41,10 +41,11 @@ module RepoSetup
 
     # GET /repos/ORG/NAME/collaborators/LOGIN/permission: the role GitHub
     # reports (read, triage, write, maintain, admin, or a custom role's
-    # name), or "none".
+    # name), or "none". An empty `role_name` counts as "none".
     def collaborator_role(name, login)
       result = run(["api", "repos/#{name}/collaborators/#{login}/permission"], missing_ok: true)
-      (result && JSON.parse(result.stdout)["role_name"]) || "none"
+      role = result && JSON.parse(result.stdout)["role_name"]
+      role.to_s.empty? ? "none" : role
     end
 
     # The people with a role granted on the repository itself, as login => role.
