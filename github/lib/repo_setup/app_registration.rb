@@ -31,6 +31,9 @@ module RepoSetup
     # How the person ends the input, on each system.
     END_OF_INPUT = "(Ctrl-D, or Ctrl-Z then Enter on Windows)"
 
+    # Where the runbook explains how to check that the key is whole in 1Password.
+    CHECK_POINTER = "Step 7 of the runbook explains the check."
+
     # What the script says when the person types a blank line at the address prompt.
     NOTHING_TYPED = "Nothing typed. Paste the address, or end the input to stop #{END_OF_INPUT}."
 
@@ -175,7 +178,8 @@ module RepoSetup
     rescue KeyNotSaved => error
       raise CommandFailed, lost(error, app)
     rescue KeyMaybeSaved => error
-      raise CommandFailed, "#{error.message}. #{registered(app)}. If the check prints 1 or fails, generate a new key #{NEW_KEY_STEPS}"
+      raise CommandFailed, "#{error.message}. #{CHECK_POINTER} #{registered(app)}. If the check prints 1 or fails, generate a new key " \
+                           "#{NEW_KEY_STEPS}"
     end
 
     def lost(error, app)

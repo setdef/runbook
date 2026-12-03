@@ -580,8 +580,8 @@ class RegisterAppCliTest < Minitest::Test
     assert_equal 1, run_cli(op: op, typed: ["", ADDRESS, ""])
 
     assert_includes @err.string, "so op may have saved the key after all. The script creates no second item. Check that " \
-                                 "1Password gives the key back whole, as step 7 of the runbook says: " \
-                                 "op read 'op://Private/Cutter for setdef/private key' | wc -l"
+                                 "1Password gives the key back whole: op read 'op://Private/Cutter for setdef/private key' | wc -l. " \
+                                 "Step 7 of the runbook explains the check."
     assert_includes @err.string, "GitHub registered the App Cutter for setdef, ID 123456, slug cutter-for-setdef. If the check " \
                                  "prints 1 or fails, generate a new key on GitHub: #{NEW_KEY_STEPS}"
     assert_equal 1, op.items.size

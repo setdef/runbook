@@ -22,16 +22,99 @@ module RepoSetup
     # it, and the notes, which 1Password labels notesPlain in every item.
     TAKEN_LABELS = [*OTHER_FIELDS, "notesPlain"].freeze
 
-    # The note that `reserve` yields, which saves the key.
+    # What `op item get` found: the item is in the vault (`state` is :found),
+    # it isn't (:missing), or `op` couldn't say (:unknown). `reason` says why
+    # for the last, and is nil for the others.
+    Lookup = Data.define(:state, :reason) do
+      def found? = state == :found
+      def missing? = state == :missing
+    end
+
+    # One reservation of the item, which `reserve` yields, and the only place
+    # that creates it. It keeps what its tries did, so that a later
+    # reservation of the same item starts with none of it.
     class Reserved
-      def initialize(item) = @item = item
+      # How many characters of the key in a row count as part of it.
+      KEY_PART = 12
+
+      def initialize(item, op:, reference:, log:)
+        @item = item
+        @op = op
+        @reference = reference
+        @log = log
+        @tries = 0
+        @created = false
+      end
 
       # Raises KeyStoreUnavailable unless 1Password answers now, as OnePasswordItem#ready does.
       def ready = @item.ready
 
-      # Creates the item with the key of `app`, a RegisteredApp, as
-      # OnePasswordItem#create does.
-      def save(app) = @item.create(app)
+      # Creates the item with the key of `app`, a RegisteredApp, sending it to
+      # `op` on standard input, never in an argument, once `op item get`
+      # finds no item of that name. Raises KeyStoreUnavailable, without the
+      # key in its message, when `op` fails or an item of that name is in the
+      # way; the caller may call it again, with the same `app`. A call after a
+      # failed one first runs `op vault get`, as `ready` does, so that `op`
+      # may ask the person to approve it again. Raises KeyMaybeSaved when the
+      # item exists after an `op item create` of this reservation failed,
+      # since `op` may have saved it after all, and never creates a second one.
+      def save(app)
+        @tries += 1
+        @item.ready if @tries > 1
+        make_way
+        result = create(app)
+        return if result.success?
+
+        @created = true
+        unavailable("could not save the private key in 1Password as #{@reference}: #{shown(result.error, app.pem)}")
+      end
+
+      private
+
+      def unavailable(reason) = raise(KeyStoreUnavailable, reason)
+
+      # Raises unless the item is still missing.
+      def make_way
+        lookup = @item.lookup
+        return if lookup.missing?
+        return unavailable(lookup.reason) unless lookup.found?
+        raise KeyMaybeSaved, maybe_saved if @created
+
+        unavailable(in_the_way)
+      end
+
+      def create(app)
+        @log.puts "About to save the App's private key in 1Password as #{@reference}: " \
+                  "#{@op.words('item', 'create', '--vault', @reference.vault, '-')}"
+        @op.call("item", "create", "--vault", @reference.vault, "-", input: JSON.generate(item(app)))
+      end
+
+      def item(app)
+        { "title" => @reference.item, "category" => "SECURE_NOTE",
+          "fields" => [{ "type" => "CONCEALED", "label" => @reference.field, "value" => app.pem },
+                       { "type" => "STRING", "label" => OTHER_FIELDS[0], "value" => app.id.to_s },
+                       { "type" => "URL", "label" => OTHER_FIELDS[1], "value" => app.html_url }] }
+      end
+
+      def maybe_saved
+        "op item create failed, but the vault #{@reference.vault} has an item named #{@reference.item} now, so op may have saved " \
+          "the key after all. The script creates no second item. Check that 1Password gives the key back whole: " \
+          "op read '#{@reference}' | wc -l"
+      end
+
+      def in_the_way
+        "1Password's vault #{@reference.vault} has an item named #{@reference.item} now, which this run didn't create: rename " \
+          "that item in 1Password, so no key is overwritten"
+      end
+
+      # `op`'s message, unless it holds part of the key.
+      def shown(error, pem)
+        key = pem.lines.reject { |line| line.start_with?("-----") }.join.delete("\r\n")
+        runs = error.scan(%r{[A-Za-z0-9+/=]{#{KEY_PART},}})
+        return error.strip unless runs.any? { |run| run.chars.each_cons(KEY_PART).any? { |part| key.include?(part.join) } }
+
+        "op's message held part of the key, so it isn't shown"
+      end
     end
 
     # `reference` is an OpReference; `op` runs the 1Password CLI, as an
@@ -43,8 +126,6 @@ module RepoSetup
       @reference = reference
       @op = op
       @log = log
-      @tries = 0
-      @created = false
     end
 
     def to_s = @reference.to_s
@@ -70,12 +151,10 @@ module RepoSetup
     # registered. Reads only whether each exists, and writes nothing.
     def check
       refuse_a_field_named_like_the_others
-      vault = @reference.vault
       result = reach_vault
       raise UsageError, "#{unreachable(result)}: install the 1Password CLI, op, sign in to 1Password or unlock it, or give " \
                         "op_reference a vault that exists, and run the script again" unless result.success?
-      refuse_item(run("check that the vault #{vault} has no item named #{@reference.item}",
-                      "item", "get", @reference.item, "--vault", vault))
+      refuse_item(lookup)
     end
 
     # Checks, as `check` does, and yields a Reserved to save the key with.
@@ -83,7 +162,7 @@ module RepoSetup
     # nothing is given up when the block ends with no key saved.
     def reserve
       check
-      yield Reserved.new(self)
+      yield Reserved.new(self, op: @op, reference: @reference, log: @log)
     end
 
     # Raises KeyStoreUnavailable unless `op vault get` succeeds now, letting
@@ -92,59 +171,24 @@ module RepoSetup
     # person spends in the browser, so the script asks again just before
     # GitHub gives it the key, while stopping still costs nothing. Use
     # Reserved#ready.
-    def ready = reach_vault_or_raise
+    def ready
+      result = reach_vault
+      raise KeyStoreUnavailable, "#{unreachable(result)}: sign in to 1Password or unlock it" unless result.success?
+    end
 
-    # Creates the item, sending it to `op` on standard input, never in an
-    # argument, once `op item get` finds no item of that name. Use
-    # Reserved#save. Raises KeyStoreUnavailable, without the key in its
-    # message, when `op` fails or an item of that name is in the way; the
-    # caller may call it again, with the same `app`. A call after a failed
-    # one first runs `op vault get`, as `ready` does, so that `op` may ask the
-    # person to approve it again. Raises KeyMaybeSaved when the item exists
-    # after an `op item create` of this run failed, since `op` may have saved
-    # it after all, and never creates a second one.
-    def create(app)
-      @tries += 1
-      reach_vault_or_raise if @tries > 1
-      make_way
-      result = run("save the App's private key in 1Password as #{@reference}", "item", "create", "--vault", @reference.vault, "-",
-                   input: JSON.generate(item(app)))
-      return if result.success?
+    # A Lookup of the item, by what `op item get` says, which is all the
+    # script reads of the item. Writes nothing.
+    def lookup
+      vault = @reference.vault
+      result = run("check that the vault #{vault} has no item named #{@reference.item}",
+                   "item", "get", @reference.item, "--vault", vault)
+      return Lookup.new(:missing, nil) if missing?(result)
+      return Lookup.new(:found, nil) if found?(result)
 
-      @created = true
-      unavailable("could not save the private key in 1Password as #{@reference}: #{shown(result.error, app.pem)}")
+      Lookup.new(:unknown, "could not tell whether the vault #{vault} has an item named #{@reference.item}: #{result.error.strip}")
     end
 
     private
-
-    def unavailable(reason) = raise(KeyStoreUnavailable, reason)
-
-    def reach_vault_or_raise
-      result = reach_vault
-      unavailable("#{unreachable(result)}: sign in to 1Password or unlock it") unless result.success?
-    end
-
-    # Raises unless the item is still missing.
-    def make_way
-      result = run("check that the vault #{@reference.vault} has no item named #{@reference.item}",
-                   "item", "get", @reference.item, "--vault", @reference.vault)
-      return if missing?(result)
-      return unavailable(unknown(result)) unless found?(result)
-      raise KeyMaybeSaved, maybe_saved if @created
-
-      unavailable(in_the_way)
-    end
-
-    def maybe_saved
-      "op item create failed, but the vault #{@reference.vault} has an item named #{@reference.item} now, so op may have saved " \
-        "the key after all. The script creates no second item. Check that 1Password gives the key back whole, as step 7 of " \
-        "the runbook says: op read '#{@reference}' | wc -l"
-    end
-
-    def in_the_way
-      "1Password's vault #{@reference.vault} has an item named #{@reference.item} now, which this run didn't create: rename " \
-        "that item in 1Password, so no key is overwritten"
-    end
 
     def reach_vault
       vault = @reference.vault
@@ -159,16 +203,9 @@ module RepoSetup
       "#{@op.words('vault', 'get', @reference.vault)} failed#{reason.empty? ? ', and op says why above' : ": #{reason}"}"
     end
 
-    def run(purpose, *args, input: nil)
+    def run(purpose, *args)
       @log.puts "About to #{purpose}: #{@op.words(*args)}"
-      @op.call(*args, input: input)
-    end
-
-    def item(app)
-      { "title" => @reference.item, "category" => "SECURE_NOTE",
-        "fields" => [{ "type" => "CONCEALED", "label" => @reference.field, "value" => app.pem },
-                     { "type" => "STRING", "label" => OTHER_FIELDS[0], "value" => app.id.to_s },
-                     { "type" => "URL", "label" => OTHER_FIELDS[1], "value" => app.html_url }] }
+      @op.call(*args)
     end
 
     # A secret reference that matches two fields of an item reads neither.
@@ -179,36 +216,20 @@ module RepoSetup
                         "#{TAKEN_LABELS.join(', ')} too: give the key's field another name"
     end
 
-    def refuse_item(result)
-      return if missing?(result)
+    def refuse_item(lookup)
+      return if lookup.missing?
 
-      if found?(result)
+      if lookup.found?
         raise UsageError, "1Password's vault #{@reference.vault} already has an item named #{@reference.item}: give " \
                           "op_reference an item that doesn't exist, so no key is overwritten"
       end
 
-      raise UsageError, unknown(result)
+      raise UsageError, lookup.reason
     end
 
     # `op item get` says that it found no item only in its message.
     def missing?(result) = !result.success? && result.error.include?("isn't an item")
 
     def found?(result) = result.success? || result.error.include?("More than one item matches")
-
-    def unknown(result)
-      "could not tell whether the vault #{@reference.vault} has an item named #{@reference.item}: #{result.error.strip}"
-    end
-
-    # How many characters of the key in a row count as part of it.
-    KEY_PART = 12
-
-    # `op`'s message, unless it holds part of the key.
-    def shown(error, pem)
-      key = pem.lines.reject { |line| line.start_with?("-----") }.join.delete("\r\n")
-      runs = error.scan(%r{[A-Za-z0-9+/=]{#{KEY_PART},}})
-      return error.strip unless runs.any? { |run| run.chars.each_cons(KEY_PART).any? { |part| key.include?(part.join) } }
-
-      "op's message held part of the key, so it isn't shown"
-    end
   end
 end

@@ -221,7 +221,7 @@ class OnePasswordItemTest < Minitest::Test
 
     assert_equal "op item create failed, but the vault Private has an item named Cutter for setdef now, so op may have " \
                  "saved the key after all. The script creates no second item. Check that 1Password gives the key back " \
-                 "whole, as step 7 of the runbook says: op read '#{REFERENCE}' | wc -l", error.message
+                 "whole: op read '#{REFERENCE}' | wc -l", error.message
     assert_equal 1, op.items.size
     refute_includes op.calls, ["item", "create", "--vault", "Private", "-"]
   end
@@ -251,6 +251,37 @@ class OnePasswordItemTest < Minitest::Test
       assert_includes error.message, "could not tell whether the vault Private has an item named Cutter for setdef: " \
                                      "[ERROR] 2026/12/02 10:00:00 rate limit exceeded"
     end
+  end
+
+  # What a failed try of one reservation leaves behind is that reservation's,
+  # so a later reservation of the same item starts with none of it.
+  def test_a_second_reservation_does_not_count_the_tries_of_the_first
+    op = FakeOp.new(create_errors: ["connection reset"])
+    store = item(op: op)
+    store.reserve { |reserved| assert_raises(RepoSetup::KeyStoreUnavailable) { reserved.save(APP) } }
+    op.interactive_calls.clear
+
+    store.reserve { |reserved| reserved.save(APP) }
+
+    assert_equal [%w[vault get Private]], op.interactive_calls
+  end
+
+  def test_a_second_reservation_does_not_mistake_an_item_someone_else_made_for_the_result_of_a_failed_create
+    op = FakeOp.new(create_errors: ["connection reset"])
+    store = item(op: op)
+    store.reserve { |reserved| assert_raises(RepoSetup::KeyStoreUnavailable) { reserved.save(APP) } }
+
+    store.reserve do |reserved|
+      op.with_item("Private", "Cutter for setdef")
+
+      error = assert_raises(RepoSetup::KeyStoreUnavailable) { reserved.save(APP) }
+
+      assert_includes error.message, "which this run didn't create"
+    end
+  end
+
+  def test_the_item_creates_only_inside_a_reservation
+    refute_respond_to item, :create
   end
 
   def test_reports_where_the_key_is_and_to_keep_it
