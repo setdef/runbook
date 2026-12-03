@@ -83,7 +83,7 @@ module RepoSetup
 
     def registration(options)
       manifest = options[:name] ? AppManifest.new(org: options[:org], name: options[:name]) : AppManifest.new(org: options[:org])
-      AppRegistration.new(manifest: manifest, key_file: KeyFile.new(options[:key_file]), terminal: @terminal,
+      AppRegistration.new(manifest: manifest, key_file: KeyFile.new(options[:key_file], err: @err), terminal: @terminal,
                           conversion: ManifestConversion.new(http: @http, log: @err),
                           report: Report.new(dry_run: options[:dry_run]), out: @out, **@ports)
     end

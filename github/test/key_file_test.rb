@@ -8,13 +8,17 @@ class KeyFileTest < Minitest::Test
   def setup
     @dir = Dir.mktmpdir
     @path = File.join(@dir, "app.pem")
+    @err = StringIO.new
   end
 
   def teardown
     FileUtils.remove_entry(@dir)
   end
 
-  def key_file(path = @path) = RepoSetup::KeyFile.new(path)
+  def key_file(path = @path, **ports) = RepoSetup::KeyFile.new(path, err: @err, **ports)
+
+  # A system that refuses to remove a file, such as one whose disk has gone read-only.
+  def refusing_to_delete = ->(_path) { raise Errno::EACCES, "refused" }
 
   # A name longer than any system's limit for one file name, so that
   # creating the file fails even though `check` finds nothing in the way.
@@ -51,6 +55,35 @@ class KeyFileTest < Minitest::Test
     assert_raises(Interrupt) { key_file.reserve { raise Interrupt } }
 
     assert_empty Dir.children(@dir)
+  end
+
+  def test_an_error_while_removing_the_empty_file_is_said_on_err_and_does_not_end_a_run_that_had_no_error
+    assert_nil key_file(delete: refusing_to_delete).reserve { nil }
+
+    assert_includes @err.string, "could not remove the empty file at #{@path}: Permission denied"
+    assert_equal 1, @err.string.scan(@path).size, "names the file once"
+    assert_equal "", File.binread(@path)
+  end
+
+  def test_an_error_while_removing_the_empty_file_does_not_hide_an_interrupt
+    assert_raises(Interrupt) { key_file(delete: refusing_to_delete).reserve { raise Interrupt } }
+
+    assert_includes @err.string, "could not remove the empty file at #{@path}"
+  end
+
+  def test_an_error_while_removing_the_empty_file_does_not_hide_the_error_that_ended_the_run
+    error = assert_raises(RepoSetup::CommandFailed) do
+      key_file(delete: refusing_to_delete).reserve { raise RepoSetup::CommandFailed, "GitHub refused the code" }
+    end
+
+    assert_equal "GitHub refused the code", error.message
+    assert_includes @err.string, "could not remove the empty file at #{@path}"
+  end
+
+  def test_removing_the_empty_file_says_nothing_when_it_works
+    key_file.reserve { nil }
+
+    assert_empty @err.string
   end
 
   def test_reserve_refuses_a_file_that_exists_and_leaves_it_alone

@@ -20,9 +20,11 @@ module RepoSetup
 
     # The file `reserve` created, held open until it holds the key or is released.
     class Reserved
-      def initialize(path, file)
+      def initialize(path, file, err: $stderr, delete: File.method(:delete))
         @path = path
         @file = file
+        @err = err
+        @delete = delete
         @written = false
       end
 
@@ -46,15 +48,23 @@ module RepoSetup
 
       # Closes the file, and removes it unless it holds the key. Removes only
       # the file `reserve` created: not a file or link that another program has put at the path since.
+      # Raises nothing when the system won't remove it: it says so on `err`, so that
+      # it never hides the error that ended the run.
       def release
         return if @written
 
         ours = ours?
         @file.close
-        File.delete(@path) if ours
+        remove if ours
       end
 
       private
+
+      def remove
+        @delete.call(@path)
+      rescue SystemCallError => error
+        @err.puts "could not remove the empty file at #{@path}: #{KeyFile.reason(error)}: delete it before you run the script again"
+      end
 
       # Whether the path still holds the file `reserve` created: not another
       # file, and not a link, which Windows follows when it creates a file.
@@ -72,8 +82,12 @@ module RepoSetup
     # message that names the file names it once.
     def self.reason(error) = SystemCallError.new(error.errno).message
 
-    def initialize(path)
+    # `err` is where the script says what it couldn't do while it ends the
+    # run; `delete` removes a file, and raises SystemCallError when it can't.
+    def initialize(path, err:, delete: File.method(:delete))
       @path = path
+      @err = err
+      @delete = delete
     end
 
     def to_s = @path
@@ -94,7 +108,7 @@ module RepoSetup
     # `check` does, and also when the system can't create the file.
     def reserve
       check
-      reserved = Reserved.new(@path, create)
+      reserved = Reserved.new(@path, create, err: @err, delete: @delete)
       yield reserved
     ensure
       reserved&.release
