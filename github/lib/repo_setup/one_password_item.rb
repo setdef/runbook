@@ -69,6 +69,15 @@ module RepoSetup
         unavailable("could not save the private key in 1Password as #{@reference}: #{shown(result.error, app.pem)}")
       end
 
+      # The Lookup of the item once an `op item create` of this reservation has
+      # failed, which `op` may have saved after all, and nil before that, when
+      # an item in the vault isn't this run's to look after. Writes nothing.
+      def lookup_after_failed_create
+        return unless @created
+
+        @item.lookup(purpose: "check whether the vault #{@reference.vault} has an item named #{@reference.item} now")
+      end
+
       # A sentence that tells the person how to check that 1Password gives the
       # key back whole. The command it gives prints the number of lines of the
       # key, never the key.
@@ -181,11 +190,11 @@ module RepoSetup
     end
 
     # A Lookup of the item, by what `op item get` says, which is all the
-    # script reads of the item. Writes nothing.
-    def lookup
+    # script reads of the item. Writes nothing. `purpose` says what the script
+    # is about to do, after "About to".
+    def lookup(purpose: "check that the vault #{@reference.vault} has no item named #{@reference.item}")
       vault = @reference.vault
-      result = run("check that the vault #{vault} has no item named #{@reference.item}",
-                   "item", "get", @reference.item, "--vault", vault)
+      result = run(purpose, "item", "get", @reference.item, "--vault", vault)
       return Lookup.new(:missing, nil) if missing?(result)
       return Lookup.new(:found, nil) if found?(result)
 

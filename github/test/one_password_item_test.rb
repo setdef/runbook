@@ -284,6 +284,63 @@ class OnePasswordItemTest < Minitest::Test
     refute_respond_to item, :create
   end
 
+  def look_after_failed_create(op, before: -> {})
+    item(op: op).reserve do |reserved|
+      assert_raises(RepoSetup::KeyStoreUnavailable) { reserved.save(APP) }
+      op.calls.clear
+      before.call
+      yield reserved.lookup_after_failed_create
+    end
+  end
+
+  def test_after_a_failed_create_the_item_is_looked_for_once_with_ops_words_kept_apart
+    op = FakeOp.new(create_errors: ["connection reset"])
+
+    look_after_failed_create(op) do |lookup|
+      assert_predicate lookup, :missing?
+      assert_equal [["item", "get", "Cutter for setdef", "--vault", "Private"]], op.calls
+    end
+    assert_includes @log.string, "About to check whether the vault Private has an item named Cutter for setdef now: " \
+                                 "op item get Cutter\\ for\\ setdef --vault Private"
+  end
+
+  def test_after_a_failed_create_that_saved_the_item_anyway_the_lookup_finds_it
+    look_after_failed_create(FakeOp.new(create_errors: ["connection reset"], saved_anyway: true)) do |lookup|
+      assert_predicate lookup, :found?
+    end
+  end
+
+  def test_after_a_failed_create_op_may_be_unable_to_say_whether_the_item_exists
+    op = FakeOp.new(create_errors: ["connection reset"])
+
+    look_after_failed_create(op, before: -> { op.define_singleton_method(:get_item) { |*| failed("rate limit exceeded") } }) do |lookup|
+      refute_predicate lookup, :found?
+      refute_predicate lookup, :missing?
+      assert_equal "could not tell whether the vault Private has an item named Cutter for setdef: " \
+                   "[ERROR] 2026/12/02 10:00:00 rate limit exceeded", lookup.reason
+    end
+  end
+
+  # With no failed create, an item in the vault is someone else's, and the
+  # script has nothing to look for.
+  def test_without_a_failed_create_there_is_nothing_to_look_for
+    item(op: @op).reserve do |reserved|
+      assert_nil reserved.lookup_after_failed_create
+
+      @op.with_item("Private", "Cutter for setdef")
+      assert_raises(RepoSetup::KeyStoreUnavailable) { reserved.save(APP) }
+      assert_nil reserved.lookup_after_failed_create
+    end
+  end
+
+  def test_a_later_reservation_has_no_failed_create_to_look_after
+    op = FakeOp.new(create_errors: ["connection reset"])
+    store = item(op: op)
+    store.reserve { |reserved| assert_raises(RepoSetup::KeyStoreUnavailable) { reserved.save(APP) } }
+
+    store.reserve { |reserved| assert_nil reserved.lookup_after_failed_create }
+  end
+
   def test_reports_where_the_key_is_and_to_keep_it
     store = item
 

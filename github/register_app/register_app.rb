@@ -67,6 +67,10 @@
 #        standard input, never in an argument. When that fails, it keeps
 #        the key in memory, and asks you to press Enter to try again, or
 #        end the input to give up; each later try runs op vault get first.
+#        When you give up, it runs op item get once, since op may have
+#        saved the item before it failed, and says to generate a new key
+#        when the item isn't there, to check the item first when it is,
+#        and both when op item get fails too.
 #        When the item exists after a failed op item create, it creates no
 #        second one and says to check it. A Ctrl-C while op vault get, op
 #        item get, or op item create runs says that op may have saved the
@@ -119,7 +123,8 @@
 #          exists after a failed op item create. When it stops after you pasted
 #          an address, the message says GitHub may already have created the
 #          App, which has no saved key, and gives the steps to generate a
-#          new key.
+#          new key, or says to check the item first when op may have
+#          saved it.
 #     2    Bad usage, checked before anything opens: a site file that is
 #          missing, has no app_key, or has a bad one; an item that exists,
 #          a vault that doesn't, or op that can't reach 1Password; a key

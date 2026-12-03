@@ -102,8 +102,8 @@ module RepoSetup
     end
 
     # The command's status, or nil once it has run past its time limit and the
-    # script has stopped it. Ctrl-C stops it too, and goes on to the caller:
-    # the command may not have heard it, and nothing is left to wait for it.
+    # script has stopped it. Ctrl-C stops it too, then reaches the caller: the
+    # command may not have heard it, and nothing is left to wait for it.
     def wait_for(pid, waiter)
       status = waiter.join(@timeout)&.value
       stop(pid, waiter) unless status

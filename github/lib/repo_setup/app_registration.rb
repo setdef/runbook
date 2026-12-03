@@ -182,7 +182,7 @@ module RepoSetup
     # alone, for as long as the person keeps trying.
     def save_key(reserved, app)
       until_available("give up", "The script still holds the key, in memory only, and writes it nowhere else.",
-                      ->(error) { lost(error, app) }, -> { stopped_while_saving(reserved, app) }) { reserved.save(app) }
+                      ->(error) { gave_up_saving(error, app, reserved) }, -> { stopped_while_saving(reserved, app) }) { reserved.save(app) }
     rescue KeyNotSaved => error
       raise CommandFailed, lost(error, app)
     rescue KeyMaybeSaved => error
@@ -199,6 +199,27 @@ module RepoSetup
 
       "Stopped while saving the private key. op may have saved the item before it stopped, so check it before you generate a " \
         "new key. #{check}. #{CHECK_POINTER} #{registered(app)}. If the check prints 1 or fails, generate a new key #{NEW_KEY_STEPS}"
+    end
+
+    # What the person needs when they give up saving the key. After a failed
+    # `op item create`, `op` may have saved the item anyway, so this looks once
+    # for it, and says to check it when it is there or can't be told.
+    def gave_up_saving(error, app, reserved)
+      lookup = reserved.lookup_after_failed_create
+      return lost(error, app) if lookup.nil? || lookup.missing?
+
+      lookup.found? ? item_exists(error, app, reserved) : item_unknown(error, lookup, app, reserved)
+    end
+
+    def item_exists(error, app, reserved)
+      "#{error.message}. The item for #{@key_store} exists now, so op may have saved the key after all. Check it before you " \
+        "generate a new key. #{reserved.key_check}. #{CHECK_POINTER} #{registered(app)}. If the check prints 1 or fails, " \
+        "generate a new key #{NEW_KEY_STEPS}"
+    end
+
+    def item_unknown(error, lookup, app, reserved)
+      "#{error.message}. The script #{lookup.reason}. #{reserved.key_check}. #{CHECK_POINTER} #{registered(app)}, and keeps no " \
+        "copy of its private key. If there is no item, or the check prints 1 or fails, generate a new key #{NEW_KEY_STEPS}"
     end
 
     def lost(error, app)

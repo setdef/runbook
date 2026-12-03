@@ -621,6 +621,82 @@ class RegisterAppCliTest < Minitest::Test
     refute_includes all_output, "MIIE"
   end
 
+  def gave_up_after_failed_create(op, typed: ["", ADDRESS])
+    use_1password
+    @gave_up = run_cli(op: op, typed: typed)
+  end
+
+  def test_giving_up_after_a_failed_create_looks_once_for_the_item_and_when_it_is_missing_says_to_generate_a_new_key
+    op = FakeOp.new(create_error: "connection reset by peer")
+
+    assert_equal 1, gave_up_after_failed_create(op)
+
+    assert_equal 3, op.calls.count(["item", "get", "Cutter for setdef", "--vault", "Private"])
+    assert_includes @err.string, "About to check whether the vault Private has an item named Cutter for setdef now: " \
+                                 "op item get Cutter\\ for\\ setdef --vault Private"
+    assert_includes @err.string, "GitHub registered the App Cutter for setdef, ID 123456, slug cutter-for-setdef, and keeps no copy " \
+                                 "of its private key: generate a new one on GitHub: #{NEW_KEY_STEPS}"
+    refute_includes @err.string, "may have saved the key"
+  end
+
+  def test_giving_up_after_a_failed_create_that_saved_the_item_says_it_exists_and_to_check_it_before_generating_a_key
+    op = FakeOp.new(create_error: "connection reset by peer", saved_anyway: true)
+
+    assert_equal 1, gave_up_after_failed_create(op)
+
+    assert_includes @err.string, "The item for op://Private/Cutter for setdef/private key exists now, so op may have saved the key " \
+                                 "after all. Check it before you generate a new key. Check that 1Password gives the key back " \
+                                 "whole: op read 'op://Private/Cutter for setdef/private key' | wc -l. Step 7 of the runbook " \
+                                 "explains the check. GitHub registered the App Cutter for setdef, ID 123456, slug " \
+                                 "cutter-for-setdef. If the check prints 1 or fails, generate a new key on GitHub: #{NEW_KEY_STEPS}"
+    assert_equal 1, op.items.size
+    assert_equal 1, op.calls.count(["item", "create", "--vault", "Private", "-"])
+    refute_includes all_output, "MIIE"
+  end
+
+  def test_giving_up_after_a_failed_create_when_op_cannot_say_whether_the_item_exists_gives_both_instructions
+    op = FakeOp.new(create_error: "connection reset by peer")
+    cannot_say = lambda do
+      op.define_singleton_method(:get_item) { |*| failed("rate limit exceeded") }
+      nil
+    end
+
+    assert_equal 1, gave_up_after_failed_create(op, typed: ["", ADDRESS, cannot_say])
+
+    assert_includes @err.string, "The script could not tell whether the vault Private has an item named Cutter for setdef: " \
+                                 "[ERROR] 2026/12/02 10:00:00 rate limit exceeded. Check that 1Password gives the key back whole: " \
+                                 "op read 'op://Private/Cutter for setdef/private key' | wc -l. Step 7 of the runbook explains " \
+                                 "the check. GitHub registered the App Cutter for setdef, ID 123456, slug cutter-for-setdef, and " \
+                                 "keeps no copy of its private key. If there is no item, or the check prints 1 or fails, generate " \
+                                 "a new key on GitHub: #{NEW_KEY_STEPS}"
+    refute_includes all_output, "MIIE"
+  end
+
+  def test_ctrl_c_at_the_prompt_after_a_failed_create_looks_for_the_item_as_ending_the_input_does
+    use_1password
+    op = FakeOp.new(create_error: "connection reset by peer", saved_anyway: true)
+
+    assert_raises(Interrupt) { run_cli(op: op, typed: ["", ADDRESS, -> { raise Interrupt }]) }
+
+    assert_includes @err.string, "exists now, so op may have saved the key after all. Check it before you generate a new key."
+  end
+
+  # An item that someone else made isn't this run's to look after, so with no
+  # create of this run failed, giving up looks for nothing.
+  def test_giving_up_with_an_item_someone_else_made_looks_for_no_item
+    use_1password
+    op = @op
+    @opener.define_singleton_method(:call) do |target|
+      op.with_item("Private", "Cutter for setdef") if target.end_with?(".html")
+      super(target)
+    end
+
+    assert_equal 1, run_cli(typed: ["", ADDRESS])
+
+    assert_equal 2, op.calls.count(["item", "get", "Cutter for setdef", "--vault", "Private"])
+    assert_includes @err.string, "keeps no copy of its private key: generate a new one on GitHub: #{NEW_KEY_STEPS}"
+  end
+
   def test_an_item_that_appears_after_a_failed_create_stops_the_run_and_says_to_check_it_without_a_second_item
     use_1password
     op = FakeOp.new(create_errors: ["connection reset by peer"], saved_anyway: true)
