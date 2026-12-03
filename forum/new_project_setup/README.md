@@ -72,6 +72,18 @@ The examples set up a project named Widget, with the slug `widget`, on the forum
    ```
    <!-- SPDX-SnippetEnd -->
 
+   A dry run doesn't check the emoji's name. The forum lists the name of every emoji it has at `/emojis.json`, which needs no key, so this prints `true` for a name on that list, and `false` for one that isn't:
+
+   <!--
+   SPDX-SnippetBegin
+   SPDX-License-Identifier: MIT-0
+   SPDX-SnippetCopyrightText: 2026 setdef
+   -->
+   ```zsh
+   curl -sS https://forum.example.com/emojis.json | jq --arg name link 'any(.[][]; .name == $name)'
+   ```
+   <!-- SPDX-SnippetEnd -->
+
    `about` and `template` are paths relative to the folder of the YAML file, so these two are `projects/widget/about.md` and `projects/widget/template.md`:
 
    - `about.md` is the category's description. Keep its first paragraph under 200 characters, since Discourse shows it where people choose a category. Then say what people do in the category, and how to send a patch by email.
