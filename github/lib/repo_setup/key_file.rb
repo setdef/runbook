@@ -47,18 +47,28 @@ module RepoSetup
       end
 
       # Closes the file, and removes it unless it holds the key. Removes only
-      # the file `reserve` created: not a file or link that another program has put at the path since.
-      # Raises nothing when the system won't remove it: it says so on `err`, so that
-      # it never hides the error that ended the run.
+      # the file `reserve` created, never a file or link that another program
+      # has put at the path since. Raises nothing when the system won't close
+      # or remove it, so that it never hides the error that ended the run: a
+      # failed removal is said on `err`.
       def release
         return if @written
 
         ours = ours?
-        @file.close
+        close
         remove if ours
       end
 
       private
+
+      # Ruby keeps bytes it could not flush, so closing the file after a failed
+      # write fails again with the error that is already ending the run. Ruby
+      # has closed the file by then.
+      def close
+        @file.close
+      rescue SystemCallError
+        nil
+      end
 
       def remove
         @delete.call(@path)

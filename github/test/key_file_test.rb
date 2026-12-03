@@ -251,6 +251,24 @@ class KeyFileTest < Minitest::Test
     assert_empty Dir.children(@dir)
   end
 
+  # Ruby keeps the bytes it could not flush, so closing the file tries again
+  # and raises the same error, after it has closed the file.
+  def test_a_close_that_fails_again_does_not_hide_the_not_written_failure_and_the_file_is_removed
+    file = File.open(@path, RepoSetup::KeyFile::FLAGS, 0o600)
+    file.define_singleton_method(:flush) { raise Errno::ENOSPC }
+    file.define_singleton_method(:close) do
+      super()
+      raise Errno::ENOSPC
+    end
+    reserved = RepoSetup::KeyFile::Reserved.new(@path, file)
+
+    error = assert_raises(RepoSetup::KeyFile::NotWritten) { reserved.write(PEM) }
+    reserved.release
+
+    assert_includes error.message, "No space left on device"
+    assert_empty Dir.children(@dir)
+  end
+
   def test_check_passes_for_a_new_file_in_a_folder_that_exists_and_creates_nothing
     assert_nil key_file.check
     assert_empty Dir.children(@dir)
