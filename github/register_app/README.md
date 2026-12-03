@@ -112,7 +112,7 @@ The examples register the App in `setdef` and save its key in 1Password as `op:/
    ```
    <!-- SPDX-SnippetEnd -->
 
-   The script checks 1Password again, or, with `file`, creates the empty key file, so a vault that doesn't exist, an item in the way, or a folder it can't write to stops it now, before anything is registered. It then prints the path of a page it wrote on your computer, and says "Press Enter to open your browser." Press Enter. If your browser doesn't open the page, open the path it printed.
+   The script checks 1Password again, or, with `file`, creates the empty key file, so that it stops now, before anything is registered, when the vault doesn't exist, an item is in the way, or it can't write to the key file's folder. It then prints the path of a page it wrote on your computer, and says "Press Enter to open your browser." Press Enter. If your browser doesn't open the page, open the path it printed.
 
 4. On the page, click **Register on GitHub**. GitHub shows the App's name, which you can still change. Click **Create GitHub App**.
 
@@ -183,7 +183,7 @@ With `op_reference`, the script creates a Secure Note titled ITEM in the vault V
 | `App ID` | text | The App's ID, such as `123456`. |
 | `App page` | URL | The App's page, such as `https://github.com/apps/cutter-for-setdef`. |
 
-`op read op://VAULT/ITEM/FIELD` prints the key. `op` finds a secret reference's field by its label, and fails when two fields share the label ([Secret reference syntax](https://www.1password.dev/cli/secret-reference-syntax)), so the script makes the item a Secure Note, a category whose only built-in field is its notes, rather than one such as Login, whose built-in fields include `password`.
+`op read op://VAULT/ITEM/FIELD` prints the key. `op` finds a secret reference's field by its label or its ID, ignoring letter case ([Secret reference syntax](https://www.1password.dev/cli/secret-reference-syntax)), and `op` 2.42.0 refuses a reference that more than one field matches, saying "more than one field matched the secret reference". So the script makes the item a Secure Note, a category whose only built-in field is its notes, rather than one such as Login, whose built-in fields include `password` ([Item fields](https://www.1password.dev/cli/item-fields)).
 
 ### The App
 

@@ -36,9 +36,9 @@
 #        stops when the vault is missing or the item exists: the script
 #        never overwrites an item. It reads only whether each exists. With
 #        file, PATH must not exist: the script never overwrites a file. A
-#        real run then creates PATH, empty, so that a folder it can't write
-#        to stops the script now, and removes that empty file when the run
-#        stops before the key is written.
+#        real run then creates PATH, empty, so that the script stops now
+#        when it can't write to the folder, and removes that empty file
+#        when the run stops before the key is written.
 #     2. Writes a page, in a new folder of the system's temporary folder,
 #        whose form posts the App's manifest to
 #        https://github.com/organizations/ORG/settings/apps/new with an

@@ -44,9 +44,9 @@ module RepoSetup
       @tmpdir = tmpdir
     end
 
-    # Reserves the key's place first, so that a place the key can't go stops
-    # the script before anything is opened or registered, and gives it up
-    # again when the run ends with no key saved.
+    # Reserves the key's place first, so that the script stops before
+    # anything is opened or registered when the key can't go there, and
+    # gives the place up again when the run ends with no key saved.
     def call
       app = @key_store.reserve { |reserved| register(reserved) }
       report(app.install_url, "#{@manifest.name} in #{@manifest.org}: ID #{app.id}, slug #{app.slug}, #{app.html_url}")
