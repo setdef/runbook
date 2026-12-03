@@ -81,7 +81,7 @@ When you add a repository, add its project file to `projects/`, so that the audi
 
 `ruby github/audit/audit.rb --help` prints the script's manual, with every option and exit status. `--config FILE` reads another site file in place of `github/github.yml` (a relative path is taken from the current folder, and one that starts with `~/` from your home folder), and `--gh COMMAND` runs another command in place of `gh`, one that takes the same arguments. A line that says to run the new-repository script again gives the command with the `--config` and `--gh` you gave, the site file's path made absolute.
 
-The audit runs each `gh` command as an argument array, without a shell, and gives it 600 seconds. `gh` has no option for a time limit, so the audit waits for the command itself, and when the command runs longer, kills it, stops, and exits with 1, saying which command ran past how many seconds. A `gh api --paginate` makes one request for each 100 items, so it takes far less than 600 seconds even for a repository with thousands of tags.
+The audit runs each `gh` command as an argument array, without a shell, and gives it the time limit that [What the script does](../new_repo_setup/README.md#what-the-script-does) gives the new-repository script's commands. When a command runs longer, the audit kills it, stops, and exits with 1, saying which command ran past how many seconds.
 
 ### What it checks
 

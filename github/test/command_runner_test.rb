@@ -85,6 +85,12 @@ class CommandRunnerTest < Minitest::Test
     assert stopped_beating?(beat), "the command is still running"
   end
 
+  # A call that hangs holds the script for this long, and a paginated `gh api`
+  # over thousands of tags takes tens of requests of 100 items each.
+  def test_gives_a_command_three_minutes
+    assert_equal 180, RepoSetup::CommandRunner::TIMEOUT
+  end
+
   def test_a_command_that_ends_within_its_time_limit_is_not_stopped
     result = run_ruby("print 'done'", timeout: 30)
 

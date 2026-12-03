@@ -17,10 +17,12 @@ module RepoSetup
   # failure whose standard error says which command ran how long, so no
   # script waits forever on a network call that hangs.
   class CommandRunner
-    # How long, in seconds, a command may run. `gh api --paginate` follows
-    # one request per 100 items, so the limit is far past what a repository
-    # with thousands of tags takes, and still ends a call that never answers.
-    TIMEOUT = 600
+    # How long, in seconds, a command may run. A call that never answers
+    # holds the script for this long, so the limit is low. A `gh api
+    # --paginate` with `per_page=100` makes one request for each 100 items,
+    # so a repository with thousands of tags takes tens of requests, which
+    # finish well inside the limit.
+    TIMEOUT = 180
 
     # `timeout` and `drain` are in seconds, as TIMEOUT and Runbook::TimeLimit::DRAIN are.
     def initialize(stdin: $stdin, timeout: TIMEOUT, drain: Runbook::TimeLimit::DRAIN)

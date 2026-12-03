@@ -108,7 +108,7 @@
 #     Before each command that changes something, it says on standard
 #     error what it is about to run, and before it asks the forum about
 #     the category, in a dry run too, what it is about to ask. It runs
-#     every command without a shell, and gives each 600 seconds: it kills
+#     every command without a shell, and gives each 180 seconds: it kills
 #     one that runs longer, stops, and exits with 1, saying which command
 #     and how long. The curl that asks the forum also gets --max-time 30,
 #     and when it fails or runs out of time, the report says so under
