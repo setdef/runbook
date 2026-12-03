@@ -127,16 +127,23 @@ module RepoSetup
     # error, says why, then `note`, and waits for Enter to run it again; when
     # the input ends instead, raises CommandFailed with what `gave_up` makes
     # of the error. `ending` says what ending the input does. A Ctrl-C while
-    # the block runs, which may be while `op` waits for the person, says what
-    # `interrupted` makes of it, when that isn't nil, and ends the run as a
-    # Ctrl-C does.
+    # the block runs, which may be while `op` waits for the person, or while
+    # `gave_up` runs, says what `interrupted` makes of it, when that isn't
+    # nil, and ends the run as a Ctrl-C does.
     def until_available(ending, note, gave_up, interrupted)
-      yield
+      saying_if_interrupted(interrupted) { yield }
     rescue KeyStoreUnavailable => error
       @terminal.say "#{error.message}. #{note}"
-      raise CommandFailed, gave_up.call(error) unless try_again?(ending) { gave_up.call(error) }
+      giving_up = -> { saying_if_interrupted(interrupted) { gave_up.call(error) } }
+      raise CommandFailed, giving_up.call unless try_again?(ending, &giving_up)
 
       retry
+    end
+
+    # Runs the block. A Ctrl-C in it says what `interrupted` makes of it, when
+    # that isn't nil, and ends the run as a Ctrl-C does.
+    def saying_if_interrupted(interrupted)
+      yield
     rescue Interrupt
       message = interrupted.call
       @terminal.say message if message

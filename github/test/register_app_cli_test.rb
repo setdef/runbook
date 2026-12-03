@@ -681,6 +681,24 @@ class RegisterAppCliTest < Minitest::Test
     assert_includes @err.string, "exists now, so op may have saved the key after all. Check it before you generate a new key."
   end
 
+  # The look for the item is an `op` command too, so Ctrl-C there says what it
+  # leaves behind, as it does for every other `op` command after the exchange.
+  def test_ctrl_c_while_looking_for_the_item_after_giving_up_says_op_may_have_saved_it
+    look = ["item", "get", "Cutter for setdef", "--vault", "Private"]
+    [["ending the input", ["", ADDRESS]], ["Ctrl-C at the prompt", ["", ADDRESS, -> { raise Interrupt }]]].each do |ending, typed|
+      use_1password
+      @err.truncate(0)
+      @err.rewind
+      op = FakeOp.new(create_error: "connection reset by peer").interrupt_on(*look, nth: 3)
+
+      assert_raises(Interrupt, ending) { run_cli(op: op, typed: typed) }
+
+      assert_includes @err.string, stopped_while_saving, ending
+      assert_equal 1, @err.string.scan("Stopped while saving").size, ending
+      refute_includes all_output, "MIIE", ending
+    end
+  end
+
   # An item that someone else made isn't this run's to look after, so with no
   # create of this run failed, giving up looks for nothing.
   def test_giving_up_with_an_item_someone_else_made_looks_for_no_item
