@@ -12,9 +12,9 @@ class RepoSetupSiteConfigTest < Minitest::Test
     FileUtils.remove_entry(@dir)
   end
 
-  def load_config(yaml)
+  def load_config(yaml, windows: false)
     File.write(@path, yaml)
-    RepoSetup::SiteConfig.load(@path)
+    RepoSetup::SiteConfig.load(@path, windows: windows)
   end
 
   def test_loads_each_collaborator_with_its_role
@@ -84,6 +84,35 @@ class RepoSetupSiteConfigTest < Minitest::Test
   def test_a_relative_folder_is_a_config_error
     assert_raises(RepoSetup::ConfigError) { load_config("collaborators: {}\nlocal_folders:\n  setdef/a: code/a\n") }
     assert_raises(RepoSetup::ConfigError) { load_config("collaborators: {}\nlocal_root: code\n") }
+  end
+
+  def test_on_windows_a_folder_may_start_with_a_drive_letter_and_a_slash_or_a_backslash
+    config = load_config("collaborators: {}\nlocal_root: 'C:\\Users\\you\\code'\nlocal_folders:\n  setdef/a: d:/src/a\n", windows: true)
+    name = RepoSetup::RepositoryName
+
+    assert_equal "d:/src/a", config.local_folder(name.parse("setdef/a"), home: "C:/Users/you")
+    assert_equal "C:\\Users\\you\\code/setdef/b", config.local_folder(name.parse("setdef/b"), home: "C:/Users/you")
+  end
+
+  def test_on_windows_a_folder_may_still_start_with_a_slash_or_a_tilde
+    config = load_config("collaborators: {}\nlocal_root: /src\nlocal_folders:\n  setdef/a: ~/a\n", windows: true)
+
+    assert_equal "/src", config.local_root
+    assert_equal "C:/Users/you/a", config.local_folder(RepoSetup::RepositoryName.parse("setdef/a"), home: "C:/Users/you")
+  end
+
+  def test_on_windows_a_drive_letter_without_a_separator_is_a_config_error_that_names_the_forms
+    error = assert_raises(RepoSetup::ConfigError) { load_config("collaborators: {}\nlocal_root: C:code\n", windows: true) }
+
+    assert_equal "#{@path}: local_root must be a folder that starts with /, ~/, or a drive letter, a colon, and / or \\, such as C:/", error.message
+  end
+
+  def test_off_windows_a_drive_letter_is_a_relative_folder_and_a_config_error_that_names_the_two_forms
+    ["C:/Users/you/code", "C:\\Users\\you\\code"].each do |folder|
+      error = assert_raises(RepoSetup::ConfigError, folder) { load_config("collaborators: {}\nlocal_root: '#{folder}'\n") }
+
+      assert_equal "#{@path}: local_root must be a folder that starts with / or ~/", error.message
+    end
   end
 
   def test_local_folders_that_are_not_a_mapping_of_repository_to_path_are_a_config_error

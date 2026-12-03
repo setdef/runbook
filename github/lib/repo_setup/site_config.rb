@@ -16,7 +16,12 @@ module RepoSetup
   # where this computer keeps its clones: `local_folders`, a mapping of
   # repository (ORG/NAME) to path, and `local_root`, optional, a folder that
   # holds ORG/NAME for each repository the mapping does not list.
-  # A role is one of GitHub's repository roles. A path starts with "/" or "~/".
+  # A role is one of GitHub's repository roles. A path starts with "/" or "~/",
+  # and, where `windows` is true, may start with a drive letter, a colon, and
+  # a slash or a backslash, as in C:/Users/you/code. Off Windows, "C:/code" is
+  # a relative path, so it is refused. A network share is written with
+  # slashes, "//server/share/code", which starts with "/"; the form with
+  # backslashes, \\server\share, is refused, so a share has one spelling.
   # `app_key`, optional, is where register_app.rb saves a GitHub App's
   # private key, a Runbook::SecretSource: a 1Password secret reference to a
   # field outside any section, or a file.
@@ -24,12 +29,17 @@ module RepoSetup
     # The roles GitHub gives a collaborator on a repository.
     ROLES = %w[pull triage push maintain admin].freeze
 
-    def self.load(path)
+    # What a folder may start with, off Windows and on it.
+    FOLDER_START = %r{\A(/|~/)}
+    WINDOWS_FOLDER_START = %r{\A(/|~/|[A-Za-z]:[/\\])}
+
+    def self.load(path, windows: false)
       data = YAML.safe_load_file(path)
       raise ConfigError, "#{path}: expected a mapping" unless data.is_a?(Hash)
 
       new(forum_url: forum_url(data, path), collaborators: collaborators(data, path),
-          local_folders: local_folders(data, path), local_root: local_path(data["local_root"], "local_root", path),
+          local_folders: local_folders(data, path, windows),
+          local_root: local_path(data["local_root"], "local_root", path, windows),
           app_key: app_key(data, path))
     rescue Errno::ENOENT
       raise ConfigError, "#{path}: no such file (copy github.example.yml to github.yml and edit it)"
@@ -55,22 +65,23 @@ module RepoSetup
       raise ConfigError, "#{path}: #{error.message}"
     end
 
-    def self.local_folders(data, path)
+    def self.local_folders(data, path, windows)
       folders = data.fetch("local_folders", {})
       raise ConfigError, "#{path}: local_folders must be a mapping of repository (ORG/NAME) to a folder" unless folders.is_a?(Hash)
 
       folders.to_h do |repository, folder|
-        [RepositoryName.parse(repository).to_s.downcase, local_path(folder, "local_folders: #{repository}", path)]
+        [RepositoryName.parse(repository).to_s.downcase, local_path(folder, "local_folders: #{repository}", path, windows)]
       rescue UsageError => error
         raise ConfigError, "#{path}: local_folders: #{error.message}"
       end
     end
 
-    def self.local_path(folder, what, path)
+    def self.local_path(folder, what, path, windows)
       return nil if folder.nil?
-      return folder if folder.is_a?(String) && folder.match?(%r{\A(/|~/)})
+      return folder if folder.is_a?(String) && folder.match?(windows ? WINDOWS_FOLDER_START : FOLDER_START)
 
-      raise ConfigError, "#{path}: #{what} must be a folder that starts with / or ~/"
+      forms = windows ? "/, ~/, or a drive letter, a colon, and / or \\, such as C:/" : "/ or ~/"
+      raise ConfigError, "#{path}: #{what} must be a folder that starts with #{forms}"
     end
 
     def self.collaborators(data, path)

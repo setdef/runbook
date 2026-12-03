@@ -112,7 +112,9 @@
 #                     repository (ORG/NAME) to the folder of its clone;
 #                     and local_root (optional), a folder that holds
 #                     ORG/NAME for each repository local_folders leaves
-#                     out. A folder starts with / or ~/.
+#                     out. A folder starts with / or ~/. On Windows, it
+#                     may also start with a drive letter, a colon, and /
+#                     or \, such as C:/Users/you/code.
 #
 # OPTIONS
 #     --config FILE     The site file (default: github.yml in the folder

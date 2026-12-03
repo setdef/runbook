@@ -39,9 +39,9 @@ class RepoSetupCliTest < Minitest::Test
     File.write(@project, "#{lines.join("\n")}\n")
   end
 
-  def run_cli(*argv, machine: @machine, project: @project, cwd: @home)
+  def run_cli(*argv, machine: @machine, project: @project, cwd: @home, windows: Gem.win_platform?)
     RepoSetup::Cli.new([*argv, *project], help: "HELP TEXT\n", default_config: @config, home: @home, cwd: cwd,
-                                          out: @out, err: @err, runner: machine).run
+                                          out: @out, err: @err, runner: machine, windows: windows).run
   end
 
   def repo = @machine.repositories.fetch(SLUG)
@@ -89,6 +89,22 @@ class RepoSetupCliTest < Minitest::Test
     assert_equal 0, run_cli
 
     assert File.directory?(File.join(@home, "code", "w", ".git"))
+  end
+
+  def test_on_windows_a_folder_in_the_site_config_may_start_with_a_drive_letter
+    write_config(CONFIG, folders: "local_root: C:/Users/you/code\n")
+
+    assert_equal 0, run_cli("--dry-run", windows: true)
+
+    assert_includes @out.string, "Would run: git init -b trunk C:/Users/you/code/setdef/widget"
+  end
+
+  def test_off_windows_a_folder_in_the_site_config_may_not_start_with_a_drive_letter
+    write_config(CONFIG, folders: "local_root: C:/Users/you/code\n")
+
+    assert_equal 2, run_cli("--dry-run", windows: false)
+
+    assert_includes @err.string, "local_root must be a folder that starts with / or ~/"
   end
 
   def test_the_local_root_holds_the_folder_of_a_project_the_map_does_not_list

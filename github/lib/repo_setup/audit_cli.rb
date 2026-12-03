@@ -16,7 +16,9 @@ require_relative "user_path"
 module RepoSetup
   # The audit's command line: reads the options, builds the objects, runs the
   # audit, and turns what goes wrong into a message on `err` and an exit
-  # status. Every command runs through a runner that sends no write.
+  # status. Every command runs through a runner that sends no write. `windows`
+  # says whether the site file's folders may start with a drive letter, and
+  # defaults to whether this system is Windows.
   class AuditCli
     # The exit status when nothing has drifted, and for `--help`.
     CLEAN = 0
@@ -26,7 +28,7 @@ module RepoSetup
     USAGE = 2
 
     def initialize(argv, help:, default_config:, default_projects:, home: Dir.home, cwd: Dir.pwd, out: $stdout,
-                   err: $stderr, runner: CommandRunner.new)
+                   err: $stderr, runner: CommandRunner.new, windows: Gem.win_platform?)
       @argv = argv
       @help = help
       @default_config = default_config
@@ -36,6 +38,7 @@ module RepoSetup
       @out = out
       @err = err
       @runner = runner
+      @windows = windows
     end
 
     def run
@@ -77,7 +80,7 @@ module RepoSetup
     def audit(options)
       raise UsageError, "no project files: give some, or put them in #{@default_projects}" if options[:files].empty?
 
-      config = SiteConfig.load(options[:config])
+      config = SiteConfig.load(options[:config], windows: @windows)
       Audit.new(projects: options[:files].map { |file| ProjectConfig.load(file) },
                 config: config, gh: options[:gh], home: @home,
                 runner: DryRunRunner.new(@runner, StringIO.new))

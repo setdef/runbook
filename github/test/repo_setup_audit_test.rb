@@ -45,9 +45,9 @@ class RepoSetupAuditTest < Minitest::Test
     @machine.with_collaborator(slug, "widget-bot", "maintain")
   end
 
-  def run_audit(*argv, machine: @machine, cwd: @home)
+  def run_audit(*argv, machine: @machine, cwd: @home, windows: Gem.win_platform?)
     RepoSetup::AuditCli.new(argv, help: "HELP TEXT\n", default_config: @config, default_projects: @projects, home: @home,
-                                  cwd: cwd, out: @out, err: @err, runner: machine).run
+                                  cwd: cwd, out: @out, err: @err, runner: machine, windows: windows).run
   end
 
   def folder(name) = File.join(@home, "code", "setdef", name)
@@ -84,6 +84,25 @@ class RepoSetupAuditTest < Minitest::Test
     assert_equal 0, run_audit
 
     refute_includes @out.string, "not checked"
+  end
+
+  def test_on_windows_the_local_root_may_start_with_a_drive_letter
+    project("widget")
+    tidy("widget")
+    File.write(@config, "#{CONFIG}local_root: C:/code\n")
+
+    assert_equal 0, run_audit(windows: true)
+
+    refute_includes @out.string, "not checked"
+  end
+
+  def test_off_windows_the_local_root_may_not_start_with_a_drive_letter
+    project("widget")
+    File.write(@config, "#{CONFIG}local_root: C:/code\n")
+
+    assert_equal 2, run_audit(windows: false)
+
+    assert_includes @err.string, "local_root must be a folder that starts with / or ~/"
   end
 
   def test_the_local_root_gives_a_folder_to_a_project_the_map_does_not_list

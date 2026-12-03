@@ -365,6 +365,19 @@ class RegisterAppCliTest < Minitest::Test
     assert_includes @out.string, "To do: this script can't make #{@key} readable by you alone on Windows"
   end
 
+  def test_on_windows_the_site_file_may_hold_a_folder_that_starts_with_a_drive_letter
+    File.write(@config, YAML.dump({ "collaborators" => {}, "local_root" => "C:/code", "app_key" => { "file" => @key } }))
+
+    assert_equal 0, run_cli(windows: true)
+  end
+
+  def test_elsewhere_a_folder_that_starts_with_a_drive_letter_in_the_site_file_exits_2
+    File.write(@config, YAML.dump({ "collaborators" => {}, "local_root" => "C:/code", "app_key" => { "file" => @key } }))
+
+    assert_equal 2, run_cli(windows: false)
+    assert_includes @err.string, "local_root must be a folder that starts with / or ~/"
+  end
+
   def test_elsewhere_says_nothing_about_windows
     run_cli
 

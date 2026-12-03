@@ -20,7 +20,9 @@ require_relative "user_path"
 module RepoSetup
   # The command line: reads the options, builds the objects, runs the setup,
   # and turns what goes wrong into a message on `err` and an exit status.
-  # `runner` is the port to the operating system and defaults to the real one.
+  # `runner` is the port to the operating system and defaults to the real one;
+  # `windows` says whether the site file's folders may start with a drive
+  # letter, and defaults to whether this system is Windows.
   class Cli
     # The exit status of a run that did what was asked, and of `--help`.
     SUCCESS = 0
@@ -30,7 +32,7 @@ module RepoSetup
     USAGE = 2
 
     def initialize(argv, help:, default_config:, home: Dir.home, cwd: Dir.pwd, out: $stdout,
-                   err: $stderr, runner: CommandRunner.new)
+                   err: $stderr, runner: CommandRunner.new, windows: Gem.win_platform?)
       @argv = argv
       @help = help
       @default_config = default_config
@@ -39,6 +41,7 @@ module RepoSetup
       @out = out
       @err = err
       @runner = runner
+      @windows = windows
     end
 
     def run
@@ -80,7 +83,7 @@ module RepoSetup
     end
 
     def setup(options)
-      config = SiteConfig.load(options[:config])
+      config = SiteConfig.load(options[:config], windows: @windows)
       project = ProjectConfig.load(options[:project])
       runner = options[:dry_run] ? DryRunRunner.new(@runner, @out) : LoggingRunner.new(@runner, @err)
       name = project.repository
