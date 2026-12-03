@@ -145,8 +145,8 @@ The script can run again at any time. It creates only what is missing, and sends
 The script sets up a repository that your own GitHub account owns, such as `OWNER/widget`, with the same settings. Keep its files apart from setdef's:
 
 - Write a site file of its own, outside this repository, such as `~/github-personal.yml`, and pass it with `--config`. `github/github.yml` lists setdef's collaborators, and the script would give each of them a role on your repository.
-- Keep the project file outside `projects/`, such as `~/widget.yml`. `projects/` is setdef's list of projects, and the audit reads every file in it when you name none.
-- List each account that works on the repository as `push`. A personal account's repository has two levels of access: its owner's, and a collaborator's, which can read and push ([Permission levels for a personal account repository](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/repository-access-and-collaboration/permission-levels-for-a-personal-account-repository)). The script invites an account listed as `push`, and for any other role it prints a "To do" line and sends nothing ([step 8](#8-set-the-collaborators-roles)). List yourself as `admin`, or leave yourself out.
+- Keep the project file outside `projects/`, such as `~/widget.yml` with `repository: OWNER/widget`. `projects/` is setdef's list of projects, and the audit reads every file in it when you name none.
+- List each account that works on the repository as `push`. A personal account's repository has two levels of access: its owner's, and a collaborator's, under which a person can read and push ([Permission levels for a personal account repository](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/repository-access-and-collaboration/permission-levels-for-a-personal-account-repository)). The script invites an account listed as `push`, and for any other role it prints a "To do" line and sends nothing ([step 8](#8-set-the-collaborators-roles)). List yourself as `admin`, or leave yourself out.
 
 <!--
 SPDX-SnippetBegin
@@ -170,7 +170,7 @@ ruby github/new_repo_setup/new_repo_setup.rb --config ~/github-personal.yml --dr
 ```
 <!-- SPDX-SnippetEnd -->
 
-A "To do" line that says to run the script again gives the same `--config`. To check the repository for drift, give the audit both files: `ruby github/audit/audit.rb --config ~/github-personal.yml ~/widget.yml`.
+Then run it without `--dry-run`. A "To do" line that says to run the script again gives the same `--config`. To check the repository for drift, give the audit both files: `ruby github/audit/audit.rb --config ~/github-personal.yml ~/widget.yml`.
 
 ## Reference
 
