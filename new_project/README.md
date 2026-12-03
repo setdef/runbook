@@ -7,7 +7,7 @@ The examples set up a project named Widget, with the repository `setdef/widget` 
 ## Before you start
 
 - What each of the two runbooks needs: [Setting up a new repository](../github/new_repo_setup/README.md#before-you-start), and, for a project on the forum, [Setting up a project's category on a Discourse forum](../forum/new_project_setup/README.md#before-you-start).
-- The site files each of them reads, `github/github.yml` and `forum/forum.yml`, copied from their `.example.yml` files and edited.
+- The site files each of them reads, `github/github.yml` and `forum/forum.yml`, copied from their `.example.yml` files and edited, as step 1 of each runbook says. Site files that already exist need one check for a new project: `github/github.yml` needs a folder for the clone, either `local_root`, the folder that holds the clone of `setdef/widget` at `setdef/widget`, or an entry for `setdef/widget` under `local_folders` ([The files](../github/new_repo_setup/README.md#the-files)). With neither, the repository script exits with status 2 before it changes anything, unless you give the folder with `--path`. `forum/forum.yml` needs nothing for a new project.
 
 ## Set up the project
 
