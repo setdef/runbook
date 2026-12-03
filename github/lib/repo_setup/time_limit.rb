@@ -20,11 +20,12 @@ module RepoSetup
     end
 
     # Waits for the process `pid` and returns its Process::Status, or nil once
-    # it has run past the limit and the script has killed it. Then waits for
-    # each of the `readers`, the threads that `read` made, for at most the
-    # drain time, and stops any that is still running. Ctrl-C kills the
-    # process too, then reaches the caller: the process may not have heard
-    # it, and nothing is left to wait for it.
+    # it has run past the limit and the script has killed it: Windows reports
+    # a killed process as having succeeded, so its status can't be returned.
+    # Then waits for each of the `readers`, the threads that `read` made, for
+    # at most the drain time, and stops any that is still running. Ctrl-C
+    # kills the process too, then reaches the caller: the process may not
+    # have heard it, and nothing is left to wait for it.
     def wait(pid, readers = [])
       waiter = Thread.new { Process.wait2(pid).last }
       status = wait_for(pid, waiter)
