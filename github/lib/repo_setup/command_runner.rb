@@ -30,6 +30,12 @@ module RepoSetup
       @limit = Runbook::TimeLimit.new(timeout, drain: drain)
     end
 
+    # Runs `argv`, an array of arguments, and returns a CommandResult with
+    # what it wrote on standard output and standard error and whether it
+    # succeeded. A command that can't start, or that runs past its time
+    # limit, gives a failed result whose standard error says why. `write`
+    # says whether the command changes anything; this runner runs it the
+    # same either way, and the runners that wrap this one read it.
     def call(argv, write: false) # rubocop:disable Lint/UnusedMethodArgument
       run(argv)
     rescue SystemCallError => error
