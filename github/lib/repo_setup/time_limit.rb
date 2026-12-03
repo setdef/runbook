@@ -54,10 +54,12 @@ module RepoSetup
     end
 
     def kill(pid, waiter)
-      Process.kill(:KILL, pid)
+      signal(pid)
       waiter.join(REAP)
     rescue SystemCallError
       nil
     end
+
+    def signal(pid) = Process.kill(:KILL, pid)
   end
 end

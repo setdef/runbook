@@ -10,6 +10,25 @@ require "json"
 require "repo_setup"
 require_relative "fake_machine"
 
+# Tells whether a Ruby program that a test started has stopped, without
+# `Process.kill(0, pid)`, which says a killed process is still there on
+# Windows. The program writes the time to a file every 50 ms; once it has
+# been stopped, the file stops changing.
+module Heartbeat
+  # Ruby code that makes the program beat into `path`.
+  def beating(path) = "loop { File.write(#{path.inspect}, Time.now.to_f.to_s); sleep 0.05 }"
+
+  # Whether the program has stopped. A program that was stopped before it
+  # started has left no file, and has stopped.
+  def stopped_beating?(path)
+    return true unless File.exist?(path)
+
+    before = File.read(path)
+    sleep 0.5
+    File.read(path) == before
+  end
+end
+
 # The tag rulesets of a repository the new-repository script has set up, as
 # GitHub answers for each one.
 TAG_RULESETS = [

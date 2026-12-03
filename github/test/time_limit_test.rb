@@ -12,23 +12,31 @@ class TimeLimitTest < Minitest::Test
     FileUtils.remove_entry(@dir)
   end
 
-  # Starts a Ruby program that runs `body`, with its standard output on a pipe.
+  # Starts a Ruby program that runs `body`, with its standard output on a
+  # pipe, and returns once the body has called `ready!`. Starting Ruby takes
+  # about a second on a busy Windows machine, and a time limit must not pass
+  # before the program has done what the test looks for.
   def start(body)
+    ready = File.join(@dir, "ready")
     reader, writer = IO.pipe
-    pid = Process.spawn(RbConfig.ruby, "-e", body, out: writer)
+    pid = Process.spawn(RbConfig.ruby, "-e", "def ready! = File.write(#{ready.inspect}, ''); #{body}", out: writer)
     writer.close
+    sleep 0.01 until File.exist?(ready)
     [pid, reader]
   end
 
-  def alive?(pid)
-    Process.kill(0, pid)
-    true
-  rescue Errno::ESRCH
-    false
+  # Whether the program that `start` made has ended: the pipe that is its
+  # standard output reaches its end when the program does. (`Process.kill(0)`
+  # says a killed process is there on Windows.)
+  def ended?(reader)
+    thread = Thread.new { reader.read }
+    thread.join(5) ? true : !thread.kill
   end
 
+  def seconds_since(started) = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+
   def test_gives_the_status_of_a_process_that_ends_within_the_limit
-    pid, reader = start("exit 3")
+    pid, reader = start("ready!; exit 3")
 
     status = RepoSetup::TimeLimit.new(10, drain: 1).wait(pid)
 
@@ -38,41 +46,43 @@ class TimeLimitTest < Minitest::Test
   end
 
   def test_kills_a_process_that_runs_past_the_limit_and_gives_no_status_but_keeps_what_it_wrote
-    pid, reader = start("$stdout.sync = true; puts 'partial'; sleep 30")
+    pid, reader = start("$stdout.sync = true; puts 'partial'; ready!; sleep 30")
     text = +""
-    limit = RepoSetup::TimeLimit.new(1, drain: 1)
+    limit = RepoSetup::TimeLimit.new(0.5, drain: 1)
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
     status = limit.wait(pid, [limit.read(reader, text)])
 
     assert_nil status
     assert_equal "partial\n", text
-    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 10
-    refute alive?(pid), "the process is still running"
+    assert_operator seconds_since(started), :<, 10
+    assert ended?(reader), "the process is still running"
   ensure
     reader.close
   end
 
+  # A process that a process started may keep the pipe open after the
+  # process ends, and the script still finishes.
   def test_stops_waiting_for_a_reader_that_a_process_left_behind_holds_open
-    pid, reader = start("Process.spawn(#{RbConfig.ruby.inspect}, '-e', 'sleep 3'); exit")
-    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    pid, reader = start("Process.spawn(#{RbConfig.ruby.inspect}, '-e', 'sleep 3'); ready!")
     limit = RepoSetup::TimeLimit.new(10, drain: 0.5)
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
     status = limit.wait(pid, [limit.read(reader, +"")])
 
     assert status.success?
-    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 5
+    assert_operator seconds_since(started), :<, 2.5
   ensure
     reader.close
   end
 
   def test_ctrl_c_kills_the_process_and_reaches_the_caller
-    pid, reader = start("sleep 30")
+    pid, reader = start("ready!; sleep 30")
     presser = Thread.new { sleep 0.2 and Thread.main.raise(Interrupt) }
 
     assert_raises(Interrupt) { RepoSetup::TimeLimit.new(10, drain: 1).wait(pid) }
 
-    refute alive?(pid), "the process is still running"
+    assert ended?(reader), "the process is still running"
   ensure
     presser&.kill
     reader.close
@@ -93,13 +103,11 @@ class TimeLimitTest < Minitest::Test
   # A process may end by itself just as the limit passes, so that it is gone
   # when the script comes to kill it.
   def test_a_process_that_is_gone_when_the_script_comes_to_kill_it_is_no_error
-    pid, reader = start("sleep 1")
-    kill = Process.method(:kill)
-    Process.define_singleton_method(:kill) { |*| raise Errno::ESRCH }
+    pid, reader = start("ready!; sleep 1")
+    gone = Class.new(RepoSetup::TimeLimit) { private def signal(_pid) = raise(Errno::ESRCH) }
 
-    assert_nil RepoSetup::TimeLimit.new(0.2, drain: 1).wait(pid)
+    assert_nil gone.new(0.2, drain: 1).wait(pid)
   ensure
-    Process.define_singleton_method(:kill, kill)
     reader.close
   end
 end

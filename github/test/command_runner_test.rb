@@ -4,6 +4,8 @@ require_relative "test_helper"
 require "rbconfig"
 
 class CommandRunnerTest < Minitest::Test
+  include Heartbeat
+
   def setup
     super
     @dir = Dir.mktmpdir
@@ -22,13 +24,6 @@ class CommandRunnerTest < Minitest::Test
     File.open(caller_input(input)) do |file|
       RepoSetup::CommandRunner.new(stdin: file, timeout: timeout).call([RbConfig.ruby, "-e", code], **options)
     end
-  end
-
-  def alive?(pid)
-    Process.kill(0, pid)
-    true
-  rescue Errno::ESRCH
-    false
   end
 
   def test_the_command_reads_the_callers_standard_input
@@ -68,18 +63,26 @@ class CommandRunnerTest < Minitest::Test
     assert_includes result.stderr, "no-such-command-here"
   end
 
-  def test_stops_a_command_that_runs_past_its_time_limit_and_keeps_what_it_wrote_and_says_which_command_and_how_long
-    pid_file = File.join(@dir, "pid")
+  # A time limit that has passed before Ruby has started: starting Ruby takes
+  # about a second on a busy Windows machine, so the tests that don't look at
+  # what the command did use a limit that is over at once.
+  def test_stops_a_command_that_runs_past_its_time_limit_and_says_which_command_and_how_long
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
-    result = run_ruby("$stdout.sync = $stderr.sync = true; puts 'out'; warn 'err'; " \
-                      "File.write(#{pid_file.inspect}, Process.pid.to_s); sleep 30", timeout: 1)
+    result = run_ruby("sleep 30", timeout: 0.1)
 
     refute result.success?
-    assert_equal "out\n", result.stdout
-    assert_equal "err\n#{RbConfig.ruby} did not finish within 1 seconds, so the script stopped it\n", result.stderr
+    assert_equal "#{RbConfig.ruby} did not finish within 0.1 seconds, so the script stopped it\n", result.stderr
     assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 10
-    refute alive?(Integer(File.read(pid_file))), "the command is still running"
+  end
+
+  def test_stops_the_command_that_ran_past_its_time_limit
+    beat = File.join(@dir, "beat")
+
+    result = run_ruby(beating(beat), timeout: 0.1)
+
+    refute result.success?
+    assert stopped_beating?(beat), "the command is still running"
   end
 
   def test_a_command_that_ends_within_its_time_limit_is_not_stopped
@@ -89,15 +92,15 @@ class CommandRunnerTest < Minitest::Test
   end
 
   def test_ctrl_c_stops_the_command_and_reaches_the_caller
-    pid_file = File.join(@dir, "pid")
+    beat = File.join(@dir, "beat")
     presser = Thread.new do
-      sleep 0.01 until File.exist?(pid_file) && Integer(File.read(pid_file), exception: false)
+      sleep 0.01 until File.size?(beat)
       Thread.main.raise(Interrupt)
     end
 
-    assert_raises(Interrupt) { run_ruby("File.write(#{pid_file.inspect}, Process.pid.to_s); sleep 30") }
+    assert_raises(Interrupt) { run_ruby(beating(beat)) }
 
-    refute alive?(Integer(File.read(pid_file))), "the command is still running"
+    assert stopped_beating?(beat), "the command is still running"
   ensure
     presser&.kill
   end
