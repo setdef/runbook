@@ -213,7 +213,7 @@ class OnePasswordItemTest < Minitest::Test
   end
 
   # op can fail after 1Password has saved the item. A second item would
-  # leave a secret reference that matches two items, which op won't read.
+  # leave a secret reference that matches two items.
   def test_an_item_that_appears_after_a_failed_create_is_never_created_twice
     op = FakeOp.new(create_errors: ["connection reset"], saved_anyway: true)
 
