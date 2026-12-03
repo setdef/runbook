@@ -491,6 +491,20 @@ class RegisterAppCliTest < Minitest::Test
     refute(@op.calls.any? { |args| args.include?("create") })
   end
 
+  # A person who waits at the prompt may press Ctrl-C instead of ending the
+  # input. The run still ends as Ctrl-C ends it, and says first what it
+  # leaves behind on GitHub, as ending the input does.
+  def test_ctrl_c_while_1password_does_not_answer_says_how_to_get_a_key
+    use_1password
+    signing_out_on_open(@op)
+
+    assert_raises(Interrupt) { run_cli(typed: ["", ADDRESS, -> { raise Interrupt }]) }
+
+    assert_empty @http.requests
+    assert_includes @err.string, "Stopped before asking GitHub for the App's private key. GitHub has created the App " \
+                                 "Cutter for setdef, and the script has no key for it: generate one on GitHub: #{NEW_KEY_STEPS}"
+  end
+
   def test_an_item_that_exists_vault_that_does_not_or_op_that_is_signed_out_exits_with_2_before_opening_anything
     {
       "an item in the way" => FakeOp.new.with_item("Private", "Cutter for setdef"),
@@ -546,6 +560,17 @@ class RegisterAppCliTest < Minitest::Test
                                  "script still holds the key"
     assert_equal 4, op.interactive_calls.size
     assert_equal PEM, op.read("op://Private/Cutter for setdef/private key")
+  end
+
+  def test_ctrl_c_while_op_item_create_fails_names_the_app_and_says_how_to_generate_a_key
+    use_1password
+    op = FakeOp.new(create_errors: ["connection reset by peer"])
+
+    assert_raises(Interrupt) { run_cli(op: op, typed: ["", ADDRESS, -> { raise Interrupt }]) }
+
+    assert_includes @err.string, "GitHub registered the App Cutter for setdef, ID 123456, slug cutter-for-setdef, and keeps no copy " \
+                                 "of its private key: generate a new one on GitHub: #{NEW_KEY_STEPS}"
+    refute_includes all_output, "MIIE"
   end
 
   def test_an_item_that_appears_after_a_failed_create_stops_the_run_and_says_to_check_it_without_a_second_item

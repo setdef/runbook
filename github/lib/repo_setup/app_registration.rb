@@ -128,9 +128,20 @@ module RepoSetup
       yield
     rescue KeyStoreUnavailable => error
       @terminal.say "#{error.message}. #{note}"
-      raise CommandFailed, gave_up.call(error) unless @terminal.confirm("Press Enter to try again, or end the input to #{ending} #{END_OF_INPUT}.")
+      raise CommandFailed, gave_up.call(error) unless try_again?(ending) { gave_up.call(error) }
 
       retry
+    end
+
+    # Waits for Enter, and is false when the input ends instead. A Ctrl-C
+    # there still ends the run as a Ctrl-C does, once the script has said
+    # what the block makes of it, as it would have when the input ended: the
+    # App exists on GitHub by now, and only this message says what to do.
+    def try_again?(ending)
+      @terminal.confirm("Press Enter to try again, or end the input to #{ending} #{END_OF_INPUT}.")
+    rescue Interrupt
+      @terminal.say yield
+      raise
     end
 
     # Asks the key's place whether it can take the key, just before GitHub
