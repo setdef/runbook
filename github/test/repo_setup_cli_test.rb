@@ -296,6 +296,26 @@ class RepoSetupCliTest < Minitest::Test
     assert_equal false, repo["has_pull_requests"]
   end
 
+  def test_says_on_stderr_before_it_asks_the_forum_about_the_category
+    write_project(forum: true)
+    @machine.with_repository(SLUG)
+
+    run_cli
+
+    assert_includes @err.string, "About to ask the forum whether the category widget exists: " \
+                                 "GET #{FORUM}/c/widget/show.json\n"
+  end
+
+  def test_a_dry_run_says_on_stderr_before_it_asks_the_forum_about_the_category
+    write_project(forum: true)
+
+    run_cli("--dry-run")
+
+    assert_includes @err.string, "About to ask the forum whether the category widget exists: " \
+                                 "GET #{FORUM}/c/widget/show.json\n"
+    refute_includes @out.string, "About to ask the forum"
+  end
+
   def test_a_forum_part_with_no_forum_url_in_the_config_skips_the_check_and_says_so
     write_project(forum: true)
     write_config("collaborators: {}\n")

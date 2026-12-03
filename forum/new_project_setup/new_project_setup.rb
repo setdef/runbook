@@ -40,8 +40,9 @@
 #     "Already:" lines and "Nothing to change.", and sends no request but
 #     the lookups. It creates no second category.
 #
-#     Before each request to the forum, it says on standard error what it
-#     is about to do. Each request has a time limit of 30 seconds.
+#     Before each request to the forum or to GitHub, it says on standard
+#     error what it is about to do, in a dry run too. Each request has a
+#     time limit of 30 seconds.
 #
 #     Once the category exists, the script never changes its name,
 #     colors, style, or emoji, and it changes none of the forum's site

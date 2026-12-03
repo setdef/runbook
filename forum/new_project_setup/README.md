@@ -91,7 +91,7 @@ The examples set up a project named Widget, with the slug `widget`, on the forum
    ```
    <!-- SPDX-SnippetEnd -->
 
-   The dry run prints each request on standard output, with the key masked as `********`. It answers the lookups itself, as though the category exists, so it never prints the `POST` that creates one, and it shows `CATEGORY_ID`, `TOPIC_ID`, and `POST_ID` where the forum would give ids. On standard error it prints what it is about to do:
+   The dry run prints each request to the forum on standard output, with the key masked as `********`. It answers the lookups itself, as though the category exists, so it never prints the `POST` that creates one, and it shows `CATEGORY_ID`, `TOPIC_ID`, and `POST_ID` where the forum would give ids. On standard error it prints what it is about to do, ending with the request to GitHub when `widget.yml` has a `github` part:
 
    <!--
    SPDX-SnippetBegin
@@ -104,6 +104,7 @@ The examples set up a project named Widget, with the slug `widget`, on the forum
    About to find the first post of topic TOPIC_ID: GET /t/TOPIC_ID.json
    About to read the text of post POST_ID: GET /posts/POST_ID.json
    About to replace the text of post POST_ID: PUT /posts/POST_ID.json
+   About to ask GitHub whether the repository setdef/widget exists: GET https://api.github.com/repos/setdef/widget
    ```
    <!-- SPDX-SnippetEnd -->
 
@@ -122,7 +123,7 @@ The examples set up a project named Widget, with the slug `widget`, on the forum
    ```
    <!-- SPDX-SnippetEnd -->
 
-   A dry run still gets the key, so `op` must be signed in, and it still asks GitHub about the repository when `widget.yml` has a `github` part.
+   A dry run still gets the key, so `op` must be signed in, and it still sends GitHub its request about the repository when `widget.yml` has a `github` part.
 
 4. Run it:
 
@@ -136,7 +137,7 @@ The examples set up a project named Widget, with the slug `widget`, on the forum
    ```
    <!-- SPDX-SnippetEnd -->
 
-   Before each request, the script prints the same "About to" line as in the dry run, with the forum's ids, and with an extra `POST /categories.json` line when it creates the category, on standard error. Each request has a time limit of 30 seconds.
+   Before each request, the script prints the same "About to" line as in the dry run on standard error, with the forum's ids, and with an extra `POST /categories.json` line when it creates the category. Each request, to the forum or to GitHub, has a time limit of 30 seconds.
 
    On standard output it prints the report: "Already" for each setting and text that is right, "Changed" for each change, "Nothing to change." when there is none, and "To do" for each thing it leaves to you. For a new category:
 
@@ -390,7 +391,7 @@ forum_curl -X PUT \
 
 #### 4. Ask GitHub about the repository
 
-When the project file has a `github` part, the script asks GitHub's API about the repository in that part, with no key and no forum header:
+When the project file has a `github` part, the script asks GitHub's API about the repository in that part, with no key and no forum header. It first prints `About to ask GitHub whether the repository setdef/widget exists` and the request on standard error:
 
 <!--
 SPDX-SnippetBegin

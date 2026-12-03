@@ -106,8 +106,9 @@
 #     that says to run the script again gives the command with the
 #     --config, --path, and --gh you gave, each path made absolute.
 #     Before each command that changes something, it says on standard
-#     error what it is about to run. It runs every command without a
-#     shell.
+#     error what it is about to run, and before it asks the forum about
+#     the category, in a dry run too, what it is about to ask. It runs
+#     every command without a shell.
 #
 # FILES
 #     PROJECT_FILE    YAML, one per project, shared with the other runbooks

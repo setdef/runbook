@@ -99,6 +99,8 @@ The examples set up a public repository, `setdef/widget`, with its clone in `~/c
    ```
    <!-- SPDX-SnippetEnd -->
 
+   For a project with a `forum` part, the dry run also asks the forum whether the category exists, and before it does, it prints on standard error: `About to ask the forum whether the category widget exists: GET https://forum.example.com/c/widget/show.json`.
+
 4. Run it:
 
    <!--
@@ -111,7 +113,7 @@ The examples set up a public repository, `setdef/widget`, with its clone in `~/c
    ```
    <!-- SPDX-SnippetEnd -->
 
-   Before each command that changes something, the script prints it on standard error after "About to run". On standard output it prints the report: "Already" for each setting that is right, "Changed" for each change, "Nothing to change." when there is none, and "To do" for each thing it leaves to you.
+   Before each command that changes something, the script prints it on standard error after "About to run", and before it asks the forum about the category, it prints the same line as the dry run. On standard output it prints the report: "Already" for each setting that is right, "Changed" for each change, "Nothing to change." when there is none, and "To do" for each thing it leaves to you.
 
    It exits with status 0 when the repository is set up. It exits with 1 when a command fails, or when the clone's `origin` points at another repository, which it leaves alone. When step 4, 5, 6, 7, or 8 of [What the script does](#what-the-script-does) fails, the script also prints the place in Settings to do it by hand. It exits with 2, and changes nothing, for bad usage, a bad site or project file, no folder for the clone, or, when the repository doesn't exist yet, `gh` signed in as an account that `github.yml` lists with a role below `admin`.
 
@@ -477,7 +479,7 @@ curl -sS -o /dev/null -w '%{http_code}' https://forum.example.com/c/widget/show.
 ```
 <!-- SPDX-SnippetEnd -->
 
-The script prints a "To do" line that points to the forum runbook when the forum answers anything but `200`, or when `curl` fails. It sets nothing from the answer.
+Before the request, the script prints `About to ask the forum whether the category widget exists` and the address on standard error, in a dry run too. It prints a "To do" line that points to the forum runbook when the forum answers anything but `200`, or when `curl` fails. It sets nothing from the answer.
 
 #### 10. Make the local clone
 

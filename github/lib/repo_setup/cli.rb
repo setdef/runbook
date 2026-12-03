@@ -95,7 +95,7 @@ module RepoSetup
         project: project, github: github, runner: runner, report: report,
         path: options[:path] || local_folder(config, name, options[:config]), options: options[:given].to_a.flatten,
         roles: CollaboratorRoles.new(name: name, github: github, wanted: config.collaborators, report: report),
-        forum: config.forum_url && Forum.new(runner: runner, url: config.forum_url)
+        forum: config.forum_url && Forum.new(runner: runner, url: config.forum_url, log: @err)
       )
     end
 

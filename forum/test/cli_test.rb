@@ -346,6 +346,26 @@ class CliTest < Minitest::Test
     assert_includes @out.string, "To do: The repository setdef/widget was not checked: connection refused. If setdef/widget"
   end
 
+  def test_says_on_stderr_before_it_asks_github_about_the_repository
+    with_github_part
+    @github.with_repository("setdef/widget")
+
+    run_cli(path("widget.yml"))
+
+    assert_equal "About to ask GitHub whether the repository setdef/widget exists: " \
+                 "GET https://api.github.com/repos/setdef/widget\n", @err.string.lines.last
+    refute_includes @out.string, "About to"
+  end
+
+  def test_a_dry_run_says_on_stderr_before_it_asks_github_about_the_repository
+    with_github_part
+
+    run_cli("--dry-run", path("widget.yml"))
+
+    assert_includes @err.string, "About to ask GitHub whether the repository setdef/widget exists: " \
+                                 "GET https://api.github.com/repos/setdef/widget\n"
+  end
+
   def test_the_forum_key_is_never_sent_to_github
     with_github_part
     run_cli(path("widget.yml"))
