@@ -35,6 +35,14 @@ class RedirectAddressTest < Minitest::Test
     assert_includes error.message, "code"
   end
 
+  def test_refuses_an_address_whose_code_is_empty
+    error = assert_raises(RepoSetup::RedirectAddress::Refused) do
+      code("https://github.com/organizations/setdef/settings/apps?code=&state=#{STATE}")
+    end
+
+    assert_includes error.message, "code"
+  end
+
   def test_refuses_an_address_off_github
     ["http://github.com/x?code=#{SECRET}&state=#{STATE}", "https://example.com/x?code=#{SECRET}&state=#{STATE}"].each do |text|
       error = assert_raises(RepoSetup::RedirectAddress::Refused) { code(text) }

@@ -22,7 +22,8 @@ module RepoSetup
       query = parameters(text.to_s.strip)
       raise Refused, "that address has another state than this run's, so it comes from another registration" unless matching_state?(query["state"])
 
-      query["code"] || raise(Refused, "that address has no code")
+      code = query["code"].to_s
+      code.empty? ? raise(Refused, "that address has no code") : code
     end
 
     private
