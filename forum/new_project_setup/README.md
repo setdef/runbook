@@ -228,6 +228,21 @@ The examples set up a project named Widget, with the slug `widget`, on the forum
 
    `TOPIC_ID` is the number at the end of the topic's address, and `POST_ID` is the number the first command prints. Check that the applied commit is the one you sent, with `git -C ~/code/setdef/widget show --stat`, then push it with `git -C ~/code/setdef/widget push`.
 
+7. Optionally, check mail from someone with no forum account. Your forum account has the address you sent from in step 5, so Discourse took that patch whether or not `email_in_allow_strangers` is on, and patches from outside the project depend on that setting. Send the same commit again from an address that has no account on the forum, such as a second mailbox of yours, through an SMTP server that sends mail as that address (`git send-email`'s `--smtp-server` and `--smtp-user`, or your `sendemail` settings for it):
+
+   <!--
+   SPDX-SnippetBegin
+   SPDX-License-Identifier: MIT-0
+   SPDX-SnippetCopyrightText: 2026 setdef
+   -->
+   ```zsh
+   git -C ~/code/setdef/widget send-email --to=replies+widget@forum.example.com \
+     --from=OTHER_ADDRESS --8bit-encoding=UTF-8 --suppress-cc=all -1
+   ```
+   <!-- SPDX-SnippetEnd -->
+
+   `OTHER_ADDRESS` is that address. The topic appears posted as a staged user, the placeholder account Discourse makes for an address with no account. When no topic appears, check the category's `email_in_allow_strangers` and the site's `enable_staged_users` ([How email reaches a category](#how-email-reaches-a-category)), and the rejected mail in the forum's email logs, under Admin. There's nothing to apply from this topic: delete it once you have seen it.
+
 To change the template or the description later, edit the project's Markdown files and run the script again. To change the incoming address, edit `address_pattern` and run it again. A second run creates no second category: it finds the one with the slug, reads its template, address, strangers setting, and description, and sends only what differs from the files.
 
 ## Afterward
