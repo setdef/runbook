@@ -77,4 +77,29 @@ class TimeLimitTest < Minitest::Test
     presser&.kill
     reader.close
   end
+
+  def test_stops_reading_when_the_stream_is_closed
+    reader, writer = IO.pipe
+    limit = RepoSetup::TimeLimit.new(1, drain: 1)
+    thread = limit.read(reader, +"")
+    reader.close
+
+    assert thread.join(5), "the reader is still running"
+    assert_nil thread.value
+  ensure
+    writer.close
+  end
+
+  # A process may end by itself just as the limit passes, so that it is gone
+  # when the script comes to kill it.
+  def test_a_process_that_is_gone_when_the_script_comes_to_kill_it_is_no_error
+    pid, reader = start("sleep 1")
+    kill = Process.method(:kill)
+    Process.define_singleton_method(:kill) { |*| raise Errno::ESRCH }
+
+    assert_nil RepoSetup::TimeLimit.new(0.2, drain: 1).wait(pid)
+  ensure
+    Process.define_singleton_method(:kill, kill)
+    reader.close
+  end
 end
