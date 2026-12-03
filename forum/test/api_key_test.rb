@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require "rbconfig"
 
 class ApiKeyTest < Minitest::Test
   OP_COMMAND = ["op", "read", "op://V/I/f"].freeze
@@ -47,6 +48,33 @@ class ApiKeyTest < Minitest::Test
 
       assert_equal ["from the caller", true], [out, ok]
     end
+  end
+
+  def test_the_default_runner_reads_a_key_longer_than_a_pipe_holds
+    out, ok = ForumSetup::ApiKey.default_runner(File::NULL).call([RbConfig.ruby, "-e", "print 'k' * 200_000"])
+
+    assert_equal ["k" * 200_000, true], [out, ok]
+  end
+
+  def test_the_default_runner_says_a_command_that_cannot_start_failed
+    out, ok = ForumSetup::ApiKey.default_runner(File::NULL).call([File.join(@dir, "no-such-op")])
+
+    refute ok
+    assert_includes out, "no-such-op"
+  end
+
+  def test_the_default_runner_stops_a_command_that_runs_past_its_time_limit_and_says_which_command_and_how_long
+    runner = ForumSetup::ApiKey.default_runner(File::NULL, timeout: 0.1)
+
+    error = assert_raises(ForumSetup::ConfigError) do
+      runner.call([RbConfig.ruby, "-e", "print 'leaked-secret'; $stdout.flush; sleep 30"])
+    end
+
+    assert_equal "#{RbConfig.ruby} did not finish within 0.1 seconds, so the script stopped it", error.message
+  end
+
+  def test_the_default_runner_gives_a_person_two_minutes_to_approve_a_prompt
+    assert_equal 120, ForumSetup::ApiKey::TIMEOUT
   end
 
   def test_a_failing_command_is_a_config_error_that_does_not_echo_its_output

@@ -28,4 +28,10 @@ class ManPageTest < Minitest::Test
 
     assert_includes ForumSetup::ManPage.new(script).to_s, "EXIT STATUS"
   end
+
+  def test_the_real_script_says_how_long_the_key_command_may_run
+    script = File.expand_path("../new_project_setup/new_project_setup.rb", __dir__)
+
+    assert_includes ForumSetup::ManPage.new(script).to_s.gsub(/\s+/, " "), "#{ForumSetup::ApiKey::TIMEOUT} seconds"
+  end
 end

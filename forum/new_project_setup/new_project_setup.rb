@@ -74,7 +74,10 @@
 #     The API key is an admin key, made in Admin > Advanced > API keys.
 #     With op_reference, a 1Password secret reference written
 #     op://VAULT/ITEM/FIELD, the script runs `op read` on it, without a
-#     shell, and takes the key from its standard output. With file, it
+#     shell, and takes the key from its standard output. It gives op
+#     your terminal as its standard input, so that op can ask you to sign
+#     in or unlock 1Password, and 120 seconds to run: it kills an op that
+#     runs longer and exits with 2, saying so, without the key. With file, it
 #     reads the key from that file, which only its owner may be able to
 #     read (chmod 600): it exits with 2 when the file's group or other
 #     users can read it. On Windows, where Ruby doesn't apply a file's
@@ -107,7 +110,8 @@
 #          read. The script prints the HTTP status and the errors
 #          Discourse gave, or says why no answer came
 #     2    Bad usage, a bad site or project file, a missing Markdown
-#          file, or no API key
+#          file, or no API key, including an op that ran past its time
+#          limit
 #
 # EXAMPLES
 #     ruby forum/new_project_setup/new_project_setup.rb --dry-run projects/crosslint.yml

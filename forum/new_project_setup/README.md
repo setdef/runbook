@@ -33,7 +33,7 @@ The examples set up a project named Widget, with the slug `widget`, on the forum
 
    Under `api_key`, give `op_reference` or `file`, not both:
 
-   - `op_reference` is a 1Password secret reference, written `op://VAULT/ITEM/FIELD`. The script runs `op read` on it, without a shell, and takes the key from its standard output.
+   - `op_reference` is a 1Password secret reference, written `op://VAULT/ITEM/FIELD`. The script runs `op read` on it, without a shell, and takes the key from its standard output. `op` gets your terminal as its standard input, so it can ask you to sign in or unlock 1Password, and the script gives it 120 seconds, long enough to approve that prompt. When `op` runs longer, the script kills it and exits with status 2, saying that `op` did not finish within 120 seconds. The message never holds the key.
    - `file` is the path of a file that holds the key, such as `~/.config/forum/api-key`. Run `chmod 600` on the file, so that only you can read it. The script exits with status 2, and sends no request, when the file's group or other users can read it. On Windows, it reads the file and prints a warning on standard error instead; see [A key file on Windows](#a-key-file-on-windows).
 
    An environment variable is not a source. Every child process inherits the environment, and the system shows every process's arguments to other users, so the script takes the key from a file or from a command's standard output. It puts the key only in request headers, never prints it, and puts it in no process's arguments.

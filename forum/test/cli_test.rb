@@ -256,6 +256,14 @@ class CliTest < Minitest::Test
     assert_includes @err.string, "op could not give the API key"
   end
 
+  def test_a_key_command_that_runs_past_its_time_limit_stops_the_script_with_2_and_names_the_command
+    timeout = ->(_argv) { raise ForumSetup::ConfigError, "op did not finish within 120 seconds, so the script stopped it" }
+
+    assert_equal 2, run_cli(path("widget.yml"), key_runner: timeout)
+    assert_includes @err.string, "op did not finish within 120 seconds, so the script stopped it"
+    assert_empty @forum.verbs
+  end
+
   def test_a_key_file_that_others_can_read_exits_2_before_any_request
     key_file = path("key")
     File.write(key_file, KEY)

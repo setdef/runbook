@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative "../../../shared/lib/runbook/time_limit"
 require_relative "config_error"
 
 module ForumSetup
@@ -8,21 +9,39 @@ module ForumSetup
   # only its owner can read. Never from the environment, which every child
   # process inherits. The key goes nowhere but the return value. `runner` is
   # the port to the operating system: it takes an argument array and returns
-  # [standard output, success]. `stat` is the port to the file system: it takes
+  # [standard output, success], or raises a ConfigError when the command runs
+  # past its time limit. `stat` is the port to the file system: it takes
   # a path and returns an object with its `mode`. Ruby on Windows doesn't apply
   # a file's mode, so where `windows` is true the file is read whatever its
   # mode, and a warning on `err` says where to keep it.
   class ApiKey
+    # How long, in seconds, the default runner lets a command run. Long
+    # enough for the person to approve 1Password's prompt to unlock, short
+    # enough that no run waits forever.
+    TIMEOUT = 120
+
     # The default runner gives the command the caller's own standard input,
     # never a pipe, so that `op` can ask the person to sign in at their
     # terminal. Its standard output is captured; its standard error goes to
-    # the caller's, where the person can read it.
-    def self.default_runner(stdin = $stdin)
+    # the caller's, where the person can read it. A command that runs past
+    # `timeout` seconds is killed, and the runner raises a ConfigError that
+    # says which command ran past how long, and nothing the command wrote,
+    # since that is the key.
+    def self.default_runner(stdin = $stdin, timeout: TIMEOUT)
+      limit = Runbook::TimeLimit.new(timeout)
       lambda do |argv|
-        out = IO.popen(argv, in: stdin, &:read)
-        [out, $?.success?]
+        out_reader, out_writer = IO.pipe
+        pid = Process.spawn(*argv, in: stdin, out: out_writer)
+        out_writer.close
+        out = +""
+        status = limit.wait(pid, [limit.read(out_reader, out)])
+        raise ConfigError, limit.expired(argv.first) unless status
+
+        [out, status.success?]
       rescue SystemCallError => error
         [error.message, false]
+      ensure
+        [out_reader, out_writer].each { |io| io&.close unless io&.closed? }
       end
     end
 
