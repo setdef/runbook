@@ -10,7 +10,7 @@ The examples set up a public repository, `setdef/widget`, with its clone in `~/c
 - Ruby 3.2 or later. The script uses only Ruby's standard library, so there is nothing to install.
 - Git 2.28 or later, for `git init -b`.
 - curl, when the project has a category on the forum.
-- For a repository that your own account owns, rather than an organization, a site file and a project file of its own (see [A personal account's repository](#a-personal-accounts-repository)).
+- For a repository that your account owns, rather than an organization, a separate site file and project file (see [A personal account's repository](#a-personal-accounts-repository)).
 
 ## Set up the repository
 
@@ -142,9 +142,9 @@ The script can run again at any time. It creates only what is missing, and sends
 
 ## A personal account's repository
 
-The script sets up a repository that your own GitHub account owns, such as `OWNER/widget`, with the same settings. Keep its files apart from setdef's:
+The script sets up a repository that your GitHub account owns, such as `OWNER/widget`, with the same settings. Keep its files apart from setdef's:
 
-- Write a site file of its own, outside this repository, such as `~/github-personal.yml`, and pass it with `--config`. `github/github.yml` lists setdef's collaborators, and the script would give each of them a role on your repository.
+- Write a separate site file, outside this repository, such as `~/github-personal.yml`, and pass it with `--config`. `github/github.yml` lists setdef's collaborators, and the script would give each of them a role on your repository.
 - Keep the project file outside `projects/`, such as `~/widget.yml` with `repository: OWNER/widget`. `projects/` is setdef's list of projects, and the audit reads every file in it when you name none.
 - List each account that works on the repository as `push`. A personal account's repository has two levels of access: its owner's, and a collaborator's, under which a person can read and push ([Permission levels for a personal account repository](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/repository-access-and-collaboration/permission-levels-for-a-personal-account-repository)). The script invites an account listed as `push`, and for any other role it prints a "To do" line and sends nothing ([step 8](#8-set-the-collaborators-roles)). List yourself as `admin`, or leave yourself out.
 
