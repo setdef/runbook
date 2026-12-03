@@ -239,13 +239,20 @@ class RegisterAppCliTest < Minitest::Test
     assert_empty Dir.children(@tmp)
   end
 
+  # Windows won't let another program move or delete a file the script holds
+  # open, so the replacement is set up directly, as in KeyFileTest: the
+  # handle is on one file, and the path holds another. Releasing it, as the
+  # end of a run does, must leave that other file alone.
   def test_removes_only_the_file_it_made
-    other = File.join(@home, "other.pem")
-    File.write(other, "someone else's key")
+    made = File.join(@home, "made.pem")
+    handle = File.open(made, RepoSetup::KeyFile::FLAGS, RepoSetup::KeyFile::MODE)
+    File.write(@key, "someone else's key")
 
-    run_cli("--key-file", @key, typed: [])
+    RepoSetup::KeyFile::Reserved.new(@key, handle, err: @err).release
 
-    assert_equal "someone else's key", File.read(other)
+    assert File.exist?(@key), "removed a file it did not make"
+    assert_equal "someone else's key", File.read(@key)
+    assert_empty @err.string
   end
 
   def test_a_key_file_that_cannot_be_created_exits_with_2_before_opening_or_registering_anything
