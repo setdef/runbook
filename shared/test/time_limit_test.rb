@@ -1,7 +1,10 @@
 # frozen_string_literal: true
 
-require_relative "test_helper"
+require "minitest/autorun"
+require "tmpdir"
+require "fileutils"
 require "rbconfig"
+require_relative "../lib/runbook/time_limit"
 
 class TimeLimitTest < Minitest::Test
   def setup
@@ -39,10 +42,18 @@ class TimeLimitTest < Minitest::Test
 
   def seconds_since(started) = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
 
+  def test_waits_a_second_for_a_reader_unless_told_otherwise
+    assert_equal 1, Runbook::TimeLimit::DRAIN
+  end
+
+  def test_says_which_command_ran_past_how_many_seconds
+    assert_equal "gh did not finish within 0.5 seconds, so the script stopped it", Runbook::TimeLimit.new(0.5).expired("gh")
+  end
+
   def test_gives_the_status_of_a_process_that_ends_within_the_limit
     pid, reader = start("ready!; exit 3")
 
-    status = RepoSetup::TimeLimit.new(10, drain: 1).wait(pid)
+    status = Runbook::TimeLimit.new(10, drain: 1).wait(pid)
 
     assert_equal 3, status.exitstatus
   ensure
@@ -52,7 +63,7 @@ class TimeLimitTest < Minitest::Test
   def test_kills_a_process_that_runs_past_the_limit_and_gives_no_status_but_keeps_what_it_wrote
     pid, reader = start("$stdout.sync = true; puts 'partial'; ready!; sleep 30")
     text = +""
-    limit = RepoSetup::TimeLimit.new(0.5, drain: 1)
+    limit = Runbook::TimeLimit.new(0.5, drain: 1)
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
     status = limit.wait(pid, [limit.read(reader, text)])
@@ -69,7 +80,7 @@ class TimeLimitTest < Minitest::Test
   # process ends, and the script still finishes.
   def test_stops_waiting_for_a_reader_that_a_process_left_behind_holds_open
     pid, reader = start("Process.spawn(#{RbConfig.ruby.inspect}, '-e', 'sleep 3'); ready!")
-    limit = RepoSetup::TimeLimit.new(10, drain: 0.5)
+    limit = Runbook::TimeLimit.new(10, drain: 0.5)
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     thread = limit.read(reader, +"")
 
@@ -86,7 +97,7 @@ class TimeLimitTest < Minitest::Test
     pid, reader = start("ready!; sleep 30")
     presser = Thread.new { sleep 0.2 and Thread.main.raise(Interrupt) }
 
-    assert_raises(Interrupt) { RepoSetup::TimeLimit.new(10, drain: 1).wait(pid) }
+    assert_raises(Interrupt) { Runbook::TimeLimit.new(10, drain: 1).wait(pid) }
 
     assert ended?(reader), "the process is still running"
   ensure
@@ -96,7 +107,7 @@ class TimeLimitTest < Minitest::Test
 
   def test_stops_reading_when_the_stream_is_closed
     reader, writer = IO.pipe
-    limit = RepoSetup::TimeLimit.new(1, drain: 1)
+    limit = Runbook::TimeLimit.new(1, drain: 1)
     thread = limit.read(reader, +"")
     reader.close
 
@@ -111,7 +122,7 @@ class TimeLimitTest < Minitest::Test
   # after it starts.
   def test_waits_for_a_process_to_be_gone_after_killing_it
     pid, reader = start("ready!; sleep 1")
-    unkillable = Class.new(RepoSetup::TimeLimit) { private def signal(_pid) = nil }
+    unkillable = Class.new(Runbook::TimeLimit) { private def signal(_pid) = nil }
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
     assert_nil unkillable.new(0.2, drain: 1).wait(pid)
@@ -125,7 +136,7 @@ class TimeLimitTest < Minitest::Test
   # when the script comes to kill it.
   def test_a_process_that_is_gone_when_the_script_comes_to_kill_it_is_no_error
     pid, reader = start("ready!; sleep 1")
-    gone = Class.new(RepoSetup::TimeLimit) { private def signal(_pid) = raise(Errno::ESRCH) }
+    gone = Class.new(Runbook::TimeLimit) { private def signal(_pid) = raise(Errno::ESRCH) }
 
     assert_nil gone.new(0.2, drain: 1).wait(pid)
   ensure

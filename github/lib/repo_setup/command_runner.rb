@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "command_result"
-require_relative "time_limit"
+require_relative "../../../shared/lib/runbook/time_limit"
 
 module RepoSetup
   # The port to the operating system: runs an argument array, with no shell,
@@ -22,15 +22,10 @@ module RepoSetup
     # with thousands of tags takes, and still ends a call that never answers.
     TIMEOUT = 600
 
-    # How long, in seconds, to wait for the rest of a command's output once
-    # it has ended, in case a process it started still holds the pipe.
-    DRAIN = 1
-
-    # `timeout` and `drain` are in seconds, as TIMEOUT and DRAIN are.
-    def initialize(stdin: $stdin, timeout: TIMEOUT, drain: DRAIN)
+    # `timeout` and `drain` are in seconds, as TIMEOUT and Runbook::TimeLimit::DRAIN are.
+    def initialize(stdin: $stdin, timeout: TIMEOUT, drain: Runbook::TimeLimit::DRAIN)
       @stdin = stdin
-      @timeout = timeout
-      @limit = TimeLimit.new(timeout, drain: drain)
+      @limit = Runbook::TimeLimit.new(timeout, drain: drain)
     end
 
     def call(argv, write: false) # rubocop:disable Lint/UnusedMethodArgument
@@ -51,8 +46,7 @@ module RepoSetup
       status = @limit.wait(pid, [@limit.read(out_reader, out), @limit.read(err_reader, err)])
       return CommandResult.new(stdout: out, stderr: err, success: status.success?) if status
 
-      CommandResult.new(stdout: out, stderr: "#{err}#{argv.first} did not finish within #{@timeout} seconds, so the script stopped it\n",
-                        success: false)
+      CommandResult.new(stdout: out, stderr: "#{err}#{@limit.expired(argv.first)}\n", success: false)
     ensure
       [out_reader, out_writer, err_reader, err_writer].each { |io| io&.close unless io&.closed? }
     end

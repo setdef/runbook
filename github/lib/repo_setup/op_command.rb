@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "shellwords"
-require_relative "time_limit"
+require_relative "../../../shared/lib/runbook/time_limit"
 
 module RepoSetup
   # The 1Password CLI, `op`: runs it as an argument array, with no shell and
@@ -21,20 +21,15 @@ module RepoSetup
     # forever.
     TIMEOUT = 120
 
-    # How long, in seconds, to wait for the rest of `op`'s standard error
-    # once it has ended, in case a process it started still holds the pipe.
-    DRAIN = 1
-
     # `stdin` is what `op` reads when the call sends no input: the person's
     # terminal, so that `op` can ask them to sign in or unlock 1Password.
     # `stderr` is where `interactive` lets `op` write: the person's terminal
-    # too. `timeout` and `drain` are in seconds, as TIMEOUT and DRAIN are.
-    def initialize(command = ["op"], stdin: $stdin, stderr: $stderr, timeout: TIMEOUT, drain: DRAIN)
+    # too. `timeout` and `drain` are in seconds, as TIMEOUT and Runbook::TimeLimit::DRAIN are.
+    def initialize(command = ["op"], stdin: $stdin, stderr: $stderr, timeout: TIMEOUT, drain: Runbook::TimeLimit::DRAIN)
       @command = command
       @stdin = stdin
       @stderr = stderr
-      @timeout = timeout
-      @limit = TimeLimit.new(timeout, drain: drain)
+      @limit = Runbook::TimeLimit.new(timeout, drain: drain)
     end
 
     # The command line for `args`, written as a person would type it.
@@ -87,7 +82,7 @@ module RepoSetup
       status = @limit.wait(pid, readers)
       return Result.new(success: status.success?, error: error) if status
 
-      Result.new(success: false, error: "#{error}#{@command.first} did not finish within #{@timeout} seconds, so the script stopped it")
+      Result.new(success: false, error: "#{error}#{@limit.expired(@command.first)}")
     end
   end
 end
