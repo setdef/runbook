@@ -75,6 +75,8 @@ Run every script from the repository's root.
 4. Send a test patch by email to the new category.
 5. From time to time, run the audit.
 
+Each script reads its site file from the clone it runs from, so run the scripts in the clone that holds your site files. Another clone or a Git worktree of this repository has none, since Git ignores them: push a project file you write there, and pull it into that clone first ([Setting up a new project](new_project/README.md)).
+
 Every script prints its manual with `--help`. The two scripts that change things take `--dry-run`, which prints what the script would change and changes nothing. The audit changes nothing on every run.
 
 ## Documentation
