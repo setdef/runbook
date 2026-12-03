@@ -106,6 +106,8 @@ class KeyFileTest < Minitest::Test
     error = assert_raises(RepoSetup::UsageError) { key_file(uncreatable_path).reserve { flunk "yielded" } }
 
     assert_includes error.message, "could not create #{uncreatable_path}"
+    assert_equal 1, error.message.scan(uncreatable_path).size, "names the file once"
+    refute_includes error.message, "rb_sysopen"
   end
 
   # Windows won't let another program move or delete a file the script holds
@@ -120,21 +122,23 @@ class KeyFileTest < Minitest::Test
     reserved.release
 
     refute_includes error.message, "MIIE"
-    assert_includes error.message, @path
+    assert_includes error.message, "could not write the private key to #{@path}: another program replaced the file"
     assert_equal "mine", File.read(@path)
     assert_equal "", File.binread(File.join(@dir, "made.pem"))
   end
 
   def test_a_failed_write_says_so_without_printing_the_key_and_release_removes_the_file
     file = File.open(@path, File::WRONLY | File::CREAT | File::EXCL)
-    file.define_singleton_method(:write) { |*| raise Errno::ENOSPC }
+    path = @path
+    file.define_singleton_method(:write) { |*| raise Errno::ENOSPC, path }
     reserved = RepoSetup::KeyFile::Reserved.new(@path, file)
 
     error = assert_raises(RepoSetup::KeyFile::NotWritten) { reserved.write(PEM) }
     reserved.release
 
     refute_includes error.message, "MIIE"
-    assert_includes error.message, @path
+    assert_includes error.message, "could not write the private key to #{@path}: No space left on device"
+    assert_equal 1, error.message.scan(@path).size, "names the file once"
     assert_empty Dir.children(@dir)
   end
 

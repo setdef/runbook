@@ -29,14 +29,14 @@ module RepoSetup
       # key in its message, when another program has put another file at the
       # path since `reserve` created it, or the system can't store the key.
       def write(pem)
-        raise Errno::ESTALE, "another program replaced the file" unless File.identical?(@path, @file)
+        not_written("another program replaced the file") unless File.identical?(@path, @file)
 
         @file.write(pem)
         @file.flush
         @written = true
         @file.close
       rescue SystemCallError => error
-        raise NotWritten, "could not write the private key to #{@path}: #{error.message}"
+        not_written(KeyFile.reason(error))
       end
 
       # Closes the file, and removes it unless it holds the key. Removes only
@@ -48,7 +48,18 @@ module RepoSetup
         @file.close
         File.delete(@path) if ours
       end
+
+      private
+
+      def not_written(reason)
+        raise NotWritten, "could not write the private key to #{@path}: #{reason}"
+      end
     end
+
+    # What the system says went wrong, as a phrase such as "No space left on
+    # device". It leaves out the path and the words Ruby adds around it, so a
+    # message that names the file names it once.
+    def self.reason(error) = SystemCallError.new(error.errno).message
 
     def initialize(path)
       @path = path
@@ -83,7 +94,7 @@ module RepoSetup
     def create
       File.open(@path, FLAGS, MODE)
     rescue SystemCallError => error
-      raise UsageError, "could not create #{@path}: #{error.message}: give a file in a folder you can write to"
+      raise UsageError, "could not create #{@path}: #{KeyFile.reason(error)}: give a file in a folder you can write to"
     end
   end
 end
