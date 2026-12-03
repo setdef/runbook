@@ -71,6 +71,29 @@ class KeyFileTest < Minitest::Test
     refute File.exist?(File.join(@dir, "nothing"))
   end
 
+  # Another program can put a file, or a link, at the path after `check` has
+  # looked and before the file is created, so creating it must refuse both.
+  def key_file_that_misses_what_is_in_the_way
+    key_file.tap { |file| file.define_singleton_method(:check) { nil } }
+  end
+
+  def test_a_file_that_appears_after_the_check_is_refused_and_left_alone
+    File.write(@path, "mine")
+
+    assert_raises(RepoSetup::UsageError) { key_file_that_misses_what_is_in_the_way.reserve { flunk "yielded" } }
+
+    assert_equal "mine", File.read(@path)
+  end
+
+  def test_a_link_that_appears_after_the_check_is_refused_and_not_followed
+    File.symlink(File.join(@dir, "nothing"), @path)
+
+    assert_raises(RepoSetup::UsageError) { key_file_that_misses_what_is_in_the_way.reserve { flunk "yielded" } }
+
+    assert File.symlink?(@path)
+    refute File.exist?(File.join(@dir, "nothing"))
+  end
+
   def test_reserve_refuses_a_folder_that_does_not_exist
     path = File.join(@dir, "missing", "app.pem")
 
