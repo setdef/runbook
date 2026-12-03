@@ -85,13 +85,32 @@ class KeyFileTest < Minitest::Test
     assert_equal "mine", File.read(@path)
   end
 
-  def test_a_link_that_appears_after_the_check_is_refused_and_not_followed
-    File.symlink(File.join(@dir, "nothing"), @path)
+  # Windows creates a file through a link even with File::EXCL, so there the
+  # link is refused when the key is about to be written, and the target gets no key.
+  def test_a_link_that_appears_after_the_check_never_receives_the_key
+    nothing = File.join(@dir, "nothing")
+    File.symlink(nothing, @path)
 
-    assert_raises(RepoSetup::UsageError) { key_file_that_misses_what_is_in_the_way.reserve { flunk "yielded" } }
+    assert_raises(RepoSetup::UsageError, RepoSetup::KeyFile::NotWritten) do
+      key_file_that_misses_what_is_in_the_way.reserve { |reserved| reserved.write(PEM) }
+    end
 
     assert File.symlink?(@path)
-    refute File.exist?(File.join(@dir, "nothing"))
+    refute_includes(File.exist?(nothing) ? File.binread(nothing) : "", "MIIE")
+  end
+
+  def test_a_link_to_the_file_made_put_in_its_place_gets_no_key_and_is_left_alone
+    made = File.join(@dir, "made.pem")
+    file = File.open(made, File::WRONLY | File::CREAT | File::EXCL)
+    File.symlink(made, @path)
+    reserved = RepoSetup::KeyFile::Reserved.new(@path, file)
+
+    error = assert_raises(RepoSetup::KeyFile::NotWritten) { reserved.write(PEM) }
+    reserved.release
+
+    assert_includes error.message, "another program replaced the file"
+    assert File.symlink?(@path)
+    assert_equal "", File.binread(made)
   end
 
   def test_reserve_refuses_a_folder_that_does_not_exist

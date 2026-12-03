@@ -138,7 +138,7 @@ Ruby on Windows doesn't apply a file's mode, so the script can't make the key fi
 
 The script stops with exit status 2 when `--key-file` is missing, when the key file exists, when its folder doesn't, or when GitHub would refuse the organization or the App's name. It checks this in a dry run too, and a dry run creates nothing.
 
-A real run then creates the key file, empty, only if it doesn't exist, and not through a link. The file is readable and writable by you alone (mode 600) on macOS and Linux. When the script can't create it, for example because you can't write to its folder, it stops with exit status 2 before it opens or registers anything. The script keeps the file for the rest of the run. When the run stops before a key is written, because you decline to open the browser, end the input, press Ctrl-C, or GitHub refuses the code or gives no answer, the script removes the empty file it created, and no other file.
+A real run then creates the key file, empty, only if it doesn't exist, and writes the key only to that file, never through a link that another program puts at its path. The file is readable and writable by you alone (mode 600) on macOS and Linux. When the script can't create it, for example because you can't write to its folder, it stops with exit status 2 before it opens or registers anything. The script keeps the file for the rest of the run. When the run stops before a key is written, because you decline to open the browser, end the input, press Ctrl-C, or GitHub refuses the code or gives no answer, the script removes the empty file it created, and no other file.
 
 #### 2. Write the page and open it
 
@@ -184,7 +184,7 @@ This is the REST call "Create a GitHub App from a manifest" ([REST API endpoints
 
 #### 5. Write the key
 
-The script writes the key to the file it created in step 1, and keeps it. When another program has replaced that file during the run, the script leaves the other file alone, stops with exit status 1, and names the App, so you can generate a new key.
+The script writes the key to the file it created in step 1, and keeps it. When another program has replaced that file, or put a link in its place, during the run, the script leaves the other file or link alone, stops with exit status 1, and names the App, so you can generate a new key.
 
 #### 6. Report, and offer the installation page
 

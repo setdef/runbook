@@ -14,7 +14,8 @@ module RepoSetup
     # sets no permissions, and the file takes those of its folder.
     MODE = 0o600
 
-    # How the file is created: only if it doesn't exist, and never through a link.
+    # How the file is created: only if it doesn't exist. Where the system also
+    # refuses a link, creating it never goes through one; Windows follows it.
     FLAGS = File::WRONLY | File::CREAT | File::EXCL | File::BINARY
 
     # The file `reserve` created, held open until it holds the key or is released.
@@ -26,10 +27,10 @@ module RepoSetup
       end
 
       # Writes `pem` to the file and keeps it. Raises NotWritten, without the
-      # key in its message, when another program has put another file at the
-      # path since `reserve` created it, or the system can't store the key.
+      # key in its message, when another program has put another file or a
+      # link at the path since `reserve` created it, or the system can't store the key.
       def write(pem)
-        not_written("another program replaced the file") unless File.identical?(@path, @file)
+        not_written("another program replaced the file") unless ours?
 
         @file.write(pem)
         @file.flush
@@ -40,16 +41,22 @@ module RepoSetup
       end
 
       # Closes the file, and removes it unless it holds the key. Removes only
-      # the file `reserve` created: not one that another program has put at the path since.
+      # the file `reserve` created: not a file or link that another program has put at the path since.
       def release
         return if @written
 
-        ours = File.identical?(@path, @file)
+        ours = ours?
         @file.close
         File.delete(@path) if ours
       end
 
       private
+
+      # Whether the path still holds the file `reserve` created: not another
+      # file, and not a link, which Windows follows when it creates a file.
+      def ours?
+        File.identical?(@path, @file) && !File.symlink?(@path)
+      end
 
       def not_written(reason)
         raise NotWritten, "could not write the private key to #{@path}: #{reason}"
