@@ -108,7 +108,11 @@
 #     Before each command that changes something, it says on standard
 #     error what it is about to run, and before it asks the forum about
 #     the category, in a dry run too, what it is about to ask. It runs
-#     every command without a shell.
+#     every command without a shell, and gives each 600 seconds: it kills
+#     one that runs longer, stops, and exits with 1, saying which command
+#     and how long. The curl that asks the forum also gets --max-time 30,
+#     and when it fails or runs out of time, the report says so under
+#     "To do".
 #
 # FILES
 #     PROJECT_FILE    YAML, one per project, shared with the other runbooks
@@ -146,7 +150,8 @@
 #
 # EXIT STATUS
 #     0    The repository is set up (or, with --dry-run, would be)
-#     1    A command failed, or origin points at another repository
+#     1    A command failed or ran past its time limit, or origin points
+#          at another repository
 #     2    Bad usage, no local folder (no --path, and none in github.yml),
 #          a bad site or project file, or, when the repository does not
 #          exist, gh is signed in as an account that github.yml lists with

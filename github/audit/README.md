@@ -59,7 +59,7 @@ Setting a repository up once doesn't keep it set up. Anyone with admin access ca
 
    A "Would change" line is what the new-repository script would change. A "To do" line is a difference that the script leaves to you, such as a collaborator that `github.yml` doesn't list, since the script removes no one. Under a repository's name, after any differences, the audit can also print reminders that are no drift, such as an invitation nobody has accepted yet, or `not checked: no local folder in github.yml`. They appear under `nothing has drifted.` too.
 
-   The audit exits with status 0 when nothing has drifted, 1 when something has or a command fails, and 2 for bad usage or a bad site or project file.
+   The audit exits with status 0 when nothing has drifted, 1 when something has or a command fails or runs past its time limit ([Reference](#reference)), and 2 for bad usage or a bad site or project file.
 
 3. Fix each "Would change" line by running the new-repository script on that project file:
 
@@ -80,6 +80,8 @@ When you add a repository, add its project file to `projects/`, so that the audi
 ## Reference
 
 `ruby github/audit/audit.rb --help` prints the script's manual, with every option and exit status. `--config FILE` reads another site file in place of `github/github.yml` (a relative path is taken from the current folder, and one that starts with `~/` from your home folder), and `--gh COMMAND` runs another command in place of `gh`, one that takes the same arguments. A line that says to run the new-repository script again gives the command with the `--config` and `--gh` you gave, the site file's path made absolute.
+
+The audit runs each `gh` command as an argument array, without a shell, and gives it 600 seconds. `gh` has no option for a time limit, so the audit waits for the command itself, and when the command runs longer, kills it, stops, and exits with 1, saying which command ran past how many seconds. A `gh api --paginate` makes one request for each 100 items, so it takes far less than 600 seconds even for a repository with thousands of tags.
 
 ### What it checks
 

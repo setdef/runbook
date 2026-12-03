@@ -46,7 +46,10 @@
 #       folder in github.yml" under it.
 #
 #     It changes no local folder, asks no forum, and refuses no account.
-#     It reads one page of up to 100 direct collaborators.
+#     It reads one page of up to 100 direct collaborators. It runs every
+#     command without a shell, and gives each 600 seconds: it kills one
+#     that runs longer, stops, and exits with 1, saying which command and
+#     how long.
 #
 #     Without PROJECT_FILE it checks every projects/*.yml.
 #
@@ -72,7 +75,8 @@
 #
 # EXIT STATUS
 #     0    Nothing has drifted
-#     1    Something has drifted, or a command failed
+#     1    Something has drifted, or a command failed or ran past its
+#          time limit
 #     2    Bad usage, or a bad site or project file
 #
 # EXAMPLES

@@ -115,7 +115,7 @@ The examples set up a public repository, `setdef/widget`, with its clone in `~/c
 
    Before each command that changes something, the script prints it on standard error after "About to run", and before it asks the forum about the category, it prints the same line as the dry run. On standard output it prints the report: "Already" for each setting that is right, "Changed" for each change, "Nothing to change." when there is none, and "To do" for each thing it leaves to you.
 
-   It exits with status 0 when the repository is set up. It exits with 1 when a command fails, or when the clone's `origin` points at another repository, which it leaves alone. When step 4, 5, 6, 7, or 8 of [What the script does](#what-the-script-does) fails, the script also prints the place in Settings to do it by hand. It exits with 2, and changes nothing, for bad usage, a bad site or project file, no folder for the clone, or, when the repository doesn't exist yet, `gh` signed in as an account that `github.yml` lists with a role below `admin`.
+   It exits with status 0 when the repository is set up. It exits with 1 when a command fails or runs past its time limit ([What the script does](#what-the-script-does)), or when the clone's `origin` points at another repository, which it leaves alone. When step 4, 5, 6, 7, or 8 of [What the script does](#what-the-script-does) fails, the script also prints the place in Settings to do it by hand. It exits with 2, and changes nothing, for bad usage, a bad site or project file, no folder for the clone, or, when the repository doesn't exist yet, `gh` signed in as an account that `github.yml` lists with a role below `admin`.
 
 5. Make the first commit in `~/code/setdef/widget`, with the repository's license and README, then push `trunk`. `git push` has nothing to push until there is a commit. Before the commit, run `git status` and check that it lists no file that mustn't be public. Private files that a project keeps beside its code belong in `.git/info/exclude`, which Git reads like `.gitignore` but which no commit carries. So does an editor's or IDE's folder that isn't part of the project, such as `.idea/`.
 
@@ -235,6 +235,8 @@ The check ignores letter case, as GitHub does in account names. A run on a repos
 ### What the script does
 
 Each step is one `gh`, `git`, or `curl` command, here in the form to type by hand. The script runs each as an argument array, without a shell, gives each command the standard input of the terminal you ran the script from, and gives `gh api` each setting as a field: `-f key=value` for a string, and `-F key=value` for `true`, `false`, and numbers, which `-F` turns into JSON values ([`gh api`](https://cli.github.com/manual/gh_api)). It sends no body on standard input.
+
+The script gives each command 600 seconds. `gh` has no option for a time limit, so the script waits for the command itself, and when the command runs longer, kills it, stops, and exits with 1, saying which command ran past how many seconds. A `gh api --paginate` makes one request for each 100 items, so it takes far less than 600 seconds even for a repository with thousands of tags. The `curl` command of [step 9](#9-ask-the-forum-about-the-category) has its own limit, `--max-time 30`, which ends the request after 30 seconds.
 
 #### 1. Check who is signed in
 
@@ -475,11 +477,11 @@ SPDX-License-Identifier: MIT-0
 SPDX-SnippetCopyrightText: 2026 setdef
 -->
 ```zsh
-curl -sS -o /dev/null -w '%{http_code}' https://forum.example.com/c/widget/show.json
+curl -sS --max-time 30 -o /dev/null -w '%{http_code}' https://forum.example.com/c/widget/show.json
 ```
 <!-- SPDX-SnippetEnd -->
 
-Before the request, the script prints `About to ask the forum whether the category widget exists` and the address on standard error, in a dry run too. It prints a "To do" line that points to the forum runbook when the forum answers anything but `200`, or when `curl` fails. It sets nothing from the answer.
+Before the request, the script prints `About to ask the forum whether the category widget exists` and the address on standard error, in a dry run too. It prints a "To do" line that points to the forum runbook when the forum answers anything but `200`, or when `curl` fails, which it does when the forum hasn't answered within 30 seconds. It sets nothing from the answer, so a forum that doesn't answer doesn't stop the run.
 
 #### 10. Make the local clone
 

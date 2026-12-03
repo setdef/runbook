@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require "rbconfig"
+require "shellwords"
 
 class RepoSetupCliTest < Minitest::Test
   SLUG = "setdef/widget"
@@ -238,6 +240,21 @@ class RepoSetupCliTest < Minitest::Test
     assert_match(/Changed: turned Discussions off/, @out.string)
   end
 
+  # A stand-in for `gh` that never answers, run by the real runner with a short time limit.
+  def hung_gh
+    File.write(File.join(@home, "hang.rb"), "sleep 30")
+    Shellwords.join([RbConfig.ruby, File.join(@home, "hang.rb")])
+  end
+
+  def test_a_gh_that_never_answers_stops_the_run_and_names_the_command_and_the_limit
+    status = run_cli("--gh", hung_gh, machine: RepoSetup::CommandRunner.new(timeout: 0.5))
+
+    assert_equal 1, status
+    assert_includes @err.string, "api repos/setdef/widget failed: #{RbConfig.ruby} did not finish within 0.5 seconds, " \
+                                 "so the script stopped it"
+    assert_empty @out.string
+  end
+
   def test_there_is_no_discussions_option
     assert_equal 2, run_cli("--discussions", "off")
   end
@@ -249,7 +266,7 @@ class RepoSetupCliTest < Minitest::Test
     run_cli
 
     assert_equal false, repo["has_pull_requests"]
-    assert_includes @machine.commands, ["curl", "-sS", "-o", "/dev/null", "-w", "%{http_code}", "#{FORUM}/c/widget/show.json"]
+    assert_includes @machine.commands, ["curl", "-sS", "--max-time", "30", "-o", "/dev/null", "-w", "%{http_code}", "#{FORUM}/c/widget/show.json"]
   end
 
   def test_without_a_forum_category_pull_requests_stay_as_they_are_and_the_report_says_so

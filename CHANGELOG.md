@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `github/new_repo_setup/new_repo_setup.rb` and `github/audit/audit.rb`: give every `gh` command 600 seconds. A command that runs longer is killed, and the script stops with exit status 1 and says which command ran past how many seconds. Before, a call that hung kept the script waiting forever.
+- `github/new_repo_setup/new_repo_setup.rb`: the `curl` that asks the forum whether the project's category exists ends after 30 seconds, and the report then says under "To do" that it did not check the category. Before, a forum that never answered kept the script waiting forever.
 - `github/new_repo_setup/new_repo_setup.rb`: a dry run for a personal account's repository that doesn't exist yet no longer says it would add the owner as a collaborator when `github.yml` lists them as `admin`. It says the owner is admin, as the real run finds.
 - `github/new_repo_setup/new_repo_setup.rb` and `github/audit/audit.rb`: report an account that GitHub gives no role, an empty `role_name` in its answer for a private repository, as "was none". Before, the line read "(was )".
 - `github/new_repo_setup/new_repo_setup.rb`: for a repository with no branches yet, the "To do" line that says to push `trunk` says that GitHub makes the first branch pushed its default branch, and that the next run checks it. Before, it gave the default branch that GitHub names before the first push, such as `main`, as though it needed fixing.

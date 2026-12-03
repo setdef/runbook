@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require "rbconfig"
+require "shellwords"
 
 class RepoSetupAuditTest < Minitest::Test
   CONFIG = "forum_url: https://forum.example.com\ncollaborators:\n  widget-bot: maintain\n"
@@ -61,6 +63,17 @@ class RepoSetupAuditTest < Minitest::Test
   def configure_folder(name)
     @folders[name] = folder(name)
     write_config
+  end
+
+  def test_a_gh_that_never_answers_stops_the_audit_and_names_the_command_and_the_limit
+    project("widget")
+    File.write(File.join(@home, "hang.rb"), "sleep 30")
+    gh = Shellwords.join([RbConfig.ruby, File.join(@home, "hang.rb")])
+
+    assert_equal 1, run_audit("--gh", gh, machine: RepoSetup::CommandRunner.new(timeout: 0.5))
+
+    assert_includes @err.string, "api repos/setdef/widget failed: #{RbConfig.ruby} did not finish within 0.5 seconds, " \
+                                 "so the script stopped it"
   end
 
   def test_a_project_with_no_local_folder_in_the_site_config_is_not_checked_and_says_so

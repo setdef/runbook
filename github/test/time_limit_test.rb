@@ -37,27 +37,18 @@ class TimeLimitTest < Minitest::Test
     reader.close
   end
 
-  def test_kills_a_process_that_runs_past_the_limit_and_gives_no_status
-    pid, reader = start("sleep 30")
-    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-
-    status = RepoSetup::TimeLimit.new(0.5, drain: 1).wait(pid)
-
-    assert_nil status
-    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 10
-    refute alive?(pid), "the process is still running"
-  ensure
-    reader.close
-  end
-
-  def test_keeps_what_the_process_wrote_before_it_was_killed
+  def test_kills_a_process_that_runs_past_the_limit_and_gives_no_status_but_keeps_what_it_wrote
     pid, reader = start("$stdout.sync = true; puts 'partial'; sleep 30")
     text = +""
     limit = RepoSetup::TimeLimit.new(1, drain: 1)
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
-    limit.wait(pid, [limit.read(reader, text)])
+    status = limit.wait(pid, [limit.read(reader, text)])
 
+    assert_nil status
     assert_equal "partial\n", text
+    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 10
+    refute alive?(pid), "the process is still running"
   ensure
     reader.close
   end
