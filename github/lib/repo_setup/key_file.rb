@@ -26,14 +26,18 @@ module RepoSetup
         @written = false
       end
 
-      # Writes `pem` to the file and keeps it. Raises NotWritten, without the
-      # key in its message, when another program has put another file or a
-      # link at the path since `reserve` created it, or the system can't store the key.
+      # Writes `pem` to the file, makes it durable, and keeps it. Raises
+      # NotWritten, without the key in its message, when another program has
+      # put another file or a link at the path since `reserve` created it, or
+      # while the key was written, or the system can't store the key.
       def write(pem)
         not_written("another program replaced the file") unless ours?
 
         @file.write(pem)
         @file.flush
+        @file.fsync
+        not_written("another program replaced the file") unless ours?
+
         @written = true
         @file.close
       rescue SystemCallError => error
