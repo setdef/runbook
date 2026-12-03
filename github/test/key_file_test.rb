@@ -124,7 +124,7 @@ class KeyFileTest < Minitest::Test
     nothing = File.join(@dir, "nothing")
     File.symlink(nothing, @path)
 
-    assert_raises(RepoSetup::UsageError, RepoSetup::KeyFile::NotWritten) do
+    assert_raises(RepoSetup::UsageError, RepoSetup::KeyNotSaved) do
       key_file_that_misses_what_is_in_the_way.reserve { |reserved| reserved.write(PEM) }
     end
 
@@ -138,7 +138,7 @@ class KeyFileTest < Minitest::Test
     File.symlink(made, @path)
     reserved = RepoSetup::KeyFile::Reserved.new(@path, file)
 
-    error = assert_raises(RepoSetup::KeyFile::NotWritten) { reserved.write(PEM) }
+    error = assert_raises(RepoSetup::KeyNotSaved) { reserved.write(PEM) }
     reserved.release
 
     assert_includes error.message, "another program replaced the file"
@@ -170,7 +170,7 @@ class KeyFileTest < Minitest::Test
     made = File.open(File.join(@dir, "made.pem"), File::WRONLY | File::CREAT | File::EXCL)
     reserved = RepoSetup::KeyFile::Reserved.new(@path, made)
 
-    error = assert_raises(RepoSetup::KeyFile::NotWritten) { reserved.write(PEM) }
+    error = assert_raises(RepoSetup::KeyNotSaved) { reserved.write(PEM) }
     reserved.release
 
     refute_includes error.message, "MIIE"
@@ -228,7 +228,7 @@ class KeyFileTest < Minitest::Test
     handle = handle_at_the_path(path_after_write: other)
     reserved = RepoSetup::KeyFile::Reserved.new(@path, handle)
 
-    error = assert_raises(RepoSetup::KeyFile::NotWritten) { reserved.write(PEM) }
+    error = assert_raises(RepoSetup::KeyNotSaved) { reserved.write(PEM) }
     reserved.release
 
     assert_includes error.message, "could not write the private key to #{@path}: another program replaced the file"
@@ -242,7 +242,7 @@ class KeyFileTest < Minitest::Test
     file.define_singleton_method(:write) { |*| raise Errno::ENOSPC, path }
     reserved = RepoSetup::KeyFile::Reserved.new(@path, file)
 
-    error = assert_raises(RepoSetup::KeyFile::NotWritten) { reserved.write(PEM) }
+    error = assert_raises(RepoSetup::KeyNotSaved) { reserved.write(PEM) }
     reserved.release
 
     refute_includes error.message, "MIIE"
@@ -262,7 +262,7 @@ class KeyFileTest < Minitest::Test
     end
     reserved = RepoSetup::KeyFile::Reserved.new(@path, file)
 
-    error = assert_raises(RepoSetup::KeyFile::NotWritten) { reserved.write(PEM) }
+    error = assert_raises(RepoSetup::KeyNotSaved) { reserved.write(PEM) }
     reserved.release
 
     assert_includes error.message, "No space left on device"

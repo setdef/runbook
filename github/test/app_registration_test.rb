@@ -10,15 +10,15 @@ class AppRegistrationTest < Minitest::Test
   class FullDisk
     def to_s = "KEY"
     def reserve = yield(self)
-    def write(_pem) = raise(RepoSetup::KeyFile::NotWritten, "could not write the private key to KEY: No space left on device")
+    def save(_app) = raise(RepoSetup::KeyNotSaved, "could not write the private key to KEY: No space left on device")
   end
 
   def registration(key_file)
     RepoSetup::AppRegistration.new(
-      manifest: RepoSetup::AppManifest.new(org: "setdef"), key_file: key_file,
+      manifest: RepoSetup::AppManifest.new(org: "setdef"), key_store: key_file,
       terminal: RepoSetup::Terminal.new(input: StringIO.new("\nhttps://github.com/x?code=CODE&state=STATE\n"), output: @err),
       opener: ->(_target) {}, conversion: ->(_code) { APP }, report: RepoSetup::Report.new(dry_run: false),
-      out: @out, new_state: -> { "STATE" }, tmpdir: @tmp, windows: false
+      out: @out, new_state: -> { "STATE" }, tmpdir: @tmp
     )
   end
 

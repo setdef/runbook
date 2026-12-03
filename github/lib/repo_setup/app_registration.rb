@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "command_failed"
-require_relative "key_file"
+require_relative "key_not_saved"
 require_relative "manifest_conversion"
 require_relative "opener"
 require_relative "redirect_address"
@@ -27,14 +27,14 @@ module RepoSetup
     # What the script says when the person types a blank line at the address prompt.
     NOTHING_TYPED = "Nothing typed. Paste the address, or end the input to stop (Ctrl-D, or Ctrl-Z then Enter on Windows)."
 
-    # `manifest` is an AppManifest, `key_file` a KeyFile, `terminal` a
-    # Terminal, `opener` an Opener, `conversion` a ManifestConversion, and
-    # `report` a Report, on which the run lists what it did. `new_state`
-    # makes the unguessable state; `tmpdir` is where the page's folder goes;
-    # `windows` says whether the key file's mode means nothing.
-    def initialize(manifest:, key_file:, terminal:, opener:, conversion:, report:, out:, new_state:, tmpdir:, windows:)
+    # `manifest` is an AppManifest; `key_store` is where the key goes, a
+    # KeyFile; `terminal` a Terminal, `opener` an Opener, `conversion` a
+    # ManifestConversion, and `report` a Report, on which the run lists what
+    # it did. `new_state` makes the unguessable state; `tmpdir` is where the
+    # page's folder goes.
+    def initialize(manifest:, key_store:, terminal:, opener:, conversion:, report:, out:, new_state:, tmpdir:)
       @manifest = manifest
-      @key_file = key_file
+      @key_store = key_store
       @terminal = terminal
       @opener = opener
       @conversion = conversion
@@ -42,21 +42,20 @@ module RepoSetup
       @out = out
       @new_state = new_state
       @tmpdir = tmpdir
-      @windows = windows
     end
 
-    # Creates the key file first, so that a folder the script can't write to
-    # stops it before anything is opened or registered, and removes it again
-    # when the run ends with no key written.
+    # Reserves the key's place first, so that a place the key can't go stops
+    # the script before anything is opened or registered, and gives it up
+    # again when the run ends with no key saved.
     def call
-      app = @key_file.reserve { |reserved| register(reserved) }
+      app = @key_store.reserve { |reserved| register(reserved) }
       report(app.install_url, "#{@manifest.name} in #{@manifest.org}: ID #{app.id}, slug #{app.slug}, #{app.html_url}")
       offer_installation(app.install_url)
     end
 
     # Prints the manifest and each step, and does none of them.
     def preview
-      @key_file.check
+      @key_store.check
       @out.puts "Would write a page that posts this manifest to #{@manifest.form_action('STATE')}:", @manifest.pretty_json
       @out.puts "Would run: #{[*@opener.command, 'PAGE'].join(' ')}",
                 "Would run: POST #{format(ManifestConversion::URL, 'CODE')}",
@@ -121,22 +120,17 @@ module RepoSetup
     end
 
     def save_key(reserved, app)
-      reserved.write(app.pem)
-    rescue KeyFile::NotWritten => error
+      reserved.save(app)
+    rescue KeyNotSaved => error
       raise CommandFailed, "#{error.message}. GitHub registered the App #{app.name}, ID #{app.id}, slug #{app.slug}, " \
                            "and keeps no copy of its private key: generate a new one #{NEW_KEY_STEPS}"
     end
 
     def report(install_url, app_text)
       @report.changed("registered the GitHub App #{app_text}")
-      @report.changed("wrote its private key to #{@key_file}")
+      @report.changed(@key_store.saved)
       @report.todo("install the App on the repositories that use it, and on no others: #{install_url}")
-      @report.todo("keep #{@key_file} until each repository that uses the App has the key, and out of every " \
-                   "repository and cloud folder: GitHub keeps no copy of the private key")
-      if @windows
-        @report.todo("this script can't make #{@key_file} readable by you alone on Windows, so it has its " \
-                     "folder's permissions: keep it in a folder under your user folder")
-      end
+      @key_store.keeping.each { |line| @report.todo(line) }
       @out.puts @report
     end
 

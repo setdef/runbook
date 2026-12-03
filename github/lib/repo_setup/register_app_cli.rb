@@ -37,7 +37,8 @@ module RepoSetup
       @out = out
       @err = err
       @terminal = Terminal.new(input: input, output: err)
-      @ports = { opener: opener, new_state: new_state, tmpdir: tmpdir, windows: windows }
+      @ports = { opener: opener, new_state: new_state, tmpdir: tmpdir }
+      @windows = windows
       @http = http
     end
 
@@ -83,7 +84,8 @@ module RepoSetup
 
     def registration(options)
       manifest = options[:name] ? AppManifest.new(org: options[:org], name: options[:name]) : AppManifest.new(org: options[:org])
-      AppRegistration.new(manifest: manifest, key_file: KeyFile.new(options[:key_file], err: @err), terminal: @terminal,
+      key_store = KeyFile.new(options[:key_file], err: @err, windows: @windows)
+      AppRegistration.new(manifest: manifest, key_store: key_store, terminal: @terminal,
                           conversion: ManifestConversion.new(http: @http, log: @err),
                           report: Report.new(dry_run: options[:dry_run]), out: @out, **@ports)
     end

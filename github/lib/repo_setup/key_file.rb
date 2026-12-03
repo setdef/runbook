@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative "key_not_saved"
 require_relative "usage_error"
 
 module RepoSetup
@@ -7,9 +8,6 @@ module RepoSetup
   # yet: the script never overwrites a file, since the one in the way may be
   # another App's only copy of its key.
   class KeyFile
-    # The key could not be written. The message names the file, never the key.
-    class NotWritten < StandardError; end
-
     # Owner-only on systems that keep Unix file modes. On Windows, Ruby
     # sets no permissions, and the file takes those of its folder.
     MODE = 0o600
@@ -28,8 +26,11 @@ module RepoSetup
         @written = false
       end
 
+      # Writes the private key of `app`, a RegisteredApp, as `write` does.
+      def save(app) = write(app.pem)
+
       # Writes `pem` to the file, makes it durable, and keeps it. Raises
-      # NotWritten, without the key in its message, when another program has
+      # KeyNotSaved, without the key in its message, when another program has
       # put another file or a link at the path since `reserve` created it, or
       # while the key was written, or the system can't store the key.
       def write(pem)
@@ -83,7 +84,7 @@ module RepoSetup
       end
 
       def not_written(reason)
-        raise NotWritten, "could not write the private key to #{@path}: #{reason}"
+        raise KeyNotSaved, "could not write the private key to #{@path}: #{reason}"
       end
     end
 
@@ -94,13 +95,26 @@ module RepoSetup
 
     # `err` is where the script says what it couldn't do while it ends the
     # run; `delete` removes a file, and raises SystemCallError when it can't.
-    def initialize(path, err:, delete: File.method(:delete))
+    # `windows` says whether the file's mode means nothing, as on Windows.
+    def initialize(path, err:, delete: File.method(:delete), windows: false)
       @path = path
       @err = err
       @delete = delete
+      @windows = windows
     end
 
     def to_s = @path
+
+    # What a run that saved the key did, for the report.
+    def saved = "wrote its private key to #{@path}"
+
+    # What the person has to do to keep the key, for the report's "To do" lines.
+    def keeping
+      ["keep #{@path} until each repository that uses the App has the key, and out of every repository and cloud " \
+       "folder: GitHub keeps no copy of the private key",
+       ("this script can't make #{@path} readable by you alone on Windows, so it has its folder's permissions: " \
+        "keep it in a folder under your user folder" if @windows)].compact
+    end
 
     # Raises UsageError when the file exists (a link counts, even to nothing) or its folder doesn't, so that
     # the script stops before anything is registered. Creates nothing. When the file exists and
