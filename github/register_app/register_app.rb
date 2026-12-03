@@ -15,7 +15,10 @@
 #     Contents and to Workflows, and has no webhook.
 #
 #     1. Checks the options and the key file: FILE must not exist, and its
-#        folder must. The script never overwrites a file.
+#        folder must. The script never overwrites a file. A real run then
+#        creates FILE, empty, so that a folder it can't write to stops the
+#        script before it opens or registers anything. It removes that
+#        empty file when the run stops before the key is written.
 #     2. Writes a page, in a new folder of the system's temporary folder,
 #        whose form posts the App's manifest to
 #        https://github.com/organizations/ORG/settings/apps/new with an
@@ -31,8 +34,8 @@
 #        POST https://api.github.com/app-manifests/CODE/conversions, with
 #        a time limit of 30 seconds each to connect, send, and read, and
 #        no credential: the code is the credential.
-#     5. Writes the private key to FILE, creating it only if it doesn't
-#        exist, readable by you alone except on Windows.
+#     5. Writes the private key to FILE, which step 1 created, readable
+#        by you alone except on Windows.
 #     6. Prints the report on standard output: the App's name, ID, slug,
 #        and page, and a "To do" line for installing it, with the address
 #        of the page where you pick its repositories. It then offers to
@@ -65,9 +68,9 @@
 #          an address, the message says GitHub may already have created the
 #          App, which has no saved key, and gives the steps to generate a
 #          new key.
-#     2    Bad usage: no --key-file, a key file that exists or whose
-#          folder doesn't, or an organization or App name GitHub would
-#          refuse
+#     2    Bad usage: no --key-file, a key file that exists, whose folder
+#          doesn't, or that can't be created, or an organization or App
+#          name GitHub would refuse
 #
 # EXAMPLES
 #     ruby github/register_app/register_app.rb --dry-run --key-file ~/keys/cutter.pem

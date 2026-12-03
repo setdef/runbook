@@ -45,17 +45,18 @@ module RepoSetup
       @windows = windows
     end
 
+    # Creates the key file first, so that a folder the script can't write to
+    # stops it before anything is opened or registered, and removes it again
+    # when the run ends with no key written.
     def call
-      state = @new_state.call
-      code = RegistrationPage.new(@manifest, state).write(tmpdir: @tmpdir) { |page| code_from_browser(page, state) }
-      app = exchange(code)
-      save_key(app)
+      app = @key_file.reserve { |reserved| register(reserved) }
       report(app.install_url, "#{@manifest.name} in #{@manifest.org}: ID #{app.id}, slug #{app.slug}, #{app.html_url}")
       offer_installation(app.install_url)
     end
 
     # Prints the manifest and each step, and does none of them.
     def preview
+      @key_file.check
       @out.puts "Would write a page that posts this manifest to #{@manifest.form_action('STATE')}:", @manifest.pretty_json
       @out.puts "Would run: #{[*@opener.command, 'PAGE'].join(' ')}",
                 "Would run: POST #{format(ManifestConversion::URL, 'CODE')}",
@@ -64,6 +65,14 @@ module RepoSetup
     end
 
     private
+
+    def register(reserved)
+      state = @new_state.call
+      code = RegistrationPage.new(@manifest, state).write(tmpdir: @tmpdir) { |page| code_from_browser(page, state) }
+      app = exchange(code)
+      save_key(reserved, app)
+      app
+    end
 
     def code_from_browser(page, state)
       explain(page)
@@ -111,8 +120,8 @@ module RepoSetup
                            "and the script has no key for it. If it did, generate one #{KEY_PAIRS}"
     end
 
-    def save_key(app)
-      @key_file.write(app.pem)
+    def save_key(reserved, app)
+      reserved.write(app.pem)
     rescue KeyFile::NotWritten => error
       raise CommandFailed, "#{error.message}. GitHub registered the App #{app.name}, ID #{app.id}, slug #{app.slug}, " \
                            "and keeps no copy of its private key: generate a new one #{KEY_PAIRS}"

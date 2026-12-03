@@ -14,6 +14,42 @@ module RepoSetup
     # sets no permissions, and the file takes those of its folder.
     MODE = 0o600
 
+    # How the file is created: only if it doesn't exist, and never through a link.
+    FLAGS = File::WRONLY | File::CREAT | File::EXCL | File::BINARY
+
+    # The file `reserve` created, held open until it holds the key or is released.
+    class Reserved
+      def initialize(path, file)
+        @path = path
+        @file = file
+        @written = false
+      end
+
+      # Writes `pem` to the file and keeps it. Raises NotWritten, without the
+      # key in its message, when another program has put another file at the
+      # path since `reserve` created it, or the system can't store the key.
+      def write(pem)
+        raise Errno::ESTALE, "another program replaced the file" unless File.identical?(@path, @file)
+
+        @file.write(pem)
+        @file.flush
+        @written = true
+        @file.close
+      rescue SystemCallError => error
+        raise NotWritten, "could not write the private key to #{@path}: #{error.message}"
+      end
+
+      # Closes the file, and removes it unless it holds the key. Removes only
+      # the file `reserve` created: not one that another program has put at the path since.
+      def release
+        return if @written
+
+        ours = File.identical?(@path, @file)
+        @file.close
+        File.delete(@path) if ours
+      end
+    end
+
     def initialize(path)
       @path = path
     end
@@ -21,7 +57,7 @@ module RepoSetup
     def to_s = @path
 
     # Raises UsageError when the file exists (a link counts, even to nothing) or its folder doesn't, so that
-    # the script stops before anything is registered.
+    # the script stops before anything is registered. Creates nothing.
     def check
       raise UsageError, "#{@path} exists: give a file that doesn't, so no key is overwritten" if File.exist?(@path) || File.symlink?(@path)
 
@@ -29,11 +65,25 @@ module RepoSetup
       raise UsageError, "#{folder} is not a folder: make it first" unless File.directory?(folder)
     end
 
-    # Creates the file, only if it doesn't exist, and writes `pem` to it.
-    def write(pem)
-      File.open(@path, File::WRONLY | File::CREAT | File::EXCL | File::BINARY, MODE) { |file| file.write(pem) }
+    # Creates the file, empty, so that a folder the script can't write to
+    # stops it before anything is registered, and yields a Reserved to write
+    # the key to. Returns what the block returns. When the block ends with no
+    # key written, or raises, removes the empty file. Raises UsageError, as
+    # `check` does, and also when the system can't create the file.
+    def reserve
+      check
+      reserved = Reserved.new(@path, create)
+      yield reserved
+    ensure
+      reserved&.release
+    end
+
+    private
+
+    def create
+      File.open(@path, FLAGS, MODE)
     rescue SystemCallError => error
-      raise NotWritten, "could not write the private key to #{@path}: #{error.message}"
+      raise UsageError, "could not create #{@path}: #{error.message}: give a file in a folder you can write to"
     end
   end
 end

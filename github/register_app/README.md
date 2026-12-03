@@ -25,7 +25,7 @@ The examples register the App in `setdef` and save its key to `~/keys/cutter-for
    ```
    <!-- SPDX-SnippetEnd -->
 
-   The script writes the key only to a file that doesn't exist yet, in a folder that does. It never overwrites a file, because the file in the way may hold another App's only copy of its key.
+   The script writes the key only to a file that doesn't exist yet, in a folder that does. It never overwrites a file, because the file in the way may hold another App's only copy of its key. A real run creates that file, empty, before it opens your browser.
 
 2. Run the script with `--dry-run` to see the App's settings and each step. A dry run checks the options and the key file, and contacts no one, opens nothing, and writes nothing:
 
@@ -71,15 +71,15 @@ The examples register the App in `setdef` and save its key to `~/keys/cutter-for
    ```
    <!-- SPDX-SnippetEnd -->
 
-   The script prints the path of a page it wrote on your computer, and says "Press Enter to open your browser." Press Enter. If your browser doesn't open the page, open the path it printed.
+   The script creates the empty key file, so a folder it can't write to stops it now, before anything is registered. It then prints the path of a page it wrote on your computer, and says "Press Enter to open your browser." Press Enter. If your browser doesn't open the page, open the path it printed.
 
 4. On the page, click **Register on GitHub**. GitHub shows the App's name, which you can still change. Click **Create GitHub App**.
 
-5. Copy the address from your browser's address bar, and paste it at the script's prompt. The script checks that the address is on `https://github.com` and comes from this run, and asks again when it doesn't, or when you press Enter with nothing typed. To stop instead, end the input (Ctrl-D, or Ctrl-Z then Enter on Windows). The script then asks GitHub for the App's ID and private key, writes the key to the file, and prints a report with the App's ID, slug, and page.
+5. Copy the address from your browser's address bar, and paste it at the script's prompt. The script checks that the address is on `https://github.com` and comes from this run, and asks again when it doesn't, or when you press Enter with nothing typed. To stop instead, end the input (Ctrl-D, or Ctrl-Z then Enter on Windows). The script then asks GitHub for the App's ID and private key, writes the key to the file it created, and prints a report with the App's ID, slug, and page.
 
 6. The script says "Press Enter to open the installation page, where you pick the repositories." Press Enter, choose **Only select repositories**, pick the repositories that use Cutter, and click **Install** ([Installing your own GitHub App](https://docs.github.com/en/apps/using-github-apps/installing-your-own-github-app)). [Why only the repositories that use it](#why-only-the-repositories-that-use-it) says why. To leave it for later, end the input instead (Ctrl-D, or Ctrl-Z then Enter on Windows): the report holds the page's address.
 
-The script exits with status 0 when the App is registered and its key saved. It exits with 1 when you stop before the browser opens or end the input before you give an address, when GitHub refuses the code or gives no answer, or when the key can't be written. When it stops after you paste an address, the script says that GitHub may already have created the App, and gives the steps to generate a new key. It exits with 2, before it writes or opens anything, for bad usage: no `--key-file`, a key file that exists or whose folder doesn't, or an organization or App name that GitHub would refuse.
+The script exits with status 0 when the App is registered and its key saved. It exits with 1 when you stop before the browser opens or end the input before you give an address, when GitHub refuses the code or gives no answer, or when the key can't be written. When it stops after you paste an address, the script says that GitHub may already have created the App, and gives the steps to generate a new key. It exits with 2, before it writes or opens anything, for bad usage: no `--key-file`, a key file that exists, that is in a folder that doesn't, or that the script can't create, or an organization or App name that GitHub would refuse.
 
 ## Afterward
 
@@ -134,9 +134,11 @@ Ruby on Windows doesn't apply a file's mode, so the script can't make the key fi
 
 ### What the script does
 
-#### 1. Check the options and the key file
+#### 1. Check the options and reserve the key file
 
-The script stops with exit status 2 when `--key-file` is missing, when the key file exists, when its folder doesn't, or when GitHub would refuse the organization or the App's name. It checks this in a dry run too.
+The script stops with exit status 2 when `--key-file` is missing, when the key file exists, when its folder doesn't, or when GitHub would refuse the organization or the App's name. It checks this in a dry run too, and a dry run creates nothing.
+
+A real run then creates the key file, empty, only if it doesn't exist, and not through a link. The file is readable and writable by you alone (mode 600) on macOS and Linux. When the script can't create it, for example because you can't write to its folder, it stops with exit status 2 before it opens or registers anything. The script keeps the file for the rest of the run. When the run stops before a key is written, because you decline to open the browser, end the input, press Ctrl-C, or GitHub refuses the code or gives no answer, the script removes the empty file it created, and no other file.
 
 #### 2. Write the page and open it
 
@@ -182,7 +184,7 @@ This is the REST call "Create a GitHub App from a manifest" ([REST API endpoints
 
 #### 5. Write the key
 
-The script creates the key file only if it doesn't exist, readable and writable by you alone (mode 600) on macOS and Linux, and writes the key to it. When another program made the file during the run, the script leaves that file alone, stops with exit status 1, and names the App, so you can generate a new key.
+The script writes the key to the file it created in step 1, and keeps it. When another program has replaced that file during the run, the script leaves the other file alone, stops with exit status 1, and names the App, so you can generate a new key.
 
 #### 6. Report, and offer the installation page
 

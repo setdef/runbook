@@ -53,8 +53,8 @@ class RegisterAppCliTest < Minitest::Test
   end
 
   # `typed` is what the person types, a line each: Enter, the address, Enter.
-  def run_cli(*argv, typed: ["", ADDRESS, ""], windows: false, opener: @opener, http: @http)
-    input = StringIO.new(typed.map { |line| "#{line}\n" }.join)
+  def run_cli(*argv, typed: ["", ADDRESS, ""], windows: false, opener: @opener, http: @http,
+              input: StringIO.new(typed.map { |line| "#{line}\n" }.join))
     RepoSetup::RegisterAppCli.new(argv, help: "HELP TEXT\n", home: @home, cwd: @home, out: @out, err: @err, input: input,
                                         opener: opener, http: http, new_state: -> { STATE }, tmpdir: @tmp,
                                         windows: windows).run
@@ -203,20 +203,58 @@ class RegisterAppCliTest < Minitest::Test
     refute_includes @err.string, "may already have created"
   end
 
-  def test_a_key_file_that_appears_during_the_run_is_left_alone_and_the_app_is_named
-    opener = FakeOpener.new
+  def test_creates_the_key_file_before_the_browser_opens_and_keeps_it_with_the_key_in_it
+    seen = []
     key = @key
-    opener.define_singleton_method(:call) do |target|
-      File.write(key, "mine") if target.end_with?(".html")
+    @opener.define_singleton_method(:call) do |target|
+      seen << [File.file?(key), File.size(key)] if target.end_with?(".html")
       super(target)
     end
 
-    assert_equal 1, run_cli("--key-file", @key, opener: opener)
+    run_cli("--key-file", @key)
 
-    assert_equal "mine", File.read(@key)
-    assert_includes @err.string, "123456"
-    assert_includes @err.string, "generate a new one on GitHub: #{NEW_KEY_STEPS}"
-    refute_includes all_output, "MIIE"
+    assert_equal [[true, 0]], seen
+    assert_equal PEM, File.binread(@key)
+  end
+
+  def test_removes_the_empty_key_file_when_the_run_stops_before_a_key_is_written
+    stops = {
+      "no Enter" => { typed: [] },
+      "no address" => { typed: [""] },
+      "a failed exchange" => { http: FakeHttp.answering(404, JSON.generate("message" => "Not Found")) }
+    }
+    stops.each do |stop, options|
+      assert_equal 1, run_cli("--key-file", @key, **options), stop
+      refute File.exist?(@key), stop
+    end
+  end
+
+  def test_ctrl_c_removes_the_empty_key_file_and_the_page
+    input = StringIO.new("\n")
+    input.define_singleton_method(:gets) { |*args| super(*args) || raise(Interrupt) }
+
+    assert_raises(Interrupt) { run_cli("--key-file", @key, input: input) }
+
+    refute File.exist?(@key)
+    assert_empty Dir.children(@tmp)
+  end
+
+  def test_removes_only_the_file_it_made
+    other = File.join(@home, "other.pem")
+    File.write(other, "someone else's key")
+
+    run_cli("--key-file", @key, typed: [])
+
+    assert_equal "someone else's key", File.read(other)
+  end
+
+  def test_a_key_file_that_cannot_be_created_exits_with_2_before_opening_or_registering_anything
+    assert_equal 2, run_cli("--key-file", File.join(@home, "k" * 300))
+
+    assert_includes @err.string, "could not create"
+    assert_empty @opener.targets
+    assert_empty @http.requests
+    assert_empty Dir.children(@tmp)
   end
 
   def test_refuses_a_key_file_that_exists_before_opening_anything
