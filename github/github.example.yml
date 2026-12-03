@@ -27,8 +27,8 @@ local_folders:
 local_root: ~/code
 
 # Where register_app.rb saves the private key of the GitHub App it
-# registers. The other scripts ignore it, and register_app.rb stops with exit
-# status 2 without it. GitHub keeps no copy of the key. Give exactly one of
+# registers. The other scripts use nothing in it, but each script stops with
+# exit status 2 when it is malformed, and register_app.rb stops without it. GitHub keeps no copy of the key. Give exactly one of
 # these. An environment variable is not a place for the key, since every
 # child process inherits it.
 app_key:

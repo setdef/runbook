@@ -155,6 +155,7 @@ The site file, `github/github.yml`:
 | `forum_url` | no | The forum's address, with no path. Without it, the script doesn't ask the forum about a project's category, and says so under "To do". |
 | `local_folders` | no | A mapping of repository, `ORG/NAME`, to the folder of its clone on this computer. The script ignores the letter case of `ORG/NAME`. |
 | `local_root` | no | A folder that holds `ORG/NAME` for each repository that `local_folders` leaves out. |
+| `app_key` | no | Where `register_app.rb` saves a GitHub App's private key ([Registering the GitHub App for CI](../register_app/README.md#app_key-in-the-site-file)). This script and the audit use nothing in it, but they stop with exit status 2 when it is malformed. |
 
 A folder starts with `/` or `~/`. `github.yml` is the only file in this repository that holds a folder, since the layout differs from one computer to the next. When `local_folders` doesn't list the repository, there's no `local_root`, and there's no `--path`, the script exits with 2 before it changes anything. A relative path given to `--path` or `--config` is taken from the current folder, and one that starts with `~/` from your home folder.
 
