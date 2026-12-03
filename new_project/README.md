@@ -49,7 +49,8 @@ This order needs the least rework. The repository comes first, because its clone
 
 ## Afterward
 
-Run [Checking repositories for drift](../github/audit/README.md) from time to time. Its script checks every project file in `projects/`, this one included.
+- When the project uses setdef/Cutter, add its repository to the installation of the GitHub App that Cutter uses, as the end of [Why only the repositories that use it](../github/register_app/README.md#why-only-the-repositories-that-use-it) says. When you registered the App, you picked from the repositories that existed then.
+- Run [Checking repositories for drift](../github/audit/README.md) from time to time. Its script checks every project file in `projects/`, this one included.
 
 ## Reference
 
