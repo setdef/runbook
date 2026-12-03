@@ -265,6 +265,33 @@ class KeyFileTest < Minitest::Test
     assert_equal "mine", File.read(@path)
   end
 
+  # A run killed with SIGKILL can't remove the empty file it reserved.
+  def test_check_says_an_empty_file_may_be_left_over_from_a_run_that_was_stopped
+    File.write(@path, "")
+
+    error = assert_raises(RepoSetup::UsageError) { key_file.check }
+
+    assert_includes error.message, "#{@path} exists: give a file that doesn't, so no key is overwritten"
+    assert_includes error.message, "may be left over from an earlier run that was stopped: delete it if it holds nothing"
+    assert File.exist?(@path)
+  end
+
+  def test_check_says_nothing_of_an_earlier_run_when_the_file_holds_something
+    File.write(@path, "mine")
+
+    error = assert_raises(RepoSetup::UsageError) { key_file.check }
+
+    refute_includes error.message, "earlier run"
+  end
+
+  def test_check_says_nothing_of_an_earlier_run_when_a_folder_is_in_the_way
+    Dir.mkdir(@path)
+
+    error = assert_raises(RepoSetup::UsageError) { key_file.check }
+
+    refute_includes error.message, "earlier run"
+  end
+
   # A link to nothing isn't a file that exists, yet creating the key file
   # through it fails.
   def test_check_refuses_a_link_to_nothing_and_leaves_it_alone

@@ -93,9 +93,10 @@ module RepoSetup
     def to_s = @path
 
     # Raises UsageError when the file exists (a link counts, even to nothing) or its folder doesn't, so that
-    # the script stops before anything is registered. Creates nothing.
+    # the script stops before anything is registered. Creates nothing. When the file exists and
+    # is empty, the message says that an earlier run that was stopped may have left it.
     def check
-      raise UsageError, "#{@path} exists: give a file that doesn't, so no key is overwritten" if File.exist?(@path) || File.symlink?(@path)
+      raise UsageError, in_the_way if File.exist?(@path) || File.symlink?(@path)
 
       folder = File.dirname(@path)
       raise UsageError, "#{folder} is not a folder: make it first" unless File.directory?(folder)
@@ -115,6 +116,15 @@ module RepoSetup
     end
 
     private
+
+    # An empty file may be the one an earlier run reserved and never got to
+    # remove, since a run ended by SIGKILL can't clean up after itself.
+    def in_the_way
+      message = "#{@path} exists: give a file that doesn't, so no key is overwritten"
+      return message unless File.file?(@path) && File.zero?(@path)
+
+      "#{message}. It is empty, so it may be left over from an earlier run that was stopped: delete it if it holds nothing"
+    end
 
     def create
       File.open(@path, FLAGS, MODE)

@@ -267,6 +267,17 @@ class RegisterAppCliTest < Minitest::Test
     assert_equal "mine", File.read(@key)
   end
 
+  def test_an_empty_key_file_exits_with_2_and_says_an_earlier_run_that_was_stopped_may_have_left_it
+    File.write(@key, "")
+
+    assert_equal 2, run_cli("--key-file", @key)
+
+    assert_includes @err.string, "may be left over from an earlier run that was stopped: delete it if it holds nothing"
+    assert_empty @opener.targets
+    assert_empty @http.requests
+    assert File.exist?(@key)
+  end
+
   def test_needs_a_key_file
     assert_equal 2, run_cli
 
