@@ -12,6 +12,10 @@ class RegisterAppCliTest < Minitest::Test
                          "client_secret" => "CLIENT-SECRET", "webhook_secret" => "WEBHOOK-SECRET")
   INSTALL = "https://github.com/apps/cutter-for-setdef/installations/new"
   ADDRESS = "https://github.com/organizations/setdef/settings/apps?code=#{CODE}&state=#{STATE}"
+  # The steps of GitHub's "Managing private keys for GitHub Apps", under "Generating private keys".
+  NEW_KEY_STEPS = "in the upper-right corner of any page, click your profile picture, then Your organizations, then Settings to the " \
+                  "right of the organization; in the left sidebar, click Developer settings, then GitHub Apps; next to the App, " \
+                  "click Edit; in the left sidebar, click Credentials, then Key pairs; click New key."
 
   # Stands in for RepoSetup::Opener: keeps each target, and the page's text
   # while the page exists.
@@ -124,7 +128,7 @@ class RegisterAppCliTest < Minitest::Test
     assert_equal 1, run_cli("--key-file", @key, typed: [""])
 
     assert_empty @http.requests
-    assert_includes @err.string, "Developer settings"
+    assert_includes @err.string, "generate one on GitHub: #{NEW_KEY_STEPS}"
     assert_empty Dir.children(@tmp)
   end
 
@@ -189,7 +193,7 @@ class RegisterAppCliTest < Minitest::Test
 
     assert_equal "mine", File.read(@key)
     assert_includes @err.string, "123456"
-    assert_includes @err.string, "Key pairs"
+    assert_includes @err.string, "generate a new one on GitHub: #{NEW_KEY_STEPS}"
     refute_includes all_output, "MIIE"
   end
 

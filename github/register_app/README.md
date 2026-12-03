@@ -85,7 +85,14 @@ The script exits with status 0 when the App is registered and its key saved. It 
 
 Keep the key file until each repository that uses the App has the key, and keep it out of every repository and every cloud folder. GitHub stores only the public part of the key ([Managing private keys for GitHub Apps](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/managing-private-keys-for-github-apps)), so this file is the only copy. [setdef/runbook#3](https://github.com/setdef/runbook/issues/3) tracks the step that gives each repository the key.
 
-If the key is lost, or the script stopped after GitHub created the App, generate a new key: in the organization's Settings, click Developer settings, then GitHub Apps, then Edit beside the App, then Key pairs, then New key. The script prints the same path when it stops after GitHub created the App.
+If the key is lost, or the script stopped after GitHub created the App, generate a new key. The script's message gives these steps from GitHub's [Managing private keys for GitHub Apps](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/managing-private-keys-for-github-apps):
+
+1. In the upper-right corner of any page on GitHub, click your profile picture.
+2. Click **Your organizations**, then, to the right of the organization, click **Settings**.
+3. In the left sidebar, click **Developer settings**, then **GitHub Apps**.
+4. Next to the App, click **Edit**.
+5. In the left sidebar, click **Credentials**, then **Key pairs**.
+6. Click **New key**. GitHub downloads the private key to your computer as a PEM file. GitHub keeps no copy of it, so keep that file as you keep the key file.
 
 ## Reference
 

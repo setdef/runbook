@@ -16,9 +16,13 @@ module RepoSetup
   # to the key file, prints the report, and offers to open the page where the
   # person installs the App.
   class AppRegistration
-    # Where GitHub's "Managing private keys for GitHub Apps" has a person
-    # generate a new key for an organization's App.
-    KEY_PAIRS = "in the organization's Settings: Developer settings, GitHub Apps, Edit beside the App, Key pairs, New key."
+    # What the person does on GitHub to generate a new private key for an
+    # organization's App: the steps of GitHub's "Managing private keys for
+    # GitHub Apps", under "Generating private keys". Follows "generate a new
+    # key" in a sentence.
+    KEY_PAIRS = "on GitHub: in the upper-right corner of any page, click your profile picture, then Your organizations, " \
+                "then Settings to the right of the organization; in the left sidebar, click Developer settings, then " \
+                "GitHub Apps; next to the App, click Edit; in the left sidebar, click Credentials, then Key pairs; click New key."
 
     # What the script says when the person types a blank line at the address prompt.
     NOTHING_TYPED = "Nothing typed. Paste the address, or end the input to stop (Ctrl-D, or Ctrl-Z then Enter on Windows)."
