@@ -21,7 +21,11 @@ class TimeLimitTest < Minitest::Test
     reader, writer = IO.pipe
     pid = Process.spawn(RbConfig.ruby, "-e", "def ready! = File.write(#{ready.inspect}, ''); #{body}", out: writer)
     writer.close
-    sleep 0.01 until File.exist?(ready)
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 60
+    until File.exist?(ready)
+      flunk "the program never called ready!" if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+      sleep 0.01
+    end
     [pid, reader]
   end
 
@@ -67,11 +71,13 @@ class TimeLimitTest < Minitest::Test
     pid, reader = start("Process.spawn(#{RbConfig.ruby.inspect}, '-e', 'sleep 3'); ready!")
     limit = RepoSetup::TimeLimit.new(10, drain: 0.5)
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    thread = limit.read(reader, +"")
 
-    status = limit.wait(pid, [limit.read(reader, +"")])
+    status = limit.wait(pid, [thread])
 
     assert status.success?
     assert_operator seconds_since(started), :<, 2.5
+    assert thread.join(1), "the reader is still running"
   ensure
     reader.close
   end
@@ -98,6 +104,21 @@ class TimeLimitTest < Minitest::Test
     assert_nil thread.value
   ensure
     writer.close
+  end
+
+  # After it has killed a process, the script waits for the process to be
+  # gone. Here the kill does nothing, so the process ends by itself, a second
+  # after it starts.
+  def test_waits_for_a_process_to_be_gone_after_killing_it
+    pid, reader = start("ready!; sleep 1")
+    unkillable = Class.new(RepoSetup::TimeLimit) { private def signal(_pid) = nil }
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+    assert_nil unkillable.new(0.2, drain: 1).wait(pid)
+
+    assert_operator seconds_since(started), :>, 0.6
+  ensure
+    reader.close
   end
 
   # A process may end by itself just as the limit passes, so that it is gone
