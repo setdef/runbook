@@ -79,7 +79,7 @@ The examples register the App in `setdef` and save its key to `~/keys/cutter-for
 
 6. The script says "Press Enter to open the installation page, where you pick the repositories." Press Enter, choose **Only select repositories**, pick the repositories that use Cutter, and click **Install** ([Installing your own GitHub App](https://docs.github.com/en/apps/using-github-apps/installing-your-own-github-app)). [Why only the repositories that use it](#why-only-the-repositories-that-use-it) says why. To leave it for later, end the input instead (Ctrl-D, or Ctrl-Z then Enter on Windows): the report holds the page's address.
 
-The script exits with status 0 when the App is registered and its key saved. It exits with 1 when you stop before the browser opens or end the input before you give an address, when GitHub refuses the code or gives no answer, or when the key can't be written. It exits with 2, before it writes or opens anything, for bad usage: no `--key-file`, a key file that exists or whose folder doesn't, or an organization or App name that GitHub would refuse.
+The script exits with status 0 when the App is registered and its key saved. It exits with 1 when you stop before the browser opens or end the input before you give an address, when GitHub refuses the code or gives no answer, or when the key can't be written. When it stops after you paste an address, the script says that GitHub may already have created the App, and gives the steps to generate a new key. It exits with 2, before it writes or opens anything, for bad usage: no `--key-file`, a key file that exists or whose folder doesn't, or an organization or App name that GitHub would refuse.
 
 ## Afterward
 
@@ -178,7 +178,7 @@ Accept: application/vnd.github+json
 ```
 <!-- SPDX-SnippetEnd -->
 
-This is the REST call "Create a GitHub App from a manifest" ([REST API endpoints for GitHub Apps](https://docs.github.com/en/rest/apps/apps#create-a-github-app-from-a-manifest)). The script sends no token: the code is its only credential. It gives the request 30 seconds each to connect, send, and read. GitHub answers 201 with the App's `id`, `slug`, `html_url`, and `pem`, the private key, along with its client secret and any webhook secret, which the script drops. Any other answer, or none, stops the script with exit status 1.
+This is the REST call "Create a GitHub App from a manifest" ([REST API endpoints for GitHub Apps](https://docs.github.com/en/rest/apps/apps#create-a-github-app-from-a-manifest)). The script sends no token: the code is its only credential. It gives the request 30 seconds each to connect, send, and read. GitHub answers 201 with the App's `id`, `slug`, `html_url`, and `pem`, the private key, along with its client secret and any webhook secret, which the script drops. Any other answer, or none, stops the script with exit status 1, and says that GitHub may already have created the App, and gives the steps to generate a new key.
 
 #### 5. Write the key
 

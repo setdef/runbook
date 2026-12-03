@@ -61,8 +61,10 @@
 #          the steps are printed)
 #     1    You stopped before the browser opened, or ended the input before
 #          you gave an address, GitHub refused the code or gave no answer,
-#          or the key could not be written. When GitHub has registered the
-#          App, the message names it and says where to generate a new key.
+#          or the key could not be written. When it stops after you pasted
+#          an address, the message says GitHub may already have created the
+#          App, which has no saved key, and gives the steps to generate a
+#          new key.
 #     2    Bad usage: no --key-file, a key file that exists or whose
 #          folder doesn't, or an organization or App name GitHub would
 #          refuse

@@ -181,6 +181,28 @@ class RegisterAppCliTest < Minitest::Test
     refute File.exist?(@key)
   end
 
+  def test_every_way_the_exchange_can_fail_says_github_may_have_created_the_app_and_how_to_generate_a_key
+    {
+      "an answer that is not 201" => FakeHttp.answering(404, JSON.generate("message" => "Not Found")),
+      "no answer" => FakeHttp.new(error: RepoSetup::HttpPost::Failed.new("Net::ReadTimeout")),
+      "an answer that is not JSON" => FakeHttp.answering(201, "<html>"),
+      "an answer without the key" => FakeHttp.answering(201, JSON.generate("id" => 1, "slug" => "x", "name" => "x", "html_url" => "x"))
+    }.each do |failure, http|
+      @err.truncate(0)
+      @err.rewind
+
+      assert_equal 1, run_cli("--key-file", @key, http: http), failure
+      assert_includes @err.string, "GitHub may already have created the App Cutter for setdef, and the script has no key for it. " \
+                                   "If it did, generate one on GitHub: #{NEW_KEY_STEPS}", failure
+    end
+  end
+
+  def test_stopping_before_the_address_does_not_say_github_may_have_created_the_app
+    run_cli("--key-file", @key, typed: [])
+
+    refute_includes @err.string, "may already have created"
+  end
+
   def test_a_key_file_that_appears_during_the_run_is_left_alone_and_the_app_is_named
     opener = FakeOpener.new
     key = @key

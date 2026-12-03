@@ -48,7 +48,7 @@ module RepoSetup
     def call
       state = @new_state.call
       code = RegistrationPage.new(@manifest, state).write(tmpdir: @tmpdir) { |page| code_from_browser(page, state) }
-      app = @conversion.call(code)
+      app = exchange(code)
       save_key(app)
       report(app.install_url, "#{@manifest.name} in #{@manifest.org}: ID #{app.id}, slug #{app.slug}, #{app.html_url}")
       offer_installation(app.install_url)
@@ -100,6 +100,15 @@ module RepoSetup
 
     def no_address
       "The input ended before an address, so the script stopped. If you created the App, it has no saved private key: generate one #{KEY_PAIRS}"
+    end
+
+    # The person has created the App by now, so whatever stops the exchange
+    # may have left an App without a saved key.
+    def exchange(code)
+      @conversion.call(code)
+    rescue CommandFailed => error
+      raise CommandFailed, "#{error.message.delete_suffix('.')}. GitHub may already have created the App #{@manifest.name}, " \
+                           "and the script has no key for it. If it did, generate one #{KEY_PAIRS}"
     end
 
     def save_key(app)
