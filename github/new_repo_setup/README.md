@@ -10,6 +10,7 @@ The examples set up a public repository, `setdef/widget`, with its clone in `~/c
 - Ruby 3.2 or later. The script uses only Ruby's standard library, so there is nothing to install.
 - Git 2.28 or later, for `git init -b`.
 - curl, when the project has a category on the forum.
+- For a repository that your own account owns, rather than an organization, a site file and a project file of its own (see [A personal account's repository](#a-personal-accounts-repository)).
 
 ## Set up the repository
 
@@ -139,6 +140,38 @@ The script can run again at any time. It creates only what is missing, and sends
 - Add anyone that `github.yml` doesn't list under Settings, Collaborators, since only collaborators can open issues. To give someone the same role on every repository, add them to `github.yml` instead.
 - When the report says the clone is on another branch than `trunk`, run the command it prints, a `switch` to `trunk` or a rename. A repository with a tag of 1.0.0 or later gets no such line.
 
+## A personal account's repository
+
+The script sets up a repository that your own GitHub account owns, such as `OWNER/widget`, with the same settings. Keep its files apart from setdef's:
+
+- Write a site file of its own, outside this repository, such as `~/github-personal.yml`, and pass it with `--config`. `github/github.yml` lists setdef's collaborators, and the script would give each of them a role on your repository.
+- Keep the project file outside `projects/`, such as `~/widget.yml`. `projects/` is setdef's list of projects, and the audit reads every file in it when you name none.
+- List each account that works on the repository as `push`. A personal account's repository has two levels of access: its owner's, and a collaborator's, which can read and push ([Permission levels for a personal account repository](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/repository-access-and-collaboration/permission-levels-for-a-personal-account-repository)). The script invites an account listed as `push`, and for any other role it prints a "To do" line and sends nothing ([step 8](#8-set-the-collaborators-roles)). List yourself as `admin`, or leave yourself out.
+
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
+```yaml
+collaborators:
+  widget-bot: push
+local_root: ~/code
+```
+<!-- SPDX-SnippetEnd -->
+
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
+```zsh
+ruby github/new_repo_setup/new_repo_setup.rb --config ~/github-personal.yml --dry-run ~/widget.yml
+```
+<!-- SPDX-SnippetEnd -->
+
+A "To do" line that says to run the script again gives the same `--config`. To check the repository for drift, give the audit both files: `ruby github/audit/audit.rb --config ~/github-personal.yml ~/widget.yml`.
+
 ## Reference
 
 `ruby github/new_repo_setup/new_repo_setup.rb --help` prints the script's manual, with every option and exit status. `--config FILE` reads another site file in place of `github/github.yml` (a relative path is taken from the current folder), and `--gh COMMAND` runs another command in place of `gh`, one that takes the same arguments. A "To do" line that says to run the script again gives the command with the `--config`, `--path`, and `--gh` you gave, each path made absolute, so the next run reads the same files.
@@ -151,7 +184,7 @@ The site file, `github/github.yml`:
 
 | Key | Required | What it holds |
 | --- | --- | --- |
-| `collaborators` | yes | A mapping of account name to role: one of GitHub's repository roles `pull`, `triage`, `push`, `maintain`, or `admin` ([Repository roles for an organization](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/repository-roles-for-an-organization)). It may be empty, `{}`. |
+| `collaborators` | yes | A mapping of account name to role: one of GitHub's repository roles `pull`, `triage`, `push`, `maintain`, or `admin` ([Repository roles for an organization](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/repository-roles-for-an-organization)). On a personal account's repository, only `push`, and `admin` for its owner ([A personal account's repository](#a-personal-accounts-repository)). It may be empty, `{}`. |
 | `forum_url` | no | The forum's address, with no path. Without it, the script doesn't ask the forum about a project's category, and says so under "To do". |
 | `local_folders` | no | A mapping of repository, `ORG/NAME`, to the folder of its clone on this computer. The script ignores the letter case of `ORG/NAME`. |
 | `local_root` | no | A folder that holds `ORG/NAME` for each repository that `local_folders` leaves out. |
@@ -418,11 +451,17 @@ gh api -X PUT repos/setdef/widget/collaborators/widget-bot -f permission=maintai
 ```
 <!-- SPDX-SnippetEnd -->
 
-These are "Get repository permissions for a user" and "Add a repository collaborator" in [REST API endpoints for collaborators](https://docs.github.com/en/rest/collaborators/collaborators). The `permission` field of the `PUT` takes `pull`, `triage`, `push`, `maintain`, `admin`, or the name of a custom role (the page also lists `moderate`, which `github.yml` doesn't take), and is valid only on repositories that an organization owns. `role_name` in the answer is the role as GitHub reports it, with `pull` spelled `read` and `push` spelled `write`; the script compares with those names. GitHub answers the `PUT` with `201` and an invitation when the account isn't a collaborator yet and isn't a member of the organization, and the report says the account must accept it. It answers `204` when it adds or changes the role at once. When a `PUT` fails, the script prints the place to set the role by hand: Settings, Collaborators.
+These are "Get repository permissions for a user" and "Add a repository collaborator" in [REST API endpoints for collaborators](https://docs.github.com/en/rest/collaborators/collaborators). The `permission` field of the `PUT` takes `pull`, `triage`, `push`, `maintain`, `admin`, or the name of a custom role (the page also lists `moderate`, which `github.yml` doesn't take). The page says it is "Only valid on organization-owned repositories", and that its default is `push`. `role_name` in the answer is the role as GitHub reports it, with `pull` spelled `read` and `push` spelled `write`; the script compares with those names. GitHub answers the `PUT` with `201` and an invitation when the account isn't a collaborator yet and isn't a member of the organization, and the report says the account must accept it. It answers `204` when it adds or changes the role at once. When a `PUT` fails, the script prints the place to set the role by hand: Settings, Collaborators.
 
 Before it sets any role, the script lists the open invitations (`gh api 'repos/setdef/widget/invitations?per_page=100'`, "List repository invitations" in [REST API endpoints for repository invitations](https://docs.github.com/en/rest/collaborators/invitations)). It leaves alone an account with an open invitation for the listed role, and says under "To do" that the account hasn't accepted it. GitHub lists invitations only for an account with admin rights, so for any other account the script reads a "forbidden" answer as no invitations. In the invitation list, the roles are `read`, `write`, `maintain`, `triage`, and `admin`.
 
-Then the script lists the repository's direct collaborators (`gh api 'repos/setdef/widget/collaborators?affiliation=direct&per_page=100'`, one page), and prints a "To do" line for each account that `github.yml` doesn't list, other than the account that runs the script. It removes no one. Remove an account under Settings, Collaborators.
+GitHub gives a repository that a personal account owns two levels of access in place of roles, the owner's and a collaborator's. Its page on them says a collaborator can pull and push, and can't have read-only access to a private one ([Permission levels for a personal account repository](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/repository-access-and-collaboration/permission-levels-for-a-personal-account-repository)). GitHub reports the owner's `role_name` as `admin` and a collaborator's as `write`. The script tells the two kinds of owner apart by `owner.type` in GitHub's answer for the repository: `User` for a personal account, and `Organization` for an organization. In a dry run for a repository that doesn't exist yet, it asks `gh api users/OWNER --jq .type`. On a personal account's repository:
+
+- For an account listed as `push`, the script sends the `PUT` with no `permission` field, and GitHub gives its default, `push`. A collaborator GitHub reports as `write` has the listed role, and gets no `PUT`.
+- For the owner, listed as `admin`, there is nothing to set.
+- For an account listed with any other role, or the owner listed with any role but `admin`, the script sends nothing, and prints a "To do" line that says why. The audit counts it as drift.
+
+Then the script lists the repository's direct collaborators (`gh api 'repos/setdef/widget/collaborators?affiliation=direct&per_page=100'`, one page), and prints a "To do" line for each account that `github.yml` doesn't list, other than the account that runs the script and the owner of a personal account's repository. It removes no one. Remove an account under Settings, Collaborators.
 
 #### 9. Ask the forum about the category
 

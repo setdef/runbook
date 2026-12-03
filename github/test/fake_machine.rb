@@ -24,6 +24,7 @@ class FakeMachine
     @gh = gh
     @user = user
     @outsiders = []
+    @people = []
     @forum_categories = []
     @commands = []
     @writes = []
@@ -50,6 +51,13 @@ class FakeMachine
   # `role_name` is what GitHub reports: read, triage, write, maintain, or admin.
   def with_collaborator(slug, login, role_name)
     @repositories.fetch(slug)["collaborators"][login] = role_name
+    self
+  end
+
+  # A personal account, which owns its repositories itself. Every other
+  # account that owns a repository is an organization.
+  def with_personal_account(login)
+    @people << login
     self
   end
 
@@ -145,7 +153,7 @@ class FakeMachine
   private
 
   def new_repository(slug, extra)
-    { "full_name" => slug, "node_id" => "R_#{@next_id += 1}", "default_branch" => "main", "has_wiki" => true,
+    { "full_name" => slug, "owner" => account(slug.split("/").first), "node_id" => "R_#{@next_id += 1}", "default_branch" => "main", "has_wiki" => true,
       "has_projects" => true, "has_pull_requests" => true, "has_discussions" => false, "has_issues" => true,
       "issue_creation_policy" => "ALL", "private_vulnerability_reporting" => false, "immutable_releases" => false,
       "permissions" => { "admin" => true }, "branches" => [], "branch_shas" => {}, "tag_shas" => {}, "parents" => {},
@@ -155,8 +163,9 @@ class FakeMachine
   def gh(args)
     case args
     in ["api", "user", "--jq", ".login"] then done("#{@user}\n")
+    in ["api", %r{\Ausers/([^/]+)\z}, "--jq", ".type"] then done("#{account(Regexp.last_match(1))['type']}\n")
     in ["api", "-X", "PUT", %r{\Arepos/(.+)/collaborators/([^/]+)\z}, *fields]
-      put_collaborator(Regexp.last_match(1), Regexp.last_match(2), fields_hash(fields).fetch("permission"))
+      put_collaborator(Regexp.last_match(1), Regexp.last_match(2), fields_hash(fields).fetch("permission", "push"))
     in ["api", "-X", "PUT", %r{\Arepos/(.+)/private-vulnerability-reporting\z}]
       enable_private_vulnerability_reporting(Regexp.last_match(1))
     in ["api", %r{\Arepos/(.+)/private-vulnerability-reporting\z}]
@@ -200,6 +209,9 @@ class FakeMachine
     done("https://github.com/#{slug}\n")
   end
 
+  # An account as GitHub gives it in a repository's `owner`.
+  def account(login) = { "login" => login, "type" => @people.include?(login) ? "User" : "Organization" }
+
   def show(slug)
     repo = @repositories[slug]
     repo ? done(JSON.generate(repo.except(*HIDDEN))) : not_found
@@ -207,6 +219,8 @@ class FakeMachine
 
   def curl(url) = done(@forum_categories.include?(url) ? "200" : "404")
 
+  # GitHub's default permission is push, the one role a personal account's
+  # repository gives a collaborator.
   def put_collaborator(slug, login, permission)
     return not_found unless @repositories.key?(slug)
 

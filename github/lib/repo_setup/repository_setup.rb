@@ -81,7 +81,7 @@ module RepoSetup
       ImmutableReleases.new(name: @name, github: @github, report: @report).call(repo)
       TagRulesets.new(name: @name, rerun: @rerun, github: @github, report: @report).call(repo)
       set_default_branch(repo)
-      @roles.call
+      @roles.call(repo)
     end
 
     private

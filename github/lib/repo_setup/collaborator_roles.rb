@@ -1,12 +1,15 @@
 # frozen_string_literal: true
 
 require_relative "command_failed"
+require_relative "repository_owner"
 
 module RepoSetup
   # The collaborators of one repository and their roles. `wanted` maps each
   # account name to one of GitHub's roles (pull, triage, push, maintain,
   # admin). Sets each role that differs, and reports anyone else with a role.
-  # It removes no one.
+  # It removes no one. On a personal account's repository, where GitHub gives
+  # the owner admin and every collaborator push, it reports any other role
+  # under "To do" and sends nothing for it.
   class CollaboratorRoles
     # GitHub reports the roles pull and push as read and write.
     REPORTED_AS = { "pull" => "read", "push" => "write" }.freeze
@@ -32,7 +35,10 @@ module RepoSetup
         "repository its admin, so sign in with a person's account (gh auth login) to run this."
     end
 
-    def call
+    # `repo` is what GitHub answered for the repository: empty when a dry run
+    # has not created it.
+    def call(repo)
+      @owner = RepositoryOwner.of(repo, @name, @github)
       @invitations = @github.pending_invitations(@name)
       @wanted.each { |login, role| apply(login, role) }
       report_unlisted
@@ -45,14 +51,34 @@ module RepoSetup
     def same?(one, other) = one.casecmp?(other)
 
     def apply(login, role)
+      return ungrantable(login, role) unless @owner.grantable?(login, role)
+
       current = @github.collaborator_role(@name, login)
       return @report.unchanged("#{login} is #{role}") if current == REPORTED_AS.fetch(role, role)
       return pending(login, role) if invited_as?(login, role)
 
-      invited = @github.set_collaborator_role(@name, login, role)
+      invited = @github.set_collaborator_role(@name, login, @owner.personal ? nil : role)
       @report.changed(invited ? "invited #{login} as #{role}; they must accept the invitation" : "set #{login} to #{role} (was #{current})")
     rescue CommandFailed => error
       raise CommandFailed, "#{error.message}\n#{format(BY_HAND, login: login, role: role)}"
+    end
+
+    def ungrantable(login, role)
+      @report.todo("The site file lists #{login} as #{role}, but #{ungrantable_reason(login)}. So new_repo_setup.rb " \
+                   "sets no role for #{login}. #{ungrantable_fix(login)}", drift: true)
+    end
+
+    def ungrantable_reason(login)
+      return "#{login} owns #{@name}, and GitHub gives the owner of a personal account's repository the role admin" if @owner.owner?(login)
+
+      "#{@owner.login} is a personal account, and GitHub gives every collaborator on a personal account's repository " \
+        "the role push, which it reports as write"
+    end
+
+    def ungrantable_fix(login)
+      return "List #{login} as admin in the site file, or leave them out." if @owner.owner?(login)
+
+      "List #{login} as push in the site file, or transfer the repository to an organization."
     end
 
     def invited_as?(login, role)
@@ -66,7 +92,8 @@ module RepoSetup
 
     def report_unlisted
       @github.direct_collaborators(@name).each do |login, role|
-        next if same?(login, signed_in) || @wanted.keys.any? { |listed| same?(listed, login) }
+        next if same?(login, signed_in) || (@owner.personal && @owner.owner?(login)) ||
+                @wanted.keys.any? { |listed| same?(listed, login) }
 
         @report.todo("#{login} has the role #{role}, which github.yml doesn't list. Add #{login} to github.yml, " \
                      "or remove them under Settings, Collaborators. new_repo_setup.rb removes no one.", drift: true)

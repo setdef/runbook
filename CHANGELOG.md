@@ -22,6 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `github/new_repo_setup/new_repo_setup.rb`: for a repository with a tag of 1.0.0 or later, creates the `stable` branch at the newest release tag's commit when it is missing, and fast-forwards it to that commit when it is behind, before it makes `stable` the default branch. It never moves `stable` any other way: a `stable` branch that has diverged from the release is left as it is, with a "To do" line, and the default branch stays as it is. A repository set up by an earlier version needs one run.
 - `github/audit/audit.rb`: reports a missing, lagging, or diverged `stable` branch as drift.
 
+- `github/new_repo_setup/new_repo_setup.rb`: tells a repository that a personal account owns from an organization's, by the `owner.type` GitHub gives. On a personal account's repository, where GitHub gives the owner admin and every collaborator push, it adds an account listed as `push` with no `permission` field, which GitHub takes only on an organization's repository, and for any other role it sends nothing and says why under "To do". It doesn't report the owner as an account the site file leaves out.
+- `github/audit/audit.rb`: on a personal account's repository, reports a listed role other than `push`, or `admin` for the owner, as drift, and doesn't report the owner as an account the site file leaves out.
+
 ### Fixed
 
 - `github/new_repo_setup/new_repo_setup.rb`: for a repository with no branches yet, the "To do" line that says to push `trunk` says that GitHub makes the first branch pushed its default branch, and that the next run checks it. Before, it gave the default branch that GitHub names before the first push, such as `main`, as though it needed fixing.

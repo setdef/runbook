@@ -3,7 +3,10 @@
 # Each account that collaborates on every repository, with its role.
 # A role is one of GitHub's repository roles: pull, triage, push, maintain,
 # or admin. The script sets each role listed here, and reports anyone else
-# with a role. It removes no one.
+# with a role. It removes no one. GitHub gives a repository that a personal
+# account owns two levels of access in place of roles: give it a site file
+# of its own, and list each account there as push, and its owner, if at
+# all, as admin.
 #
 # Do not sign `gh` in as an account listed here with a role below admin to
 # create a repository. GitHub makes whoever creates a repository its admin,

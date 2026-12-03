@@ -72,7 +72,12 @@
 #     8. Sets the role of each collaborator that github.yml lists
 #        (PUT /repos/ORG/NAME/collaborators/LOGIN), only where it
 #        differs. It reports anyone else with a role under "To do", and
-#        removes no one.
+#        removes no one. GitHub gives a repository that a personal
+#        account owns (its owner.type is User) two levels of access in
+#        place of roles: the owner has admin, and every collaborator
+#        push. There the script sends the PUT with no permission, which
+#        GitHub takes only on an organization's repository, and reports
+#        any other listed role under "To do" without sending anything.
 #     9. When the file has a forum part and github.yml has a forum_url,
 #        asks the forum for the category (GET /c/SLUG/show.json), and
 #        reports under "To do" when the forum answers anything but 200

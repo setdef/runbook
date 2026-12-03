@@ -317,6 +317,21 @@ class RepoSetupAuditTest < Minitest::Test
     assert_match(/carol has the role write/, @out.string)
   end
 
+  def test_on_a_personal_repository_a_role_other_than_push_is_drift_and_the_owner_is_not_reported
+    File.write(File.join(@projects, "widget.yml"), "github:\n  repository: a-person/widget\n  visibility: public\n" \
+                                                   "forum:\n  slug: widget\n")
+    @machine.user = "an-auditor"
+    @machine.with_personal_account("a-person").with_repository("a-person/widget", **RIGHT)
+    TAG_RULESETS.each { |ruleset| @machine.with_ruleset("a-person/widget", ruleset) }
+    @machine.branch("a-person/widget", "trunk")
+    @machine.with_collaborator("a-person/widget", "a-person", "admin").with_collaborator("a-person/widget", "widget-bot", "write")
+
+    assert_equal 1, run_audit
+
+    assert_includes @out.string, "  To do: The site file lists widget-bot as maintain, but a-person is a personal account"
+    refute_includes @out.string, "a-person has the role admin"
+  end
+
   def test_a_pending_invitation_with_the_right_role_is_no_drift_and_is_reminded
     project("widget")
     tidy("widget")

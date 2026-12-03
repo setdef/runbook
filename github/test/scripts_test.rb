@@ -19,7 +19,7 @@ class GithubScriptsTest < Minitest::Test
       case ARGV.join(" ")
       when "api user --jq .login" then "some-person"
       when "api repos/setdef/widget"
-        '{"node_id":"N","private":false,"default_branch":"trunk","has_wiki":false,"has_projects":false,"has_discussions":true,"permissions":{"admin":true}}'
+        '{"node_id":"N","owner":{"login":"setdef","type":"Organization"},"private":false,"default_branch":"trunk","has_wiki":false,"has_projects":false,"has_discussions":true,"permissions":{"admin":true}}'
       when "api --paginate repos/setdef/widget/tags?per_page=100 --jq .[].name" then nil
       when "api repos/setdef/widget/private-vulnerability-reporting" then '{"enabled":true}'
       when "api repos/setdef/widget/immutable-releases" then '{"enabled":true,"enforced_by_owner":false}'

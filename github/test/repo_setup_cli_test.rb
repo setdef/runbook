@@ -30,9 +30,9 @@ class RepoSetupCliTest < Minitest::Test
   end
 
   # Writes the project file that run_cli reads.
-  def write_project(visibility: "public", description: nil, forum: false, github: true)
+  def write_project(visibility: "public", description: nil, forum: false, github: true, repository: SLUG)
     lines = []
-    lines += ["github:", "  repository: #{SLUG}", "  visibility: #{visibility}"] if github
+    lines += ["github:", "  repository: #{repository}", "  visibility: #{visibility}"] if github
     lines << "  description: #{description}" if description && github
     lines += ["forum:", "  slug: widget", "  name: Widget"] if forum
     @project = File.join(@home, "widget.yml")
@@ -1035,6 +1035,84 @@ class RepoSetupCliTest < Minitest::Test
 
     assert_includes @err.string, "Collaborators"
     assert_includes @err.string, "widget-bot"
+  end
+
+  # A repository that a-person, the account gh is signed in as, owns itself.
+  PERSONAL = "a-person/widget"
+
+  def personal_repository(collaborators)
+    write_project(repository: PERSONAL)
+    write_config("collaborators:\n#{collaborators.map { |login, role| "  #{login}: #{role}\n" }.join}",
+                 folders: "local_root: #{File.join(@home, 'code')}\n")
+    @machine.with_personal_account("a-person").with_repository(PERSONAL, **SETTLED)
+    TAG_RULESETS.each { |ruleset| @machine.with_ruleset(PERSONAL, ruleset) }
+    @machine.repositories[PERSONAL]["collaborators"]["a-person"] = "admin"
+    @machine.repositories[PERSONAL]
+  end
+
+  def test_on_a_personal_repository_a_push_collaborator_is_added_with_no_permission_field
+    personal_repository("widget-bot" => "push")
+
+    assert_equal 0, run_cli
+
+    assert_includes @machine.writes, ["gh", "api", "-X", "PUT", "repos/#{PERSONAL}/collaborators/widget-bot"]
+    assert_includes @out.string, "Changed: set widget-bot to push (was none)"
+  end
+
+  def test_on_a_personal_repository_a_collaborator_github_reports_as_write_matches_push
+    personal_repository("widget-bot" => "push")["collaborators"]["widget-bot"] = "write"
+
+    assert_equal 0, run_cli
+
+    assert(@machine.writes.none? { |c| c.join(" ").include?("collaborators") })
+    assert_includes @out.string, "Already: widget-bot is push"
+    refute_includes @out.string, "doesn't list"
+  end
+
+  def test_on_a_personal_repository_another_role_is_a_to_do_and_nothing_is_sent
+    personal_repository("widget-bot" => "maintain")
+
+    assert_equal 0, run_cli
+
+    assert(@machine.writes.none? { |c| c.join(" ").include?("collaborators") })
+    assert_includes @out.string, "To do: The site file lists widget-bot as maintain, but a-person is a personal " \
+                                 "account, and GitHub gives every collaborator on a personal account's repository " \
+                                 "the role push, which it reports as write. So new_repo_setup.rb sets no role for " \
+                                 "widget-bot. List widget-bot as push in the site file, or transfer the repository " \
+                                 "to an organization."
+  end
+
+  def test_on_a_personal_repository_the_owner_is_admin_and_any_other_role_for_them_is_a_to_do
+    personal_repository("a-person" => "admin")
+    assert_equal 0, run_cli
+    assert_includes @out.string, "Already: a-person is admin"
+
+    personal_repository("a-person" => "push")
+    assert_equal 0, run_cli
+    assert_includes @out.string, "To do: The site file lists a-person as push, but a-person owns #{PERSONAL}, and " \
+                                 "GitHub gives the owner of a personal account's repository the role admin. So " \
+                                 "new_repo_setup.rb sets no role for a-person. List a-person as admin in the site " \
+                                 "file, or leave them out."
+    assert(@machine.writes.none? { |c| c.join(" ").include?("collaborators") })
+  end
+
+  def test_on_a_personal_repository_the_owner_is_not_reported_as_unlisted_to_another_account
+    personal_repository("widget-bot" => "push")["collaborators"]["widget-bot"] = "write"
+    @machine.user = "someone-else"
+
+    assert_equal 0, run_cli
+
+    refute_includes @out.string, "a-person has the role admin"
+  end
+
+  def test_a_dry_run_for_a_personal_repository_that_does_not_exist_asks_github_what_the_owner_is
+    write_project(repository: PERSONAL)
+    write_config("collaborators:\n  widget-bot: push\n", folders: "local_root: #{File.join(@home, 'code')}\n")
+    @machine.with_personal_account("a-person")
+
+    assert_equal 0, run_cli("--dry-run")
+
+    assert_includes @out.string, "Would run: gh api -X PUT repos/#{PERSONAL}/collaborators/widget-bot\n"
   end
 
   PVR_READ = ["gh", "api", "repos/setdef/widget/private-vulnerability-reporting"].freeze

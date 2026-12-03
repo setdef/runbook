@@ -69,9 +69,20 @@ module RepoSetup
 
     # PUT /repos/ORG/NAME/collaborators/LOGIN. True when GitHub answers with an
     # invitation (201), false when it adds or changes the role at once (204).
+    # GitHub's page says `permission` is "Only valid on organization-owned
+    # repositories", so a `role` of nil sends none, and GitHub gives its
+    # default, push.
     def set_collaborator_role(name, login, role)
-      result = run(["api", "-X", "PUT", "repos/#{name}/collaborators/#{login}", *fields(permission: role)], write: true)
+      permission = role ? fields(permission: role) : []
+      result = run(["api", "-X", "PUT", "repos/#{name}/collaborators/#{login}", *permission], write: true)
       !result.stdout.strip.empty?
+    end
+
+    # GET /users/LOGIN: "User" for a personal account, "Organization" for an
+    # organization, or nil when there is no such account.
+    def account_type(login)
+      result = run(["api", "users/#{login}", "--jq", ".type"], missing_ok: true)
+      result&.stdout&.strip
     end
 
     # GET /repos/ORG/NAME as a Hash, or nil when there is no such repository.
