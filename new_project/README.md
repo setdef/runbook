@@ -39,6 +39,8 @@ The examples set up a project named Widget, with the repository `setdef/widget` 
 
 2. Create the repository with [Setting up a new repository](../github/new_repo_setup/README.md), through its first run of the script. A person runs it, signed in to `gh` with their account, so that no automation account becomes the repository's admin.
 
+   The script also makes the repository's local clone, an empty one whose `origin` is the repository, and later steps call that folder the clone. It makes the clone in `--path`, when you give one. Otherwise it uses the folder that `local_folders` lists for `setdef/widget`, and failing that `local_root/setdef/widget`, which is `~/code/setdef/widget` when `local_root` is `~/code` ([The files](../github/new_repo_setup/README.md#the-files)).
+
 3. For a project with a `forum` part, create the category with [Setting up a project's category on a Discourse forum](../forum/new_project_setup/README.md), through step 4 of its "Set up the category".
 
 4. Make the first commit in the clone, push `trunk`, and run the repository script again, so that it checks that `trunk` is the default branch and sets it if not (steps 5 and 6 of [Set up the repository](../github/new_repo_setup/README.md#set-up-the-repository)). The push needs the commit first. Before the commit, check that `git status` lists no file that mustn't be public, and put the private files that a project keeps beside its code in `.git/info/exclude`.
