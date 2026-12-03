@@ -141,21 +141,27 @@ class OpCommandTest < Minitest::Test
   end
 
   # Presses Ctrl-C, as the person does at the keyboard, once the stand-in
-  # has written its process ID to `pid_file`.
-  def press_ctrl_c_once_running(pid_file)
+  # beats into `beat`, so that its stopping can be told from its not yet
+  # having started.
+  def press_ctrl_c_once_beating(beat)
     Thread.new do
-      sleep 0.01 until File.exist?(pid_file) && Integer(File.read(pid_file), exception: false)
+      sleep 0.01 until File.exist?(beat) && !File.zero?(beat)
       Thread.main.raise(Interrupt)
     end
   end
 
+  # A stand-in that beats into `beat`, after it has written its process ID
+  # to `pid_file`, which lets a test that fails stop what it left running.
+  def beating_with_pid(pid_file, beat) = "File.write(#{pid_file.inspect}, Process.pid.to_s); #{beating(beat)}"
+
   def test_ctrl_c_stops_the_command_and_ends_the_call_with_it
     pid_file = File.join(@dir, "pid")
-    presser = press_ctrl_c_once_running(pid_file)
+    beat = File.join(@dir, "beat")
+    presser = press_ctrl_c_once_beating(beat)
 
-    assert_raises(Interrupt) { op(%(File.write(#{pid_file.inspect}, Process.pid.to_s); sleep 30)).call("vault", "get", "V") }
+    assert_raises(Interrupt) { op(beating_with_pid(pid_file, beat)).call("vault", "get", "V") }
 
-    assert_raises(Errno::ESRCH, "op is still running") { Process.kill(0, Integer(File.read(pid_file))) }
+    assert stopped_beating?(beat), "op is still running"
   ensure
     presser&.kill
     stop_left_running(pid_file)
@@ -163,13 +169,12 @@ class OpCommandTest < Minitest::Test
 
   def test_interactive_ctrl_c_stops_the_command_and_ends_the_call_with_it
     pid_file = File.join(@dir, "pid")
-    presser = press_ctrl_c_once_running(pid_file)
+    beat = File.join(@dir, "beat")
+    presser = press_ctrl_c_once_beating(beat)
 
-    assert_raises(Interrupt) do
-      op(%(File.write(#{pid_file.inspect}, Process.pid.to_s); sleep 30), stderr: File::NULL).interactive("vault", "get", "V")
-    end
+    assert_raises(Interrupt) { op(beating_with_pid(pid_file, beat), stderr: File::NULL).interactive("vault", "get", "V") }
 
-    assert_raises(Errno::ESRCH, "op is still running") { Process.kill(0, Integer(File.read(pid_file))) }
+    assert stopped_beating?(beat), "op is still running"
   ensure
     presser&.kill
     stop_left_running(pid_file)
