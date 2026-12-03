@@ -65,7 +65,8 @@
 #        empty repository its default, so after the first push the run
 #        often finds nothing to change. A new repository has no branch
 #        until the first push, so the script says to push trunk and run
-#        it again. When the local folder has no commit on trunk either,
+#        it again, and that the first branch pushed becomes the default.
+#        When the local folder has no commit on trunk either,
 #        it says to make the first commit before the push, and gives the
 #        commands.
 #     8. Sets the role of each collaborator that github.yml lists

@@ -781,7 +781,23 @@ class RepoSetupCliTest < Minitest::Test
                                  "github.yml, or remove them under Settings, Collaborators. new_repo_setup.rb removes no one."
   end
 
-  def test_the_push_to_do_names_the_script_to_run_again_when_trunk_has_a_commit
+  EMPTY_REPOSITORY = "GitHub makes the first branch pushed to an empty repository its default branch " \
+                     "(https://docs.github.com/en/pull-requests/reference/branches#about-the-default-branch), " \
+                     "and the run checks that it is trunk."
+
+  def test_the_push_to_do_for_a_new_repository_says_the_first_branch_pushed_becomes_the_default
+    @machine.with_commit(folder)
+
+    run_cli
+
+    assert_includes @out.string, "To do: Push trunk (git push -u origin trunk), then run " \
+                                 "ruby #{ROOT}/github/new_repo_setup/new_repo_setup.rb #{@project} again; " \
+                                 "#{EMPTY_REPOSITORY}\n"
+    refute_includes @out.string, "(it is main now)"
+  end
+
+  def test_the_push_to_do_for_a_repository_with_another_default_branch_names_it
+    @machine.with_repository(SLUG).branch(SLUG, "main")
     @machine.with_commit(folder)
 
     run_cli
@@ -804,7 +820,7 @@ class RepoSetupCliTest < Minitest::Test
     rerun = Shellwords.join(["ruby", "#{ROOT}/github/new_repo_setup/new_repo_setup.rb",
                              "--config", File.join(here, "other site.yml"), "--path", File.join(here, "w"),
                              "--gh", "env GH_HOST=github.com", @project])
-    assert_includes @out.string, "then run #{rerun} again; the run checks"
+    assert_includes @out.string, "then run #{rerun} again; GitHub makes"
     assert_includes @out.string, "under Rules, Rulesets, then run #{rerun} again."
   end
 
@@ -814,8 +830,7 @@ class RepoSetupCliTest < Minitest::Test
     path = Shellwords.escape(folder)
     assert_includes @out.string, "To do: Make the first commit, then push trunk, then run " \
                                  "ruby #{ROOT}/github/new_repo_setup/new_repo_setup.rb #{@project} again; " \
-                                 "the run checks that trunk is the default branch and sets it if not (it is main now). " \
-                                 "First check that " \
+                                 "#{EMPTY_REPOSITORY} First check that " \
                                  "git -C #{path} status lists no file that mustn't be public. Then run: " \
                                  "git -C #{path} add -A, git -C #{path} commit -m \"chore: first commit\", " \
                                  "git -C #{path} push -u origin trunk"

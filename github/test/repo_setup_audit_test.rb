@@ -197,6 +197,7 @@ class RepoSetupAuditTest < Minitest::Test
   def test_a_repository_with_no_trunk_branch_is_drift_and_names_the_script_to_run_after_the_push
     project("widget")
     @machine.with_repository("setdef/widget", **RIGHT, "default_branch" => "main")
+    @machine.branch("setdef/widget", "main")
     @machine.with_collaborator("setdef/widget", "widget-bot", "maintain")
 
     assert_equal 1, run_audit

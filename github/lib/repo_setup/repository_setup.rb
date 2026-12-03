@@ -24,9 +24,13 @@ module RepoSetup
     # The pull requests setting, as one REST_SETTINGS entry, for a project that
     # takes its patches on the forum.
     PULL_REQUESTS = ["has_pull_requests", ["pull requests", "are", false]].freeze
-    # GitHub makes the first branch pushed to an empty repository its default,
-    # so the run after the push often finds nothing to change.
+    # What the run after the push does about a default branch that is another branch.
     DEFAULT_BRANCH_CHECK = "the run checks that #{TRUNK} is the default branch and sets it if not"
+    # What happens to the default branch of a repository with no branch yet, which
+    # GitHub names before the first push, and which is no problem then.
+    EMPTY_REPOSITORY_CHECK = "GitHub makes the first branch pushed to an empty repository its default branch " \
+                             "(https://docs.github.com/en/pull-requests/reference/branches#about-the-default-branch), " \
+                             "and the run checks that it is #{TRUNK}"
     # The place in the web interface to change the default branch, as a `format` string
     # with the `branch`, for a person to follow when the call that does it fails.
     DEFAULT_BRANCH_STEP = "In the repository's Settings, under \"Default branch\", switch to %<branch>s."
@@ -230,14 +234,21 @@ module RepoSetup
     # commit on trunk needs the first commit before the push, and the folder
     # may hold files that must not be public, so the step says to look first.
     def push_step(default_branch)
-      now = " (it is #{default_branch} now)" if default_branch
-      return "Push #{TRUNK} (git push -u origin #{TRUNK}), then run #{@rerun} again; " \
-             "#{DEFAULT_BRANCH_CHECK}#{now}." if @path.nil? || commit_on_trunk?
+      check = default_branch_check(default_branch)
+      return "Push #{TRUNK} (git push -u origin #{TRUNK}), then run #{@rerun} again; #{check}." if @path.nil? || commit_on_trunk?
 
       git = "git -C #{Shellwords.escape(@path)}"
       "Make the first commit, then push #{TRUNK}, then run #{@rerun} again; " \
-        "#{DEFAULT_BRANCH_CHECK}#{now}. First check that #{git} status lists no file that mustn't be public. Then run: " \
+        "#{check}. First check that #{git} status lists no file that mustn't be public. Then run: " \
         "#{git} add -A, #{git} commit -m \"chore: first commit\", #{git} push -u origin #{TRUNK}"
+    end
+
+    # A default branch that doesn't exist as a branch means the repository has
+    # none yet, so the push of trunk makes it the default.
+    def default_branch_check(default_branch)
+      return EMPTY_REPOSITORY_CHECK unless default_branch && @github.branch?(@name, default_branch)
+
+      "#{DEFAULT_BRANCH_CHECK} (it is #{default_branch} now)"
     end
 
     def commit_on_trunk?
