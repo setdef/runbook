@@ -55,7 +55,6 @@ module RepoSetup
     end
 
     def call
-      @roles.check_signed_in_account
       converge
       report_forum_category
       local_repository(@path).call
@@ -98,10 +97,22 @@ module RepoSetup
     end
 
     def created
+      check_creator
       @github.create_repository(@name, visibility: @project.visibility, description: @project.description)
       @report.changed("created #{@name} (#{@project.visibility})" \
                       "#{" with the description #{@project.description.inspect}" if @project.description}")
       @github.repository(@name) || {}
+    end
+
+    # Stops a run that would make an account the site file lists below admin
+    # the repository's admin. A dry run creates nothing, so it goes ahead
+    # and says where the real run would stop.
+    def check_creator
+      refusal = @roles.creator_refusal
+      return unless refusal
+      raise UsageError, refusal unless @report.dry_run?
+
+      @report.todo("#{refusal} Without --dry-run, the script stops here, before it creates anything, and exits with 2.")
     end
 
     def note_visibility(repo)

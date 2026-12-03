@@ -14,6 +14,9 @@ module RepoSetup
       @notes = []
     end
 
+    # Whether the run changes nothing and reports what it would change.
+    def dry_run? = @dry_run
+
     def changed(text) = @changes << text
     def unchanged(text) = @unchanged << text
 

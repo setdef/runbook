@@ -5,9 +5,10 @@
 # or admin. The script sets each role listed here, and reports anyone else
 # with a role. It removes no one.
 #
-# Do not sign `gh` in as an account listed here with a role below admin when
-# you run the script. GitHub makes whoever creates a repository its admin, so
-# the script stops with exit status 2 when you do.
+# Do not sign `gh` in as an account listed here with a role below admin to
+# create a repository. GitHub makes whoever creates a repository its admin,
+# so the script stops with exit status 2 before it creates one as such an
+# account. A dry run, or a run on a repository that exists, goes ahead.
 collaborators:
   SOME-ACCOUNT: maintain
 

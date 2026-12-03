@@ -15,9 +15,11 @@
 #     what exists now, so the order of the runbooks does not change the
 #     result.
 #
-#     1. Stops with exit status 2 when gh is signed in as an account that
-#        github.yml lists with a role below admin. GitHub makes whoever
-#        creates a repository its admin, so a person's account runs this.
+#     1. When the repository does not exist, stops with exit status 2 if
+#        gh is signed in as an account that github.yml lists with a role
+#        below admin. GitHub makes whoever creates a repository its admin,
+#        so a person's account creates it. A dry run goes ahead, and says
+#        under "To do" that a real run would stop there.
 #     2. Creates the repository (gh repo create) when it does not exist,
 #        with the visibility and description the file declares. An existing
 #        repository keeps its visibility, and the report says so when it
@@ -139,8 +141,9 @@
 #     0    The repository is set up (or, with --dry-run, would be)
 #     1    A command failed, or origin points at another repository
 #     2    Bad usage, no local folder (no --path, and none in github.yml),
-#          a bad site or project file, or gh is signed in as an account
-#          that github.yml lists with a role below admin
+#          a bad site or project file, or, when the repository does not
+#          exist, gh is signed in as an account that github.yml lists with
+#          a role below admin
 #
 # EXAMPLES
 #     ruby github/new_repo_setup/new_repo_setup.rb --dry-run projects/crosslint.yml

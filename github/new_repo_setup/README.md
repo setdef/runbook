@@ -6,7 +6,7 @@ The examples set up a public repository, `setdef/widget`, with its clone in `~/c
 
 ## Before you start
 
-- The GitHub CLI, `gh`, signed in as you, with an account that can create repositories in the organization. The script refuses an automation account (see [Why a person runs it](#why-a-person-runs-it)).
+- The GitHub CLI, `gh`, signed in as you, with an account that can create repositories in the organization. The script refuses to create a repository as an automation account (see [Why a person runs it](#why-a-person-runs-it)).
 - Ruby 3.2 or later. The script uses only Ruby's standard library, so there is nothing to install.
 - Git 2.28 or later, for `git init -b`.
 - curl, when the project has a category on the forum.
@@ -112,7 +112,7 @@ The examples set up a public repository, `setdef/widget`, with its clone in `~/c
 
    Before each command that changes something, the script prints it on standard error after "About to run". On standard output it prints the report: "Already" for each setting that is right, "Changed" for each change, "Nothing to change." when there is none, and "To do" for each thing it leaves to you.
 
-   It exits with status 0 when the repository is set up. It exits with 1 when a command fails, or when the clone's `origin` points at another repository, which it leaves alone. When step 4, 5, 6, 7, or 8 of [What the script does](#what-the-script-does) fails, the script also prints the place in Settings to do it by hand. It exits with 2, and changes nothing, for bad usage, a bad site or project file, no folder for the clone, or `gh` signed in as an account that `github.yml` lists with a role below `admin`.
+   It exits with status 0 when the repository is set up. It exits with 1 when a command fails, or when the clone's `origin` points at another repository, which it leaves alone. When step 4, 5, 6, 7, or 8 of [What the script does](#what-the-script-does) fails, the script also prints the place in Settings to do it by hand. It exits with 2, and changes nothing, for bad usage, a bad site or project file, no folder for the clone, or, when the repository doesn't exist yet, `gh` signed in as an account that `github.yml` lists with a role below `admin`.
 
 5. Make the first commit in `~/code/setdef/widget`, with the repository's license and README, then push `trunk`. `git push` has nothing to push until there is a commit. Before the commit, run `git status` and check that it lists no file that mustn't be public. Private files that a project keeps beside its code belong in `.git/info/exclude`, which Git reads like `.gitignore` but which no commit carries.
 
@@ -182,7 +182,7 @@ The script takes both settings from the project file, never from what the forum 
 
 GitHub makes whoever creates a repository its admin, so an automation account that created a repository would be its admin. The script gives each account in `github.yml` its listed role, which for an automation account is lower, and it can do that only after a person has created the repository.
 
-So before anything else, the script runs `gh api user --jq .login`. When that account is one that `github.yml` lists with a role below `admin`, the script creates and changes nothing, prints this on standard error, and exits with 2:
+So before it creates a repository, the script runs `gh api user --jq .login`. When that account is one that `github.yml` lists with a role below `admin`, the script creates and changes nothing, prints this on standard error, and exits with 2:
 
 <!--
 SPDX-SnippetBegin
@@ -195,7 +195,7 @@ Run with --help for usage.
 ```
 <!-- SPDX-SnippetEnd -->
 
-The check runs in a dry run too. It ignores letter case, as GitHub does in account names.
+The check ignores letter case, as GitHub does in account names. A run on a repository that exists creates nothing, so it goes ahead with any account. A dry run creates nothing either, so it goes ahead too, and prints the message as a "To do" line, followed by "Without --dry-run, the script stops here, before it creates anything, and exits with 2."
 
 ### What the script does
 
@@ -213,7 +213,7 @@ gh api user --jq .login
 ```
 <!-- SPDX-SnippetEnd -->
 
-The script stops with exit status 2 when the login is an account that `github.yml` lists with a role below `admin` ([Why a person runs it](#why-a-person-runs-it)).
+The script runs this only when GitHub answers 404 to `gh api repos/setdef/widget`, just before it creates the repository in step 2. It stops with exit status 2 when the login is an account that `github.yml` lists with a role below `admin` ([Why a person runs it](#why-a-person-runs-it)).
 
 #### 2. Create the repository
 
@@ -487,7 +487,7 @@ From 1.0.0 on, the script checks no branch of the clone, since work happens on `
 
 The script runs the steps in the order of [What the script does](#what-the-script-does), for these reasons:
 
-1. The sign-in check comes first, so a refused run changes nothing.
+1. The sign-in check comes just before the repository is created, the first change, so a refused run changes nothing.
 2. The repository is created before anything that needs it.
 3. Private vulnerability reporting and the protection of releases come with the settings, and roles come after them, so a failed setting stops the script before it invites anyone.
 4. The forum check and the local clone come after the roles, so that a local problem, such as an `origin` that points elsewhere, doesn't stop the roles from being set.

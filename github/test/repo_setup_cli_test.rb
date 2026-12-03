@@ -970,10 +970,26 @@ class RepoSetupCliTest < Minitest::Test
     assert_equal 0, run_cli
   end
 
-  def test_the_sign_in_check_runs_in_a_dry_run_too
-    machine = FakeMachine.new(user: "widget-bot")
+  def test_a_dry_run_goes_ahead_with_any_account_and_says_the_real_run_would_stop
+    machine = FakeMachine.new(user: "widget-bot").with_forum_category(FORUM, "widget")
 
-    assert_equal 2, run_cli("--dry-run", machine: machine)
+    assert_equal 0, run_cli("--dry-run", machine: machine)
+
+    assert_includes @out.string, "To do: gh is signed in as widget-bot, which github.yml lists as maintain. GitHub " \
+                                 "makes whoever creates a repository its admin, so sign in with a person's account " \
+                                 "(gh auth login) to run this. Without --dry-run, the script stops here, before it " \
+                                 "creates anything, and exits with 2."
+    assert_empty machine.repositories
+  end
+
+  def test_an_account_listed_below_admin_may_run_the_script_on_a_repository_that_exists
+    machine = FakeMachine.new(user: "widget-bot").with_forum_category(FORUM, "widget")
+    machine.with_repository(SLUG)
+
+    assert_equal 0, run_cli(machine: machine)
+
+    assert_equal false, machine.repositories.fetch(SLUG)["has_wiki"]
+    refute_includes @out.string, "gh is signed in as"
   end
 
   def test_dry_run_prints_the_role_change_and_sends_none

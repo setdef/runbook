@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require_relative "command_failed"
-require_relative "usage_error"
 
 module RepoSetup
   # The collaborators of one repository and their roles. `wanted` maps each
@@ -22,14 +21,15 @@ module RepoSetup
       @report = report
     end
 
-    # GitHub makes whoever creates a repository its admin. Refuses when that
-    # is an account the config gives a lower role.
-    def check_signed_in_account
+    # Why the account `gh` is signed in as may not create the repository, or
+    # nil when it may. GitHub makes whoever creates a repository its admin,
+    # so an account the config gives a lower role may not.
+    def creator_refusal
       role = @wanted.find { |login, _| same?(login, signed_in) }&.last
       return if role.nil? || role == "admin"
 
-      raise UsageError, "gh is signed in as #{signed_in}, which github.yml lists as #{role}. GitHub makes whoever " \
-                        "creates a repository its admin, so sign in with a person's account (gh auth login) to run this."
+      "gh is signed in as #{signed_in}, which github.yml lists as #{role}. GitHub makes whoever creates a " \
+        "repository its admin, so sign in with a person's account (gh auth login) to run this."
     end
 
     def call
