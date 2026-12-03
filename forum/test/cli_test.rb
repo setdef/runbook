@@ -298,6 +298,14 @@ class CliTest < Minitest::Test
     assert_equal 2, run_cli(path("widget.yml"))
   end
 
+  def test_a_color_that_is_not_six_hexadecimal_digits_exits_2_before_any_request
+    write("widget.yml", ConfigFiles::PROJECT.sub('text_color: "000000"', "text_color: 000000"))
+
+    assert_equal 2, run_cli(path("widget.yml"))
+    assert_includes @err.string, "#{path('widget.yml')}: forum.text_color"
+    assert_empty @forum.verbs
+  end
+
   def test_no_project_file_and_unknown_options_exit_2
     assert_equal 2, run_cli
     assert_equal 2, run_cli("--bogus", path("widget.yml"))

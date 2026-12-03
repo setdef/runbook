@@ -58,7 +58,7 @@ The examples set up a project named Widget, with the slug `widget`, on the forum
    ```
    <!-- SPDX-SnippetEnd -->
 
-   Quote both colors. YAML reads an unquoted color made of digits as a number, so the script sends the forum another color, and nothing fails:
+   Quote both colors. YAML reads an unquoted color made of digits as a number, and the script refuses a color that isn't a string of six hexadecimal digits, with exit status 2 and a message that says which file and key to fix:
 
    <!--
    SPDX-SnippetBegin
@@ -66,8 +66,8 @@ The examples set up a project named Widget, with the slug `widget`, on the forum
    SPDX-SnippetCopyrightText: 2026 setdef
    -->
    ```yaml
-   text_color: 000000     # Wrong: YAML reads it as the number 0, and the script sends "0"
-   color: 001122          # Wrong: YAML reads it as the octal number 594
+   text_color: 000000     # Wrong: YAML reads it as the number 0, and the script refuses it
+   color: 001122          # Wrong: YAML reads it as the octal number 594, and the script refuses it
    text_color: "000000"   # Right
    ```
    <!-- SPDX-SnippetEnd -->
@@ -283,7 +283,7 @@ The `forum` part of the project file:
 | --- | --- | --- |
 | `name` | yes | The category's name. |
 | `slug` | yes | The category's slug, which is part of its address on the forum and of its incoming address. |
-| `color`, `text_color` | yes | Six hexadecimal digits each, with no `#`, in quotes. |
+| `color`, `text_color` | yes | Six hexadecimal digits each, with no `#`, in quotes. The script exits with status 2, and sends no request, for any other value, and for a number: YAML reads an unquoted `000000` as 0. |
 | `style` | yes | Discourse's `style_type` for the category, such as `emoji`. |
 | `emoji` | no | The emoji's name, such as `link`, for the `emoji` style. |
 | `about` | yes | The path of the description's Markdown file, relative to the folder of the project file. |

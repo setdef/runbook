@@ -21,7 +21,7 @@ module ForumSetup
       folder = File.dirname(path)
       new(
         name: required(data, "name", path), slug: required(data, "slug", path),
-        color: required(data, "color", path), text_color: required(data, "text_color", path),
+        color: color(data, "color", path), text_color: color(data, "text_color", path),
         style: required(data, "style", path), emoji: data["emoji"],
         about: read(folder, required(data, "about", path)),
         template: read(folder, required(data, "template", path)),
@@ -38,6 +38,24 @@ module ForumSetup
       raise ConfigError, "#{path}: missing forum.#{name}" if value.nil? || value.to_s.empty?
 
       value.to_s
+    end
+
+    # The category's color named `name`: a string of six hexadecimal digits,
+    # as Discourse takes it. YAML reads an unquoted `000000` as the number 0,
+    # and Discourse would get another color without a word, so a value that
+    # isn't a string is refused with the advice to quote it.
+    def self.color(data, name, path)
+      value = data[name]
+      return required(data, name, path) if value.nil? || value == ""
+
+      unless value.is_a?(String)
+        raise ConfigError, "#{path}: forum.#{name} must be a string of six hexadecimal digits, but YAML read it " \
+                           "as #{value.inspect}. Quote it, such as #{name}: \"000000\""
+      end
+      return value if value.match?(/\A\h{6}\z/)
+
+      raise ConfigError, "#{path}: forum.#{name} must be six hexadecimal digits with no #, such as \"A2C93E\", " \
+                         "not #{value.inspect}"
     end
 
     # The repository the file's `github:` part names, or nil. The forum setup

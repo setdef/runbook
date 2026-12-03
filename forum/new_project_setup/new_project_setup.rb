@@ -57,7 +57,11 @@
 #     PROJECT_FILE    YAML, one per project, shared with the other runbooks
 #                     (see projects/crosslint.yml). Its forum part holds
 #                     name, slug, color, text_color, style, emoji (optional),
-#                     about, and template. about and template are paths of
+#                     about, and template. color and text_color are each
+#                     six hexadecimal digits, with no #, in quotes: the
+#                     script exits with 2 for any other value, a number
+#                     included, since YAML reads an unquoted 000000 as 0.
+#                     about and template are paths of
 #                     Markdown files, relative to the folder of
 #                     PROJECT_FILE: the category's description, and the
 #                     text a new topic starts with. Its github part, when
