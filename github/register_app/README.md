@@ -14,7 +14,7 @@ The examples register the App in `setdef` and save its key in 1Password as `op:/
 
 ## Register the App
 
-1. Say where the key goes. In the site file, `github/github.yml`, add `app_key` with a 1Password secret reference. Copy `github/github.example.yml` to `github/github.yml` first if you have no site file yet; Git ignores `github/github.yml`. The other GitHub scripts read the same file and use nothing in `app_key`, but they stop with exit status 2 when it is malformed, as they do for any mistake in the site file:
+1. Say where the key goes. In the site file, `github/github.yml`, add `app_key` with a 1Password secret reference. Copy `github/github.example.yml` to `github/github.yml` first if you have no site file yet; Git ignores `github/github.yml`. The other GitHub scripts read the same file, but only `register_app.rb` reads `app_key`, so a mistake in it stops neither of them:
 
    <!--
    SPDX-SnippetBegin
@@ -171,7 +171,7 @@ The script doesn't save a key you generate this way. Keep the downloaded file as
 
 ### `app_key` in the site file
 
-`app_key` is a mapping with exactly one of two keys. The other GitHub scripts use nothing in it, but they check it as this script does, and stop with exit status 2 when it is malformed.
+`app_key` is a mapping with exactly one of two keys. Only this script reads it; the other GitHub scripts ignore it.
 
 | Key | What it holds |
 | --- | --- |

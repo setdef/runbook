@@ -22,9 +22,10 @@ module RepoSetup
   # a relative path, so it is refused. A network share is written with
   # slashes, "//server/share/code", which starts with "/"; the form with
   # backslashes, \\server\share, is refused, so a share has one spelling.
-  # `app_key`, optional, is where register_app.rb saves a GitHub App's
-  # private key, a Runbook::SecretSource: a 1Password secret reference to a
-  # field outside any section, or a file.
+  # `app_key`, optional, is the entry that says where register_app.rb saves a
+  # GitHub App's private key, as the file writes it: `load` leaves it
+  # unchecked, and only register_app.rb reads it, through `key_source`, so a
+  # mistake in it stops no other script.
   SiteConfig = Data.define(:forum_url, :collaborators, :local_folders, :local_root, :app_key) do
     # The roles GitHub gives a collaborator on a repository.
     ROLES = %w[pull triage push maintain admin].freeze
@@ -40,7 +41,7 @@ module RepoSetup
       new(forum_url: forum_url(data, path), collaborators: collaborators(data, path),
           local_folders: local_folders(data, path, windows),
           local_root: local_path(data["local_root"], "local_root", path, windows),
-          app_key: app_key(data, path))
+          app_key: data["app_key"])
     rescue Errno::ENOENT
       raise ConfigError, "#{path}: no such file (copy github.example.yml to github.yml and edit it)"
     rescue Psych::Exception => error
@@ -53,16 +54,6 @@ module RepoSetup
       raise ConfigError, "#{path}: forum_url must be an address such as https://forum.example.com" unless url.is_a?(String)
 
       url.chomp("/")
-    end
-
-    def self.app_key(data, path)
-      return nil unless data.key?("app_key")
-
-      Runbook::SecretSource.parse(data["app_key"], key: "app_key", file_example: "~/keys/cutter-for-setdef.pem").tap do |source|
-        OpReference.parse(source.op_reference) if source.op_reference
-      end
-    rescue Runbook::SecretSource::Invalid, OpReference::Invalid => error
-      raise ConfigError, "#{path}: #{error.message}"
     end
 
     def self.local_folders(data, path, windows)
@@ -93,6 +84,21 @@ module RepoSetup
 
         raise ConfigError, "#{path}: the role of #{login} is #{role.inspect}, not one of #{ROLES.join(', ')}"
       end
+    end
+
+    # Where register_app.rb saves a GitHub App's private key: the
+    # Runbook::SecretSource that `app_key` names, a 1Password secret
+    # reference to a field outside any section or a file, or nil when the
+    # site file has no `app_key`. Raises ConfigError, naming `path`, the site
+    # file, when `app_key` is malformed.
+    def key_source(path)
+      return nil if app_key.nil?
+
+      Runbook::SecretSource.parse(app_key, key: "app_key", file_example: "~/keys/cutter-for-setdef.pem").tap do |source|
+        OpReference.parse(source.op_reference) if source.op_reference
+      end
+    rescue Runbook::SecretSource::Invalid, OpReference::Invalid => error
+      raise ConfigError, "#{path}: #{error.message}"
     end
 
     # The folder this computer keeps `name` in: the one `local_folders` lists

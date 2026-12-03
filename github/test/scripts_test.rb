@@ -70,6 +70,18 @@ class GithubScriptsTest < Minitest::Test
     assert_includes out, "Would run: git init -b trunk #{File.join(@dir, 'clone')}"
   end
 
+  # Only register_app.rb reads app_key, so a mistake in it stops neither of these.
+  def test_a_malformed_app_key_stops_neither_the_audit_nor_the_new_repository_script
+    File.write(File.join(@dir, "github.yml"), "app_key:\n  op_reference: op://V/I\n  file: [a]\n", mode: "a")
+    config = File.join(@dir, "github.yml")
+
+    _, err, status = run_script("github/audit/audit.rb", "--gh", @gh, "--config", config, File.join(@dir, "widget.yml"))
+    assert_equal ["", 0], [err, status.exitstatus]
+    _, err, status = run_script("github/new_repo_setup/new_repo_setup.rb", "--dry-run", "--gh", @gh, "--config", config,
+                                "--path", File.join(@dir, "clone"), File.join(@dir, "widget.yml"))
+    assert_equal ["", 0], [err, status.exitstatus]
+  end
+
   def test_register_app_runs_in_a_fresh_process_and_a_dry_run_writes_nothing
     key = File.join(@dir, "cutter.pem")
     File.write(File.join(@dir, "github.yml"), "app_key:\n  file: #{key}\n", mode: "a")

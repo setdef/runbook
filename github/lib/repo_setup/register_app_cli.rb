@@ -110,7 +110,7 @@ module RepoSetup
 
     # Where the site file says the key goes: a 1Password item, or a file.
     def key_store(options)
-      source = SiteConfig.load(options[:config], windows: @windows).app_key
+      source = SiteConfig.load(options[:config], windows: @windows).key_source(options[:config])
       unless source
         raise UsageError, "#{options[:config]} has no app_key: add app_key, with op_reference or file, as github.example.yml shows"
       end
