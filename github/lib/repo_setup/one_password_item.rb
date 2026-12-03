@@ -1,0 +1,132 @@
+# frozen_string_literal: true
+
+require "json"
+require_relative "key_not_saved"
+require_relative "op_command"
+require_relative "usage_error"
+
+module RepoSetup
+  # The 1Password item that receives a GitHub App's private key, named by a
+  # secret reference, op://VAULT/ITEM/FIELD. The item must not exist yet: the
+  # script never overwrites an item, since the one in the way may hold another
+  # App's only copy of its key. The item is a Secure Note titled ITEM, with
+  # the key in a concealed field labeled FIELD, where `op read` finds it, and
+  # the App's ID and page in the fields beside it.
+  class OnePasswordItem
+    # The labels of the fields beside the key.
+    OTHER_FIELDS = ["App ID", "App page"].freeze
+
+    # The note that `reserve` yields, which saves the key.
+    class Reserved
+      def initialize(item) = @item = item
+
+      # Creates the item with the key of `app`, a RegisteredApp. Raises
+      # KeyNotSaved, without the key in its message, when `op` fails.
+      def save(app) = @item.create(app)
+    end
+
+    # `reference` is an OpReference; `op` runs the 1Password CLI, as an
+    # OpCommand does; `log` is where the script says what it is about to do.
+    def initialize(reference, op:, log:)
+      @reference = reference
+      @op = op
+      @log = log
+    end
+
+    def to_s = @reference.to_s
+
+    # What a run that saved the key did, for the report.
+    def saved = "saved its private key in 1Password as #{@reference}"
+
+    # What the person has to do to keep the key, for the report's "To do" lines.
+    def keeping
+      ["keep the item #{@reference.item} in the 1Password vault #{@reference.vault} until each repository that uses " \
+       "the App has the key: GitHub keeps no copy of the private key"]
+    end
+
+    # Raises UsageError unless `op` works, the vault exists, and it has no item
+    # with the reference's name, so that the script stops before anything is
+    # registered. Reads only whether each exists, and writes nothing.
+    def check
+      refuse_a_field_named_like_the_others
+      vault = @reference.vault
+      result = run("check that 1Password has the vault #{vault}", "vault", "get", vault)
+      refuse_vault(result) unless result.success?
+      refuse_item(run("check that the vault #{vault} has no item named #{@reference.item}",
+                      "item", "get", @reference.item, "--vault", vault))
+    end
+
+    # Checks, as `check` does, and yields a Reserved to save the key with.
+    # Returns what the block returns. Nothing is reserved in 1Password, so
+    # nothing is given up when the block ends with no key saved.
+    def reserve
+      check
+      yield Reserved.new(self)
+    end
+
+    # Creates the item, sending it to `op` on standard input, never in an
+    # argument. Use Reserved#save.
+    def create(app)
+      result = run("save the App's private key in 1Password as #{@reference}", "item", "create", "--vault", @reference.vault, "-",
+                   input: JSON.generate(item(app)))
+      return if result.success?
+
+      raise KeyNotSaved, "could not save the private key in 1Password as #{@reference}: #{shown(result.error, app.pem)}"
+    end
+
+    private
+
+    def run(purpose, *args, input: nil)
+      @log.puts "About to #{purpose}: #{@op.words(*args)}"
+      @op.call(*args, input: input)
+    end
+
+    def item(app)
+      { "title" => @reference.item, "category" => "SECURE_NOTE",
+        "fields" => [{ "type" => "CONCEALED", "label" => @reference.field, "value" => app.pem },
+                     { "type" => "STRING", "label" => OTHER_FIELDS[0], "value" => app.id.to_s },
+                     { "type" => "URL", "label" => OTHER_FIELDS[1], "value" => app.html_url }] }
+    end
+
+    # A secret reference that matches two fields of an item reads neither.
+    def refuse_a_field_named_like_the_others
+      return unless OTHER_FIELDS.any? { |label| label.casecmp?(@reference.field) }
+
+      raise UsageError, "op_reference names the field #{@reference.field}, but the item holds the fields " \
+                        "#{OTHER_FIELDS.join(' and ')} too: give the key's field another name"
+    end
+
+    def refuse_vault(result)
+      vault = @reference.vault
+      raise UsageError, "1Password has no vault named #{vault}: give op_reference a vault that exists" if result.error.include?("isn't a vault")
+
+      raise UsageError, "could not reach 1Password with #{@op.words('vault', 'get', vault)}: #{result.error.strip}. " \
+                        "Install the 1Password CLI, op, sign in, and run the script again"
+    end
+
+    # `op item get` says that it found no item only in its message.
+    def refuse_item(result)
+      return if !result.success? && result.error.include?("isn't an item")
+
+      if result.success? || result.error.include?("More than one item matches")
+        raise UsageError, "1Password's vault #{@reference.vault} already has an item named #{@reference.item}: give " \
+                          "op_reference an item that doesn't exist, so no key is overwritten"
+      end
+
+      raise UsageError, "could not tell whether the vault #{@reference.vault} has an item named #{@reference.item}: " \
+                        "#{result.error.strip}"
+    end
+
+    # How many characters of the key in a row count as part of it.
+    KEY_PART = 12
+
+    # `op`'s message, unless it holds part of the key.
+    def shown(error, pem)
+      key = pem.lines.reject { |line| line.start_with?("-----") }.join.delete("\r\n")
+      runs = error.scan(%r{[A-Za-z0-9+/=]{#{KEY_PART},}})
+      return error.strip unless runs.any? { |run| run.chars.each_cons(KEY_PART).any? { |part| key.include?(part.join) } }
+
+      "op's message held part of the key, so it isn't shown"
+    end
+  end
+end
