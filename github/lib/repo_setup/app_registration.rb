@@ -31,8 +31,11 @@ module RepoSetup
     # How the person ends the input, on each system.
     END_OF_INPUT = "(Ctrl-D, or Ctrl-Z then Enter on Windows)"
 
-    # Where the runbook explains how to check that the key is whole in 1Password.
-    CHECK_POINTER = "Step 7 of the runbook explains the check."
+    # Says where the runbook explains the check that the key is whole in
+    # 1Password, by the check's name and its section's heading, which
+    # renumbering the steps leaves as they are. Follows a message that gives
+    # the check's command.
+    CHECK_POINTER = "The runbook explains the line-count check under Register the App."
 
     # What the script says when the person types a blank line at the address prompt.
     NOTHING_TYPED = "Nothing typed. Paste the address, or end the input to stop #{END_OF_INPUT}."

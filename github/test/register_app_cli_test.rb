@@ -520,10 +520,19 @@ class RegisterAppCliTest < Minitest::Test
                                  "Cutter for setdef, and the script has no key for it: generate one on GitHub: #{NEW_KEY_STEPS}"
   end
 
+  # The messages point at the runbook by the check's name and its section's
+  # heading, so the runbook must still have both.
+  def test_the_runbook_has_the_section_and_the_line_count_check_that_the_messages_point_at
+    runbook = File.read(File.expand_path("../register_app/README.md", __dir__))
+
+    assert_includes runbook, "\n## Register the App\n"
+    assert_includes runbook, "op read 'op://Private/Cutter for setdef/private key' | wc -l"
+  end
+
   def stopped_while_saving(reference = "op://Private/Cutter for setdef/private key")
     "Stopped while saving the private key. op may have saved the item before it stopped, so check it before you generate a new " \
-      "key. Check that 1Password gives the key back whole: op read '#{reference}' | wc -l. Step 7 of the runbook explains the " \
-      "check. GitHub registered the App Cutter for setdef, ID 123456, slug cutter-for-setdef. If the check prints 1 or fails, " \
+      "key. Check that 1Password gives the key back whole: op read '#{reference}' | wc -l. The runbook explains the line-count check " \
+      "under Register the App. GitHub registered the App Cutter for setdef, ID 123456, slug cutter-for-setdef. If the check prints 1 or fails, " \
       "generate a new key on GitHub: #{NEW_KEY_STEPS}"
   end
 
@@ -646,8 +655,8 @@ class RegisterAppCliTest < Minitest::Test
 
     assert_includes @err.string, "The item for op://Private/Cutter for setdef/private key exists now, so op may have saved the key " \
                                  "after all. Check it before you generate a new key. Check that 1Password gives the key back " \
-                                 "whole: op read 'op://Private/Cutter for setdef/private key' | wc -l. Step 7 of the runbook " \
-                                 "explains the check. GitHub registered the App Cutter for setdef, ID 123456, slug " \
+                                 "whole: op read 'op://Private/Cutter for setdef/private key' | wc -l. The runbook " \
+                                 "explains the line-count check under Register the App. GitHub registered the App Cutter for setdef, ID 123456, slug " \
                                  "cutter-for-setdef. If the check prints 1 or fails, generate a new key on GitHub: #{NEW_KEY_STEPS}"
     assert_equal 1, op.items.size
     assert_equal 1, op.calls.count(["item", "create", "--vault", "Private", "-"])
@@ -665,8 +674,8 @@ class RegisterAppCliTest < Minitest::Test
 
     assert_includes @err.string, "The script could not tell whether the vault Private has an item named Cutter for setdef: " \
                                  "[ERROR] 2026/12/02 10:00:00 rate limit exceeded. Check that 1Password gives the key back whole: " \
-                                 "op read 'op://Private/Cutter for setdef/private key' | wc -l. Step 7 of the runbook explains " \
-                                 "the check. GitHub registered the App Cutter for setdef, ID 123456, slug cutter-for-setdef, and " \
+                                 "op read 'op://Private/Cutter for setdef/private key' | wc -l. The runbook explains " \
+                                 "the line-count check under Register the App. GitHub registered the App Cutter for setdef, ID 123456, slug cutter-for-setdef, and " \
                                  "keeps no copy of its private key. If there is no item, or the check prints 1 or fails, generate " \
                                  "a new key on GitHub: #{NEW_KEY_STEPS}"
     refute_includes all_output, "MIIE"
@@ -723,7 +732,7 @@ class RegisterAppCliTest < Minitest::Test
 
     assert_includes @err.string, "so op may have saved the key after all. The script creates no second item. Check that " \
                                  "1Password gives the key back whole: op read 'op://Private/Cutter for setdef/private key' | wc -l. " \
-                                 "Step 7 of the runbook explains the check."
+                                 "The runbook explains the line-count check under Register the App."
     assert_includes @err.string, "GitHub registered the App Cutter for setdef, ID 123456, slug cutter-for-setdef. If the check " \
                                  "prints 1 or fails, generate a new key on GitHub: #{NEW_KEY_STEPS}"
     assert_equal 1, op.items.size

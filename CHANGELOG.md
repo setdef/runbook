@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `github/register_app/register_app.rb`: where a message says to check that 1Password gives the key back whole, it points to "the line-count check under Register the App" in the runbook, after the check's command. Before, it pointed to "Step 7", which names the wrong step once the runbook's steps are renumbered.
 - `github/new_repo_setup/new_repo_setup.rb` and `github/audit/audit.rb`: give every `gh` command 600 seconds. A command that runs longer is killed, and the script stops with exit status 1 and says which command ran past how many seconds. Before, a call that hung kept the script waiting forever.
 - `github/new_repo_setup/new_repo_setup.rb`: the `curl` that asks the forum whether the project's category exists ends after 30 seconds, and the report then says under "To do" that it did not check the category. Before, a forum that never answered kept the script waiting forever.
 - `github/new_repo_setup/new_repo_setup.rb`: a dry run for a personal account's repository that doesn't exist yet no longer says it would add the owner as a collaborator when `github.yml` lists them as `admin`. It says the owner is admin, as the real run finds.
