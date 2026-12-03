@@ -77,7 +77,7 @@ The examples set up a public repository, `setdef/widget`, with its clone in `~/c
    Would run: gh api graphql -f query\=mutation\(\$input:\ UpdateRepositoryInput\!\)\ \{\ updateRepository\(input:\ \$input\)\ \{\ clientMutationId\ \}\ \} -f input\[repositoryId\]\=REPOSITORY_ID -f input\[issueCreationPolicy\]\=COLLABORATORS_ONLY -F input\[hasDiscussionsEnabled\]\=false
    Would run: gh api -X PUT repos/setdef/widget/private-vulnerability-reporting
    Would run: gh api -X PUT repos/setdef/widget/immutable-releases
-   Would run: gh api -X POST repos/setdef/widget/rulesets -f name\=Release\ tags -f target\=tag -f enforcement\=active -f conditions\[ref_name\]\[include\]\[\]\=refs/tags/\*\*/v\* -f conditions\[ref_name\]\[exclude\]\[\] -f rules\[\]\[type\]\=update -f rules\[\]\[type\]\=deletion -f bypass_actors\[\]
+   Would run: gh api -X POST repos/setdef/widget/rulesets -f name\=Release\ tags -f target\=tag -f enforcement\=active -f conditions\[ref_name\]\[include\]\[\]\=refs/tags/\*\*/v\[0-9\]\* -f conditions\[ref_name\]\[exclude\]\[\] -f rules\[\]\[type\]\=update -f rules\[\]\[type\]\=deletion -f bypass_actors\[\]
    Would run: gh api -X POST repos/setdef/widget/rulesets -f name\=Release\ 1.0.0 -f target\=tag -f enforcement\=active -f conditions\[ref_name\]\[include\]\[\]\=refs/tags/\*\*/v1.0.0 -f conditions\[ref_name\]\[exclude\]\[\] -f rules\[\]\[type\]\=creation -f rules\[\]\[type\]\=update -f rules\[\]\[type\]\=deletion -F bypass_actors\[\]\[actor_id\]\=5 -f bypass_actors\[\]\[actor_type\]\=RepositoryRole -f bypass_actors\[\]\[bypass_mode\]\=always
    Would run: gh api -X PUT repos/setdef/widget/collaborators/widget-bot -f permission\=maintain
    Would run: git init -b trunk /Users/you/code/setdef/widget
