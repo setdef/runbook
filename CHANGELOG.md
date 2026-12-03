@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `forum/new_project_setup/new_project_setup.rb`: on Windows, reads an API key from a `file` in the site file whatever the file's mode, and prints a warning on standard error that says to keep the file in a folder under your user folder. Before, it refused every key file there, because Ruby on Windows reports the same mode for every file. On any other system, it still refuses a key file that its group or other users can read.
 - `github/new_repo_setup/new_repo_setup.rb`, `github/audit/audit.rb`, and `github/register_app/register_app.rb`: on Windows, a folder in the site file, `local_folders` or `local_root`, may start with a drive letter, a colon, and `/` or `\`, such as `C:/Users/you/code`. Before, the scripts refused it and exited with status 2. On any other system, a folder still starts with `/` or `~/`.
 - `github/new_repo_setup/new_repo_setup.rb`: for a repository with a tag of 1.0.0 or later, creates the `stable` branch at the newest release tag's commit when it is missing, and fast-forwards it to that commit when it is behind, before it makes `stable` the default branch. It never moves `stable` any other way: a `stable` branch that has diverged from the release is left as it is, with a "To do" line, and the default branch stays as it is. A repository set up by an earlier version needs one run.
 - `github/audit/audit.rb`: reports a missing, lagging, or diverged `stable` branch as drift.

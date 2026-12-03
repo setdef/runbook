@@ -16,10 +16,11 @@ class CliTest < Minitest::Test
     @github = FakeGithub.new
   end
 
-  def run_cli(*argv, key_runner: ->(_argv) { [KEY, true] }, gateway: @forum, cwd: path(""))
+  def run_cli(*argv, key_runner: ->(_argv) { [KEY, true] }, gateway: @forum, cwd: path(""), windows: false, key_mode: 0o600)
     ForumSetup::Cli.new(argv, default_site: path("forum.yml"), help: "HELP TEXT\n", home: path(""), cwd: cwd,
                               out: @out, err: @err, key_runner: key_runner, gateway: gateway,
-                              github_gateway: @github).run
+                              github_gateway: @github, windows: windows,
+                              key_stat: ->(_file) { Struct.new(:mode).new(0o100000 | key_mode) }).run
   end
 
   def widget = @forum.categories["widget"]
@@ -258,10 +259,9 @@ class CliTest < Minitest::Test
   def test_a_key_file_that_others_can_read_exits_2_before_any_request
     key_file = path("key")
     File.write(key_file, KEY)
-    File.chmod(0o644, key_file)
     write("forum.yml", ConfigFiles::SITE.sub(/op_reference: .*/, "file: #{key_file}"))
 
-    assert_equal 2, run_cli(path("widget.yml"))
+    assert_equal 2, run_cli(path("widget.yml"), key_mode: 0o644)
     assert_includes @err.string, "chmod 600"
     assert_empty @forum.requests
   end
@@ -269,10 +269,20 @@ class CliTest < Minitest::Test
   def test_a_key_file_only_its_owner_can_read_is_the_key
     key_file = path("key")
     File.write(key_file, "#{KEY}\n")
-    File.chmod(0o600, key_file)
     write("forum.yml", ConfigFiles::SITE.sub(/op_reference: .*/, "file: #{key_file}"))
 
     assert_equal 0, run_cli(path("widget.yml"), key_runner: ->(_argv) { flunk "ran a command" })
+    refute_includes @err.string, "Windows"
+  end
+
+  def test_on_windows_a_key_file_is_the_key_whatever_its_mode_and_the_run_warns_on_standard_error
+    key_file = path("key")
+    File.write(key_file, "#{KEY}\n")
+    write("forum.yml", ConfigFiles::SITE.sub(/op_reference: .*/, "file: #{key_file}"))
+
+    assert_equal 0, run_cli(path("widget.yml"), windows: true, key_mode: 0o644)
+    assert_includes @err.string, "#{key_file} holds the API key, and this script can't check who may read it on Windows"
+    refute_includes @err.string, KEY
   end
 
   def test_an_address_pattern_without_the_slug_placeholder_exits_2

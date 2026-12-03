@@ -34,7 +34,7 @@ The examples set up a project named Widget, with the slug `widget`, on the forum
    Under `api_key`, give `op_reference` or `file`, not both:
 
    - `op_reference` is a 1Password secret reference, written `op://VAULT/ITEM/FIELD`. The script runs `op read` on it, without a shell, and takes the key from its standard output.
-   - `file` is the path of a file that holds the key, such as `~/.config/forum/api-key`. Run `chmod 600` on the file, so that only you can read it. The script exits with status 2, and sends no request, when the file's group or other users can read it.
+   - `file` is the path of a file that holds the key, such as `~/.config/forum/api-key`. Run `chmod 600` on the file, so that only you can read it. The script exits with status 2, and sends no request, when the file's group or other users can read it. On Windows, it reads the file and prints a warning on standard error instead; see [A key file on Windows](#a-key-file-on-windows).
 
    An environment variable is not a source. Every child process inherits the environment, and the system shows every process's arguments to other users, so the script takes the key from a file or from a command's standard output. It puts the key only in request headers, never prints it, and puts it in no process's arguments.
 
@@ -264,6 +264,10 @@ The `forum` part of the project file:
 | `template` | yes | The path of the template's Markdown file, relative to the folder of the project file. |
 
 From the file's `github` part, when there is one, the script reads `repository` and ignores the rest.
+
+### A key file on Windows
+
+Ruby on Windows doesn't apply a file's mode, and reports the same mode for every file, so the script can't check who may read a key file. On Windows it reads the file whatever its mode, and prints a warning on standard error that says to keep it in a folder under your user folder, such as `C:\Users\you\.config\forum`. A file takes the permissions of its folder, and a folder under your user folder takes them from your user folder, which only you, the administrators, and the system can open by default. A folder elsewhere, such as one at the top of a drive, may be open to every account on the computer. Write the path in the site file with slashes, `C:/Users/you/.config/forum/api-key`, or with backslashes, without quotes or in single quotes. A key from 1Password has no file to protect, so the script prints no warning for `op_reference`.
 
 ### What the script does
 

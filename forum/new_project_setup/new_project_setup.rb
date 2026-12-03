@@ -72,10 +72,12 @@
 #     shell, and takes the key from its standard output. With file, it
 #     reads the key from that file, which only its owner may be able to
 #     read (chmod 600): it exits with 2 when the file's group or other
-#     users can read it. An environment variable is not a source, since
-#     every child process inherits the environment. The key goes only in
-#     the Api-Key request header. The script never prints it, and puts it
-#     in no process's arguments.
+#     users can read it. On Windows, where Ruby doesn't apply a file's
+#     mode, it reads the file and warns on standard error to keep it in
+#     a folder under the user folder. An environment variable is not a
+#     source, since every child process inherits the environment. The
+#     key goes only in the Api-Key request header. The script never
+#     prints it, and puts it in no process's arguments.
 #
 # OPTIONS
 #     -n, --dry-run     Print each request to the forum, with the key

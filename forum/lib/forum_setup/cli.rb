@@ -17,7 +17,9 @@ module ForumSetup
   # The command line: reads the options, builds the objects, runs the setup,
   # and turns what goes wrong into a message on `err` and an exit status.
   # `gateway` is the port to the forum, and `key_runner` the port that runs
-  # the key command; both default to the real ones.
+  # the key command; both default to the real ones. `windows` says whether
+  # this system is Windows, where a key file's mode means nothing, and
+  # `key_stat` is the port that reads that mode, as ApiKey describes.
   class Cli
     # The exit status of a run that did what was asked, and of `--help`.
     SUCCESS = 0
@@ -29,7 +31,7 @@ module ForumSetup
 
     def initialize(argv, default_site:, help:, home: Dir.home, cwd: Dir.pwd,
                    out: $stdout, err: $stderr, gateway: HttpGateway.new, key_runner: ApiKey::DEFAULT_RUNNER,
-                   github_gateway: HttpGateway.new)
+                   github_gateway: HttpGateway.new, windows: Gem.win_platform?, key_stat: File.method(:stat))
       @argv = argv
       @default_site = default_site
       @help = help
@@ -40,6 +42,8 @@ module ForumSetup
       @gateway = gateway
       @key_runner = key_runner
       @github_gateway = github_gateway
+      @windows = windows
+      @key_stat = key_stat
     end
 
     def run
@@ -87,7 +91,7 @@ module ForumSetup
 
     def setup(options, project, report)
       site = SiteConfig.load(options[:site])
-      key = ApiKey.new(site, runner: @key_runner).value
+      key = ApiKey.new(site, runner: @key_runner, windows: @windows, err: @err, stat: @key_stat).value
       gateway = options[:dry_run] ? DryRunGateway.new(@out) : @gateway
       discourse = Discourse.new(site: site, api_key: key, gateway: gateway, log: @err)
       CategorySetup.new(site: site, project: project, discourse: discourse, report: report)

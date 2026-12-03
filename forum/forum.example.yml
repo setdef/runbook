@@ -13,7 +13,9 @@ api_key:
   # script runs `op read` on it and takes the key from its output.
   op_reference: op://VAULT/ITEM/FIELD
   # The path of a file that holds the key. Only its owner may be able to
-  # read it (chmod 600): the script refuses it otherwise.
+  # read it (chmod 600): the script refuses it otherwise. On Windows, the
+  # script can't check that, so it reads the file and warns you to keep it
+  # in a folder under your user folder, such as C:/Users/you/.config/forum.
   # file: ~/.config/forum/api-key
 
 # A category's incoming address. %{slug} becomes the category's slug.
