@@ -13,6 +13,7 @@ require "shellwords"
 # `interactive`, and `inputs` what each command got on standard input.
 class FakeOp
   attr_reader :calls, :interactive_calls, :inputs, :items, :terminal
+  attr_writer :signed_in
 
   # `vaults` are the vaults the account has. `signed_in` false makes every
   # command fail as op does with no account signed in. `create_error`, when

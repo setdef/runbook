@@ -2,6 +2,7 @@
 
 require_relative "command_failed"
 require_relative "key_not_saved"
+require_relative "key_store_unavailable"
 require_relative "manifest_conversion"
 require_relative "opener"
 require_relative "redirect_address"
@@ -24,8 +25,11 @@ module RepoSetup
                     "then Settings to the right of the organization; in the left sidebar, click Developer settings, then " \
                     "GitHub Apps; next to the App, click Edit; in the left sidebar, click Credentials, then Key pairs; click New key."
 
+    # How the person ends the input, on each system.
+    END_OF_INPUT = "(Ctrl-D, or Ctrl-Z then Enter on Windows)"
+
     # What the script says when the person types a blank line at the address prompt.
-    NOTHING_TYPED = "Nothing typed. Paste the address, or end the input to stop (Ctrl-D, or Ctrl-Z then Enter on Windows)."
+    NOTHING_TYPED = "Nothing typed. Paste the address, or end the input to stop #{END_OF_INPUT}."
 
     # `manifest` is an AppManifest; `key_store` is where the key goes, a
     # KeyFile or a OnePasswordItem; `terminal` a Terminal, `opener` an Opener, `conversion` a
@@ -58,6 +62,7 @@ module RepoSetup
       @key_store.check
       @out.puts "Would write a page that posts this manifest to #{@manifest.form_action('STATE')}:", @manifest.pretty_json
       @out.puts "Would run: #{[*@opener.command, 'PAGE'].join(' ')}",
+                *@key_store.would_check.map { |command| "Would run: #{command}" },
                 "Would run: POST #{format(ManifestConversion::URL, 'CODE')}",
                 *@key_store.would_run.map { |command| "Would run: #{command}" },
                 "Would run: #{[*@opener.command, 'https://github.com/apps/SLUG/installations/new'].join(' ')}"
@@ -69,6 +74,7 @@ module RepoSetup
     def register(reserved)
       state = @new_state.call
       code = RegistrationPage.new(@manifest, state).write(tmpdir: @tmpdir) { |page| code_from_browser(page, state) }
+      until_available("stop", stopped_before_exchange) { reserved.ready }
       app = exchange(code)
       save_key(reserved, app)
       app
@@ -109,6 +115,24 @@ module RepoSetup
 
     def no_address
       "The input ended before an address, so the script stopped. If you created the App, it has no saved private key: generate one #{NEW_KEY_STEPS}"
+    end
+
+    # Runs the block until it raises no KeyStoreUnavailable. After each such
+    # error, says why and waits for Enter to run it again; when the input
+    # ends instead, raises CommandFailed with `gave_up`. `ending` says what
+    # ending the input does.
+    def until_available(ending, gave_up)
+      yield
+    rescue KeyStoreUnavailable => error
+      @terminal.say error.message
+      raise CommandFailed, gave_up unless @terminal.confirm("Press Enter to try again, or end the input to #{ending} #{END_OF_INPUT}.")
+
+      retry
+    end
+
+    def stopped_before_exchange
+      "Stopped before asking GitHub for the App's private key. GitHub has created the App #{@manifest.name}, and the " \
+        "script has no key for it: generate one #{NEW_KEY_STEPS}"
     end
 
     # The person has created the App by now, so whatever stops the exchange

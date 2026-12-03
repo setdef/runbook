@@ -26,6 +26,9 @@ module RepoSetup
         @written = false
       end
 
+      # Does nothing: the file exists, so it can take the key.
+      def ready = nil
+
       # Writes the private key of `app`, a RegisteredApp, as `write` does.
       def save(app) = write(app.pem)
 
@@ -104,6 +107,10 @@ module RepoSetup
     end
 
     def to_s = @path
+
+    # The commands that check, just before the key exists, that the file can
+    # take it, for a dry run: none.
+    def would_check = []
 
     # The commands that saving the key runs, for a dry run: none.
     def would_run = []

@@ -50,7 +50,10 @@
 #        https://github.com and carries this run's state, takes the code
 #        from it, and asks again when it doesn't, or when you type a blank
 #        line. It removes the page once it has the code, or when you stop.
-#     4. Trades the code for the App's ID and private key with
+#     4. With op_reference, runs op vault get VAULT again, so that
+#        1Password approves op before the key exists, and asks you to sign
+#        in or unlock it and press Enter while it fails, or end the input
+#        to stop. Then trades the code for the App's ID and private key with
 #        POST https://api.github.com/app-manifests/CODE/conversions, with
 #        a time limit of 30 seconds each to connect, send, and read, and
 #        no credential: the code is the credential.
@@ -97,8 +100,9 @@
 # EXIT STATUS
 #     0    The App is registered and its key saved (or, with --dry-run,
 #          the steps are printed)
-#     1    You stopped before the browser opened, or ended the input before
-#          you gave an address, GitHub refused the code or gave no answer,
+#     1    You stopped before the browser opened, ended the input before
+#          you gave an address, or ended it while op vault get failed before
+#          the exchange, GitHub refused the code or gave no answer,
 #          or the key could not be saved. When it stops after you pasted
 #          an address, the message says GitHub may already have created the
 #          App, which has no saved key, and gives the steps to generate a

@@ -10,6 +10,7 @@ class AppRegistrationTest < Minitest::Test
   class FullDisk
     def to_s = "KEY"
     def reserve = yield(self)
+    def ready = nil
     def save(_app) = raise(RepoSetup::KeyNotSaved, "could not write the private key to KEY: No space left on device")
   end
 

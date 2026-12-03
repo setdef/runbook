@@ -88,6 +88,7 @@ The examples register the App in `setdef` and save its key in 1Password as `op:/
    -->
    ```text
    Would run: open PAGE
+   Would run: op vault get Private
    Would run: POST https://api.github.com/app-manifests/CODE/conversions
    Would run: op item create --vault Private -
    Would run: open https://github.com/apps/SLUG/installations/new
@@ -98,7 +99,7 @@ The examples register the App in `setdef` and save its key in 1Password as `op:/
    ```
    <!-- SPDX-SnippetEnd -->
 
-   It sends nothing to GitHub, opens nothing, and creates nothing. With `file`, it runs no `op` command, and its report says `wrote its private key to` the file's path. `open` is the command that opens a page in your browser on macOS. On Windows the script runs `explorer.exe`, and elsewhere `xdg-open`.
+   It sends nothing to GitHub, opens nothing, and creates nothing. With `file`, it runs and lists no `op` command, and its report says `wrote its private key to` the file's path. `open` is the command that opens a page in your browser on macOS. On Windows the script runs `explorer.exe`, and elsewhere `xdg-open`.
 
 3. Run it for real:
 
@@ -116,9 +117,11 @@ The examples register the App in `setdef` and save its key in 1Password as `op:/
 
 4. On the page, click **Register on GitHub**. GitHub shows the App's name, which you can still change. Click **Create GitHub App**.
 
-5. Copy the address from your browser's address bar, and paste it at the script's prompt. The script checks that the address is on `https://github.com` and comes from this run, and asks again when it doesn't, or when you press Enter with nothing typed. To stop instead, end the input (Ctrl-D, or Ctrl-Z then Enter on Windows). The script then asks GitHub for the App's ID and private key, saves the key, and prints a report with the App's ID, slug, and page.
+5. Copy the address from your browser's address bar, and paste it at the script's prompt. The script checks that the address is on `https://github.com` and comes from this run, and asks again when it doesn't, or when you press Enter with nothing typed. To stop instead, end the input (Ctrl-D, or Ctrl-Z then Enter on Windows). With `op_reference`, the script then runs `op vault get` again, so that 1Password approves `op` before the key exists. Then it asks GitHub for the App's ID and private key, saves the key, and prints a report with the App's ID, slug, and page.
 
-   Work through steps 3 to 5 without a break. The script saves the key in 1Password with `op item create` only after you paste the address. If `op` can't save it then, for example because its sign-in has expired, the script writes the key nowhere, and you generate a new key, as [Afterward](#afterward) says.
+   1Password's approval of `op` expires after 10 minutes without an `op` command, and when 1Password locks ([1Password app integration security](https://www.1password.dev/cli/app-integration-security)), and you may spend that long in your browser. So 1Password may ask you to approve `op` again after you paste the address: approve it. When `op vault get` fails there, `op` says why on your terminal, and the script says "Press Enter to try again, or end the input to stop." Sign in to 1Password or unlock it, and press Enter. The script hasn't asked GitHub for the key yet, and the code in the address stays good until GitHub's hour ends. If you end the input instead, the script stops with exit status 1, and the App that GitHub created has no key until you generate one, as [Afterward](#afterward) says.
+
+   If `op` can't save the key after GitHub has sent it, the script writes the key nowhere, and you generate a new key, as [Afterward](#afterward) says.
 
 6. The script says "Press Enter to open the installation page, where you pick the repositories." Press Enter, choose **Only select repositories**, pick the repositories that use Cutter, and click **Install** ([Installing your own GitHub App](https://docs.github.com/en/apps/using-github-apps/installing-your-own-github-app)). [Why only the repositories that use it](#why-only-the-repositories-that-use-it) says why. To leave it for later, end the input instead (Ctrl-D, or Ctrl-Z then Enter on Windows): the report holds the page's address.
 
@@ -136,7 +139,7 @@ The examples register the App in `setdef` and save its key in 1Password as `op:/
 
    A private key in PEM form has a line for its start, a line for its end, and lines of base64 between them, so the number is well over 1. A `1` means the key came back on one line; generate a new key, as [Afterward](#afterward) says, and keep it in a file until you have a way to keep its lines in 1Password. Keep the single quotes, which a reference with spaces in it needs.
 
-The script exits with status 0 when the App is registered and its key saved. It exits with 1 when you stop before the browser opens or end the input before you give an address, when GitHub refuses the code or gives no answer, or when the key can't be saved. When it stops after you paste an address, the script says that GitHub may already have created the App, gives the App's name, and gives the steps to generate a new key. It never prints the key, and when it can't save the key in 1Password, it writes it nowhere else. It exits with 2, before it opens anything, for bad usage: a site file that is missing, has no `app_key`, or has a bad one; an `op` that is missing, signed out, or locked; a vault that doesn't exist, or an item that does; a key file that exists, that is in a folder that doesn't, or that the script can't create; or an organization or App name that GitHub would refuse. A run that is killed, with `kill -9` for example, can't remove the empty key file it made, so the next run exits with 2 and says the file may be left over from it: delete the file if it holds nothing.
+The script exits with status 0 when the App is registered and its key saved. It exits with 1 when you stop before the browser opens, end the input before you give an address, or end it while 1Password doesn't answer before the script asks GitHub for the key, when GitHub refuses the code or gives no answer, or when the key can't be saved. When it stops after you paste an address, the script says that GitHub may already have created the App, gives the App's name, and gives the steps to generate a new key. It never prints the key, and when it can't save the key in 1Password, it writes it nowhere else. It exits with 2, before it opens anything, for bad usage: a site file that is missing, has no `app_key`, or has a bad one; an `op` that is missing, signed out, or locked; a vault that doesn't exist, or an item that does; a key file that exists, that is in a folder that doesn't, or that the script can't create; or an organization or App name that GitHub would refuse. A run that is killed, with `kill -9` for example, can't remove the empty key file it made, so the next run exits with 2 and says the file may be left over from it: delete the file if it holds nothing.
 
 ## Afterward
 
@@ -262,6 +265,8 @@ The script prints the page's path, waits for Enter, and runs `open PAGE` (`explo
 GitHub sends your browser to the `redirect_url` with a temporary `code` and the `state` in the address. The script reads the address you paste, and refuses it, and asks again, when it isn't on `https://github.com`, when its state differs from this run's, or when it has no code. A different state means the address came from another registration. Once it has the code, or when you stop, the script deletes the page and its folder.
 
 #### 4. Trade the code for the App's ID and key
+
+With `op_reference`, the script first runs `op vault get Private` again, with your terminal as its standard input and standard error, as in step 1. When it fails, the script says so, and waits for Enter to run it again, or for the end of the input to stop with exit status 1. It sends GitHub the code only once `op vault get` succeeds, so that 1Password has just approved `op` when the key arrives.
 
 The script says on standard error that it is about to ask GitHub, then sends:
 

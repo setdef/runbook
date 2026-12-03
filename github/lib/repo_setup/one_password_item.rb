@@ -2,6 +2,7 @@
 
 require "json"
 require_relative "key_not_saved"
+require_relative "key_store_unavailable"
 require_relative "op_command"
 require_relative "usage_error"
 
@@ -24,6 +25,9 @@ module RepoSetup
     class Reserved
       def initialize(item) = @item = item
 
+      # Raises KeyStoreUnavailable unless 1Password answers now, as OnePasswordItem#ready does.
+      def ready = @item.ready
+
       # Creates the item with the key of `app`, a RegisteredApp. Raises
       # KeyNotSaved, without the key in its message, when `op` fails.
       def save(app) = @item.create(app)
@@ -41,6 +45,10 @@ module RepoSetup
     end
 
     def to_s = @reference.to_s
+
+    # The commands that check, just before the key exists, that the item can
+    # take it, for a dry run.
+    def would_check = [@op.words("vault", "get", @reference.vault)]
 
     # The commands that saving the key runs, for a dry run.
     def would_run = [@op.words("item", "create", "--vault", @reference.vault, "-")]
@@ -73,6 +81,20 @@ module RepoSetup
     def reserve
       check
       yield Reserved.new(self)
+    end
+
+    # Raises KeyStoreUnavailable unless `op vault get` succeeds now, letting
+    # `op` ask the person to sign in or unlock 1Password first. 1Password's
+    # approval of `op` lapses after some minutes without a command, which a
+    # person spends in the browser, so the script asks again just before
+    # GitHub gives it the key, while stopping still costs nothing. Use
+    # Reserved#ready.
+    def ready
+      result = reach_vault
+      return if result.success?
+
+      raise KeyStoreUnavailable, "#{unreachable(result)}: sign in to 1Password or unlock it. The script hasn't asked GitHub " \
+                                 "for the App's private key yet."
     end
 
     # Creates the item, sending it to `op` on standard input, never in an

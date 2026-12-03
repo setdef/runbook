@@ -62,10 +62,12 @@ class RegisterAppCliTest < Minitest::Test
   end
 
   # `typed` is what the person types, a line each: Enter, the address, Enter.
+  # A line may be a lambda, which runs when the script reads that line and
+  # returns it, for what the person does before they type it.
   # Each run reads the site file `config` names with --config, or, when it is
   # nil, the default site file, default.yml in @home.
   def run_cli(*argv, config: @config, typed: ["", ADDRESS, ""], windows: false, opener: @opener, http: @http, op: @op,
-              input: StringIO.new(typed.map { |line| "#{line}\n" }.join))
+              input: typing(typed))
     argv = ["--config", config, *argv] if config
     RepoSetup::RegisterAppCli.new(argv, help: "HELP TEXT\n", default_config: File.join(@home, "default.yml"), home: @home,
                                         cwd: @home, out: @out, err: @err, input: input, opener: opener, http: http,
@@ -74,6 +76,24 @@ class RegisterAppCliTest < Minitest::Test
   end
 
   def all_output = @out.string + @err.string
+
+  # Standard input that gives `lines` a line at a time, as the person types them.
+  def typing(lines)
+    queue = lines.dup
+    StringIO.new.tap do |input|
+      input.define_singleton_method(:gets) do |*|
+        line = queue.shift
+        line = line.call if line.respond_to?(:call)
+        line && "#{line}\n"
+      end
+    end
+  end
+
+  # An opener that signs `op` out as the browser opens, as 1Password does
+  # when its approval lapses while the person is in the browser.
+  def signing_out_on_open(op)
+    @opener.tap { |opener| opener.define_singleton_method(:call) { |target| super(target).tap { op.signed_in = false } } }
+  end
 
   def test_registers_the_app_saves_its_key_and_reports_it
     assert_equal 0, run_cli
@@ -434,6 +454,43 @@ class RegisterAppCliTest < Minitest::Test
     assert_equal [[%w[vault get Private], ["item", "get", "Cutter for setdef", "--vault", "Private"]]], seen
   end
 
+  def test_asks_1password_again_after_the_address_and_before_asking_github_for_the_key
+    use_1password
+    op = @op
+    seen = []
+    @http.define_singleton_method(:call) { |*args| super(*args).tap { seen << op.interactive_calls.dup } }
+
+    assert_equal 0, run_cli
+
+    assert_equal [[%w[vault get Private], %w[vault get Private]]], seen
+  end
+
+  def test_when_1password_does_not_answer_before_the_exchange_says_so_and_tries_again_after_enter
+    use_1password
+    signing_out_on_open(@op)
+
+    assert_equal 0, run_cli(typed: ["", ADDRESS, -> { @op.signed_in = true and "" }, ""])
+
+    assert_includes @err.string, "op vault get Private failed, and op says why above: sign in to 1Password or unlock it. " \
+                                 "The script hasn't asked GitHub for the App's private key yet."
+    assert_includes @err.string, "Press Enter to try again, or end the input to stop"
+    assert_includes @op.terminal.string, "You are not currently signed in"
+    assert_equal 1, @http.requests.size
+    assert_equal PEM, @op.read("op://Private/Cutter for setdef/private key")
+  end
+
+  def test_ending_the_input_while_1password_does_not_answer_asks_github_for_nothing_and_says_how_to_get_a_key
+    use_1password
+    signing_out_on_open(@op)
+
+    assert_equal 1, run_cli(typed: ["", ADDRESS])
+
+    assert_empty @http.requests
+    assert_includes @err.string, "Stopped before asking GitHub for the App's private key. GitHub has created the App " \
+                                 "Cutter for setdef, and the script has no key for it: generate one on GitHub: #{NEW_KEY_STEPS}"
+    refute(@op.calls.any? { |args| args.include?("create") })
+  end
+
   def test_an_item_that_exists_vault_that_does_not_or_op_that_is_signed_out_exits_with_2_before_opening_anything
     {
       "an item in the way" => FakeOp.new.with_item("Private", "Cutter for setdef"),
@@ -469,7 +526,8 @@ class RegisterAppCliTest < Minitest::Test
     assert_equal 0, run_cli("--dry-run", typed: [])
 
     assert_equal [%w[vault get Private], ["item", "get", "Cutter for setdef", "--vault", "Private"]], @op.calls
-    assert_includes @out.string, "Would run: op item create --vault Private -"
+    assert_includes @out.string, "Would run: op vault get Private\nWould run: POST https://api.github.com/app-manifests/CODE/conversions\n" \
+                                 "Would run: op item create --vault Private -"
     assert_includes @out.string, "Would change: saved its private key in 1Password as op://Private/Cutter for setdef/private key"
     assert_empty @opener.targets
     assert_empty @http.requests
