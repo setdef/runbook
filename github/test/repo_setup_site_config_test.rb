@@ -131,7 +131,8 @@ class RepoSetupSiteConfigTest < Minitest::Test
     reference = key_source("collaborators: {}\napp_key:\n  op_reference: op://Private/Cutter for setdef/private key\n")
     file = key_source("collaborators: {}\napp_key:\n  file: ~/keys/cutter.pem\n")
 
-    assert_equal ["op://Private/Cutter for setdef/private key", nil], [reference.op_reference, reference.file]
+    assert_equal [RepoSetup::OpReference.new(vault: "Private", item: "Cutter for setdef", field: "private key"), nil],
+                 [reference.op_reference, reference.file]
     assert_equal [nil, "~/keys/cutter.pem"], [file.op_reference, file.file]
   end
 

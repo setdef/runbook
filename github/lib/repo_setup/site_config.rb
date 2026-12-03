@@ -87,16 +87,16 @@ module RepoSetup
     end
 
     # Where register_app.rb saves a GitHub App's private key: the
-    # Runbook::SecretSource that `app_key` names, a 1Password secret
-    # reference to a field outside any section or a file, or nil when the
-    # site file has no `app_key`. Raises ConfigError, naming `path`, the site
-    # file, when `app_key` is malformed.
+    # Runbook::SecretSource that `app_key` names, or nil when the site file
+    # has no `app_key`. Its `op_reference`, when it has one, is the OpReference
+    # of a 1Password secret reference to a field outside any section, already
+    # checked, so a caller never parses the text again. Raises ConfigError,
+    # naming `path`, the site file, when `app_key` is malformed.
     def key_source(path)
       return nil if app_key.nil?
 
-      Runbook::SecretSource.parse(app_key, key: "app_key", file_example: "~/keys/cutter-for-setdef.pem").tap do |source|
-        OpReference.parse(source.op_reference) if source.op_reference
-      end
+      source = Runbook::SecretSource.parse(app_key, key: "app_key", file_example: "~/keys/cutter-for-setdef.pem")
+      source.op_reference ? source.with(op_reference: OpReference.parse(source.op_reference)) : source
     rescue Runbook::SecretSource::Invalid, OpReference::Invalid => error
       raise ConfigError, "#{path}: #{error.message}"
     end

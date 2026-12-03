@@ -116,7 +116,7 @@ module RepoSetup
       end
       return KeyFile.new(@paths.resolve(source.file), err: @err, windows: @windows) if source.file
 
-      OnePasswordItem.new(OpReference.parse(source.op_reference), op: @op.call(options[:op]), log: @err)
+      OnePasswordItem.new(source.op_reference, op: @op.call(options[:op]), log: @err)
     end
   end
 end
