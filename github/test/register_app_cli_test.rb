@@ -476,6 +476,21 @@ class RegisterAppCliTest < Minitest::Test
     assert_equal ["/opt/op", "--account", "my team"], @op_command
   end
 
+  # With no command, the arguments would start whatever program is named
+  # vault or item, and item create would hand it the key.
+  def test_refuses_an_op_command_with_no_words_before_running_anything
+    use_1password
+
+    ["", "  "].each do |command|
+      @op_command = nil
+
+      assert_equal 2, run_cli("--op", command, "--dry-run", typed: []), command.inspect
+      assert_includes @err.string, "--op needs a command"
+      assert_nil @op_command
+      assert_empty @op.calls
+    end
+  end
+
   def test_runs_op_by_default
     use_1password
 

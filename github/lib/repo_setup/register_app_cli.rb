@@ -84,13 +84,20 @@ module RepoSetup
         o.on("--org ORG") { |org| options[:org] = org }
         o.on("--name NAME") { |name| options[:name] = name }
         o.on("--config FILE") { |file| options[:config] = @paths.resolve(file) }
-        o.on("--op COMMAND") { |command| options[:op] = Shellwords.split(command) }
+        o.on("--op COMMAND") { |command| options[:op] = op_command(command) }
         o.on("-n", "--dry-run") { options[:dry_run] = true }
         o.on("-h", "--help") do
           options[:help] = true
           @out.puts @help
         end
       end
+    end
+
+    def op_command(command)
+      words = Shellwords.split(command)
+      raise UsageError, "--op needs a command, such as op or /usr/local/bin/op" if words.empty?
+
+      words
     end
 
     def registration(options)
