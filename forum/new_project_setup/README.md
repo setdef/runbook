@@ -206,7 +206,7 @@ The examples set up a project named Widget, with the slug `widget`, on the forum
 
 6. Apply the patch, in the same clone. It still has the commit you sent as its branch tip, and `git am` can't apply it a second time, so first move the branch back to the remote's. `git reset --keep` keeps your uncommitted changes, and stops without changing anything if one of them would be overwritten ([`git reset`](https://git-scm.com/docs/git-reset)). The commit stays in the reflog. Then give the patch to `git am`, which keeps the commit's author.
 
-   Apply it first from the public link under the topic's first post. The [discourse-git-patches](https://github.com/setdef/discourse-git-patches) plugin, which posts a patch sent by email whole and offers it for download, puts the link there as "Download this patch", with the command that applies it. The link, `/git-patches/POST_ID.patch`, needs no API key and works for anyone who can see the post, so it comes first:
+   Apply it first from the public link. Open the topic in your browser, and look under its first post for "Download this patch", with the command that applies it. The [discourse-git-patches](https://github.com/setdef/discourse-git-patches) plugin, which posts a patch sent by email whole and offers it for download, adds the link. Its address ends in `/git-patches/POST_ID.patch`, and the number in that address is the `POST_ID` in the commands below. The link needs no API key and works for anyone who can see the post, so it comes first:
 
    <!--
    SPDX-SnippetBegin
@@ -220,7 +220,7 @@ The examples set up a project named Widget, with the slug `widget`, on the forum
    ```
    <!-- SPDX-SnippetEnd -->
 
-   `POST_ID` is the number in that link. `curl` fetches as a visitor who isn't signed in, so in a category that only some people can see it gets a 404.
+   `curl` fetches as a visitor who isn't signed in, so in a category that only some people can see it gets a 404.
 
    When the forum doesn't run the plugin, or `curl` gets a 404, fall back to the raw email of the topic's first post, which needs the admin API key. These commands use the `forum_curl` function from [What the script does](#what-the-script-does), so define it first:
 
