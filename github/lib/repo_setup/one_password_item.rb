@@ -69,6 +69,11 @@ module RepoSetup
         unavailable("could not save the private key in 1Password as #{@reference}: #{shown(result.error, app.pem)}")
       end
 
+      # A sentence that tells the person how to check that 1Password gives the
+      # key back whole. The command it gives prints the number of lines of the
+      # key, never the key.
+      def key_check = "Check that 1Password gives the key back whole: op read '#{@reference}' | wc -l"
+
       private
 
       def unavailable(reason) = raise(KeyStoreUnavailable, reason)
@@ -98,8 +103,7 @@ module RepoSetup
 
       def maybe_saved
         "op item create failed, but the vault #{@reference.vault} has an item named #{@reference.item} now, so op may have saved " \
-          "the key after all. The script creates no second item. Check that 1Password gives the key back whole: " \
-          "op read '#{@reference}' | wc -l"
+          "the key after all. The script creates no second item. #{key_check}"
       end
 
       def in_the_way

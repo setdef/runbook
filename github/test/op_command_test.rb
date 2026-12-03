@@ -137,4 +137,39 @@ class OpCommandTest < Minitest::Test
     assert_equal "op item get Cutter\\ for\\ setdef --vault Private",
                  RepoSetup::OpCommand.new(["op"]).words("item", "get", "Cutter for setdef", "--vault", "Private")
   end
+
+  # Presses Ctrl-C, as the person does at the keyboard, once the stand-in
+  # has written its process ID to `pid_file`.
+  def press_ctrl_c_once_running(pid_file)
+    Thread.new do
+      sleep 0.01 until File.exist?(pid_file) && Integer(File.read(pid_file), exception: false)
+      Thread.main.raise(Interrupt)
+    end
+  end
+
+  def test_ctrl_c_stops_the_command_and_ends_the_call_with_it
+    pid_file = File.join(@dir, "pid")
+    presser = press_ctrl_c_once_running(pid_file)
+
+    assert_raises(Interrupt) { op(%(File.write(#{pid_file.inspect}, Process.pid.to_s); sleep 30)).call("vault", "get", "V") }
+
+    assert_raises(Errno::ESRCH, "op is still running") { Process.kill(0, Integer(File.read(pid_file))) }
+  ensure
+    presser&.kill
+    stop_left_running(pid_file)
+  end
+
+  def test_interactive_ctrl_c_stops_the_command_and_ends_the_call_with_it
+    pid_file = File.join(@dir, "pid")
+    presser = press_ctrl_c_once_running(pid_file)
+
+    assert_raises(Interrupt) do
+      op(%(File.write(#{pid_file.inspect}, Process.pid.to_s); sleep 30), stderr: File::NULL).interactive("vault", "get", "V")
+    end
+
+    assert_raises(Errno::ESRCH, "op is still running") { Process.kill(0, Integer(File.read(pid_file))) }
+  ensure
+    presser&.kill
+    stop_left_running(pid_file)
+  end
 end

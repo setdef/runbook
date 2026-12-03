@@ -24,6 +24,10 @@ module RepoSetup
     # once it has ended, in case a process it started still holds the pipe.
     DRAIN = 1
 
+    # How long, in seconds, to wait for `op` to be gone once the script has
+    # killed it, so that no run waits forever on a process the system won't end.
+    REAP = 5
+
     # `stdin` is what `op` reads when the call sends no input: the person's
     # terminal, so that `op` can ask them to sign in or unlock 1Password.
     # `stderr` is where `interactive` lets `op` write: the person's terminal
@@ -84,8 +88,7 @@ module RepoSetup
       error = +""
       reader = err_reader && Thread.new { collect(err_reader, error) }
       waiter = Thread.new { Process.wait2(pid).last }
-      status = waiter.join(@timeout)&.value
-      stop(pid, waiter) unless status
+      status = wait_for(pid, waiter)
       [reader, feeder].compact.each { |thread| thread.join(@drain) || thread.kill }
       return Result.new(success: status.success?, error: error) if status
 
@@ -98,9 +101,21 @@ module RepoSetup
       nil
     end
 
+    # The command's status, or nil once it has run past its time limit and the
+    # script has stopped it. Ctrl-C stops it too, and goes on to the caller:
+    # the command may not have heard it, and nothing is left to wait for it.
+    def wait_for(pid, waiter)
+      status = waiter.join(@timeout)&.value
+      stop(pid, waiter) unless status
+      status
+    rescue Interrupt
+      stop(pid, waiter)
+      raise
+    end
+
     def stop(pid, waiter)
       Process.kill(:KILL, pid)
-      waiter.join
+      waiter.join(REAP)
     rescue SystemCallError
       nil
     end

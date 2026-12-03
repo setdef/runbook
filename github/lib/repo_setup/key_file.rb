@@ -32,6 +32,10 @@ module RepoSetup
       # Writes the private key of `app`, a RegisteredApp, as `write` does.
       def save(app) = write(app.pem)
 
+      # How to check the key after a run that stopped while saving it: nil,
+      # since the file holds the key or is removed, and no command ran.
+      def key_check = nil
+
       # Writes `pem` to the file, makes it durable, and keeps it. Raises
       # KeyNotSaved, without the key in its message, when another program has
       # put another file or a link at the path since `reserve` created it, or

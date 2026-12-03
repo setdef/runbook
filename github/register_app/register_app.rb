@@ -54,7 +54,10 @@
 #     4. With op_reference, runs op vault get VAULT again, so that
 #        1Password approves op before the key exists, and asks you to sign
 #        in or unlock it and press Enter while it fails, or end the input
-#        to stop. Then trades the code for the App's ID and private key with
+#        to stop. A Ctrl-C at that prompt, or while op vault get runs, says that
+#        GitHub created the App, which has no key, and how to generate
+#        one, and ends the script as a Ctrl-C does. Then trades the code
+#        for the App's ID and private key with
 #        POST https://api.github.com/app-manifests/CODE/conversions, with
 #        a time limit of 30 seconds each to connect, send, and read, and
 #        no credential: the code is the credential.
@@ -65,7 +68,10 @@
 #        the key in memory, and asks you to press Enter to try again, or
 #        end the input to give up; each later try runs op vault get first.
 #        When the item exists after a failed op item create, it creates no
-#        second one and says to check it. With file, it writes the
+#        second one and says to check it. A Ctrl-C while op vault get, op
+#        item get, or op item create runs says that op may have saved the
+#        item before it stopped, and to check it before generating a new
+#        key, and ends the script as a Ctrl-C does. With file, it writes the
 #        key to PATH, which step 1 created, readable by you alone except
 #        on Windows.
 #     6. Prints the report on standard output: the App's name, ID, slug,
@@ -119,6 +125,8 @@
 #          a vault that doesn't, or op that can't reach 1Password; a key
 #          file that exists, whose folder doesn't, or that can't be
 #          created; or an organization or App name GitHub would refuse
+#     A Ctrl-C after you pasted an address ends the script as a Ctrl-C does,
+#     once it has said what it leaves behind; it has no status of its own.
 #
 # EXAMPLES
 #     ruby github/register_app/register_app.rb --dry-run

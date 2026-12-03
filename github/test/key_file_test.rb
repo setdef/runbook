@@ -41,6 +41,10 @@ class KeyFileTest < Minitest::Test
     assert_equal File::ALT_SEPARATOR ? 0o644 : 0o600, File.stat(@path).mode & 0o777
   end
 
+  def test_a_file_has_no_command_to_check_the_key_with
+    key_file.reserve { |reserved| assert_nil reserved.key_check }
+  end
+
   def test_reserve_returns_what_the_block_returns
     assert_equal :done, key_file.reserve { :done }
   end

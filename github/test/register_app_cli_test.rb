@@ -503,6 +503,54 @@ class RegisterAppCliTest < Minitest::Test
     assert_empty @http.requests
     assert_includes @err.string, "Stopped before asking GitHub for the App's private key. GitHub has created the App " \
                                  "Cutter for setdef, and the script has no key for it: generate one on GitHub: #{NEW_KEY_STEPS}"
+    assert_equal 1, @err.string.scan("Stopped before asking GitHub").size
+  end
+
+  # Ctrl-C while op itself runs, such as while it waits for the person to
+  # approve it in 1Password, ends the run as Ctrl-C does, and first says what
+  # it leaves behind on GitHub.
+  def test_ctrl_c_while_op_vault_get_runs_before_the_exchange_says_how_to_get_a_key
+    use_1password
+    op = @op.interrupt_on("vault", "get", "Private", nth: 2)
+
+    assert_raises(Interrupt) { run_cli(op: op) }
+
+    assert_empty @http.requests
+    assert_includes @err.string, "Stopped before asking GitHub for the App's private key. GitHub has created the App " \
+                                 "Cutter for setdef, and the script has no key for it: generate one on GitHub: #{NEW_KEY_STEPS}"
+  end
+
+  def stopped_while_saving(reference = "op://Private/Cutter for setdef/private key")
+    "Stopped while saving the private key. op may have saved the item before it stopped, so check it before you generate a new " \
+      "key. Check that 1Password gives the key back whole: op read '#{reference}' | wc -l. Step 7 of the runbook explains the " \
+      "check. GitHub registered the App Cutter for setdef, ID 123456, slug cutter-for-setdef. If the check prints 1 or fails, " \
+      "generate a new key on GitHub: #{NEW_KEY_STEPS}"
+  end
+
+  def test_ctrl_c_while_saving_says_op_may_have_saved_the_item_and_to_check_it_before_generating_a_key
+    {
+      "op item get" => [["item", "get", "Cutter for setdef", "--vault", "Private"], 2],
+      "op item create" => [["item", "create", "--vault", "Private", "-"], 1]
+    }.each do |command, (args, nth)|
+      use_1password
+      @err.truncate(0)
+      @err.rewind
+
+      assert_raises(Interrupt, command) { run_cli(op: FakeOp.new.interrupt_on(*args, nth: nth)) }
+
+      assert_includes @err.string, stopped_while_saving, command
+      refute_includes all_output, "MIIE", command
+    end
+  end
+
+  def test_ctrl_c_while_op_vault_get_runs_on_a_later_try_of_saving_says_op_may_have_saved_the_item
+    use_1password
+    op = FakeOp.new(create_errors: ["connection reset by peer"]).interrupt_on("vault", "get", "Private", nth: 3)
+
+    assert_raises(Interrupt) { run_cli(op: op, typed: ["", ADDRESS, ""]) }
+
+    assert_includes @err.string, stopped_while_saving
+    assert_equal 0, op.items.size
   end
 
   def test_an_item_that_exists_vault_that_does_not_or_op_that_is_signed_out_exits_with_2_before_opening_anything

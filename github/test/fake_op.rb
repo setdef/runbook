@@ -32,6 +32,15 @@ class FakeOp
     @interactive_calls = []
     @inputs = []
     @terminal = StringIO.new
+    @interrupts = {}
+    @runs = Hash.new(0)
+  end
+
+  # Makes the `nth` run of the command with the arguments `args` raise
+  # Interrupt, before it does anything else.
+  def interrupt_on(*args, nth: 1)
+    @interrupts[args] = nth
+    self
   end
 
   # An item already in `vault`, titled `title`.
@@ -45,6 +54,9 @@ class FakeOp
   def call(*args, input: nil)
     @calls << args
     @inputs << input
+    @runs[args] += 1
+    raise Interrupt if @interrupts[args] == @runs[args]
+
     return failed("You are not currently signed in. Please run `op signin --help` for instructions") unless @signed_in
 
     case args

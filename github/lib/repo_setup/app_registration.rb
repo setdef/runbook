@@ -126,14 +126,21 @@ module RepoSetup
     # Runs the block until it raises no KeyStoreUnavailable. After each such
     # error, says why, then `note`, and waits for Enter to run it again; when
     # the input ends instead, raises CommandFailed with what `gave_up` makes
-    # of the error. `ending` says what ending the input does.
-    def until_available(ending, note, gave_up)
+    # of the error. `ending` says what ending the input does. A Ctrl-C while
+    # the block runs, which may be while `op` waits for the person, says what
+    # `interrupted` makes of it, when that isn't nil, and ends the run as a
+    # Ctrl-C does.
+    def until_available(ending, note, gave_up, interrupted)
       yield
     rescue KeyStoreUnavailable => error
       @terminal.say "#{error.message}. #{note}"
       raise CommandFailed, gave_up.call(error) unless try_again?(ending) { gave_up.call(error) }
 
       retry
+    rescue Interrupt
+      message = interrupted.call
+      @terminal.say message if message
+      raise
     end
 
     # Waits for Enter, and is false when the input ends instead. A Ctrl-C
@@ -150,7 +157,8 @@ module RepoSetup
     # Asks the key's place whether it can take the key, just before GitHub
     # sends it, while stopping still loses no key.
     def wait_for_key_store(reserved)
-      until_available("stop", "The script hasn't asked GitHub for the App's private key yet.", ->(_) { stopped_before_exchange }) do
+      until_available("stop", "The script hasn't asked GitHub for the App's private key yet.", ->(_) { stopped_before_exchange },
+                      -> { stopped_before_exchange }) do
         reserved.ready
       end
     end
@@ -174,12 +182,23 @@ module RepoSetup
     # alone, for as long as the person keeps trying.
     def save_key(reserved, app)
       until_available("give up", "The script still holds the key, in memory only, and writes it nowhere else.",
-                      ->(error) { lost(error, app) }) { reserved.save(app) }
+                      ->(error) { lost(error, app) }, -> { stopped_while_saving(reserved, app) }) { reserved.save(app) }
     rescue KeyNotSaved => error
       raise CommandFailed, lost(error, app)
     rescue KeyMaybeSaved => error
       raise CommandFailed, "#{error.message}. #{CHECK_POINTER} #{registered(app)}. If the check prints 1 or fails, generate a new key " \
                            "#{NEW_KEY_STEPS}"
+    end
+
+    # What the person needs when Ctrl-C stopped `op` while it saved the key,
+    # which it may have saved before it stopped; nil when the key's place
+    # runs no command, so has nothing to check.
+    def stopped_while_saving(reserved, app)
+      check = reserved.key_check
+      return unless check
+
+      "Stopped while saving the private key. op may have saved the item before it stopped, so check it before you generate a " \
+        "new key. #{check}. #{CHECK_POINTER} #{registered(app)}. If the check prints 1 or fails, generate a new key #{NEW_KEY_STEPS}"
     end
 
     def lost(error, app)
