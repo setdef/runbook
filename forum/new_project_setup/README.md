@@ -175,7 +175,7 @@ The examples set up a project named Widget, with the slug `widget`, on the forum
 
    When `widget.yml` has a `github` part and GitHub answers anything but 200 for its repository, the script prints a "To do" line on standard output, with the command that creates the repository. The command gives the script and the project file by absolute path, so you can run it from any folder. GitHub answers 404 for a private repository to a request with no key, so read the line as a clue. The script changes nothing because of it, and still exits with 0.
 
-5. Send a test patch. From the project's clone, with [`git send-email`](https://git-send-email.io) set up, send one commit worth having to the category's address. Send a commit that you haven't pushed, since step 6 applies it to the clone, where it must not be the branch tip already:
+5. Send a test patch. From the project's clone, with [`git send-email`](https://git-send-email.io) set up, send one commit worth having to the category's address, such as one that links the category from the project's README, as [Afterward](#afterward) asks. Send a commit that you haven't pushed, on top of one that you have: step 6 moves the branch back to `origin/trunk` and applies the patch there. In a new repository, the test patch is therefore the second commit, made after the first commit is pushed ([Setting up a new project](../../new_project/README.md)):
 
    <!--
    SPDX-SnippetBegin

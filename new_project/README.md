@@ -43,9 +43,9 @@ The examples set up a project named Widget, with the repository `setdef/widget` 
 
 4. Make the first commit in the clone, push `trunk`, and run the repository script again, so that it checks that `trunk` is the default branch and sets it if not (steps 5 and 6 of [Set up the repository](../github/new_repo_setup/README.md#set-up-the-repository)). The push needs the commit first. Before the commit, check that `git status` lists no file that mustn't be public, and put the private files that a project keeps beside its code in `.git/info/exclude`.
 
-5. For a project with a `forum` part, send a test patch from the clone to the category, and apply it (steps 5 and 6 of [Set up the category](../forum/new_project_setup/README.md#set-up-the-category)).
+5. For a project with a `forum` part, make a second commit in the clone, and don't push it. It is the test patch, so make it one worth having, such as a commit that links the category from the project's README, which the forum runbook's [Afterward](../forum/new_project_setup/README.md#afterward) asks for anyway. Send it to the category, and apply it (steps 5 and 6 of [Set up the category](../forum/new_project_setup/README.md#set-up-the-category)).
 
-This order needs the least rework. The repository comes first, because its clone is where the first commit and the test patch come from. The category comes before the test patch, because the category's incoming address is where the patch goes, and the first commit comes before the test patch, because `git send-email` sends a commit.
+This order needs the least rework. The repository comes first, because its clone is where the first commit and the test patch come from. The category comes before the test patch, because the category's incoming address is where the patch goes. The test patch is a second commit, after the first commit is pushed, because the forum runbook applies it by moving the branch back to `origin/trunk` and running `git am` there: the commit it sends has to be one that `origin/trunk` doesn't have yet.
 
 ## Afterward
 
