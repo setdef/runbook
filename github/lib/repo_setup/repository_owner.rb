@@ -25,6 +25,8 @@ module RepoSetup
       role == (owner?(login) ? "admin" : "push")
     end
 
+    # Whether `login` is the owner's account. GitHub ignores letter case in
+    # account names, so this does too.
     def owner?(login) = login.casecmp?(self.login)
   end
 end
