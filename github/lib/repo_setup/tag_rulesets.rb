@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "command_failed"
+require_relative "release_refs"
 require_relative "tag_ruleset"
 
 module RepoSetup
@@ -24,10 +25,11 @@ module RepoSetup
     ADMIN_ROLE = [5, "RepositoryRole"].freeze
     # The two rulesets every repository gets: "Release tags" and "Release 1.0.0".
     WANTED = [
-      TagRuleset.new(name: "Release tags", tags: ["refs/tags/**/v[0-9]*"], rules: %w[update deletion], bypass_actors: [],
+      TagRuleset.new(name: "Release tags", tags: [ReleaseRefs.tag_ref(ReleaseRefs::VERSION_TAG)],
+                     rules: %w[update deletion], bypass_actors: [],
                      purpose: "no one may update or delete a version tag"),
-      TagRuleset.new(name: "Release 1.0.0", tags: ["refs/tags/**/v1.0.0"], rules: %w[creation update deletion],
-                     bypass_actors: [ADMIN_ROLE],
+      TagRuleset.new(name: "Release 1.0.0", tags: [ReleaseRefs.tag_ref(ReleaseRefs::FIRST_RELEASE_TAG)],
+                     rules: %w[creation update deletion], bypass_actors: [ADMIN_ROLE],
                      purpose: "only the repository admin role may create, update, or delete v1.0.0")
     ].freeze
     # The place in the web interface to make a ruleset, as a `format` string with the ruleset's
