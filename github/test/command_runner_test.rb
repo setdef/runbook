@@ -20,12 +20,19 @@ class CommandRunnerTest < Minitest::Test
     File.join(@dir, "input").tap { |path| File.write(path, text) }
   end
 
+  def caller_output = File.join(@dir, "output")
+
   # Runs Ruby with `code`, with `input` as the caller's standard input, or
-  # with what `input_source` reads in its place.
-  def run_ruby(code, input: "", timeout: RepoSetup::CommandRunner::TIMEOUT, input_source: nil, **options)
-    File.open(caller_input(input)) do |file|
-      RepoSetup::CommandRunner.new(stdin: file, timeout: timeout).call([RbConfig.ruby, "-e", code], input: input_source,
-                                                                                                    **options)
+  # with what `input_source` reads in its place. The caller has written
+  # `said` to its standard output before the call, and what that received is
+  # in `caller_output` afterward.
+  def run_ruby(code, input: "", timeout: RepoSetup::CommandRunner::TIMEOUT, input_source: nil, said: "", **options)
+    File.open(caller_input(input)) do |stdin|
+      File.open(caller_output, "w") do |stdout|
+        stdout.write(said)
+        RepoSetup::CommandRunner.new(stdin: stdin, stdout: stdout, timeout: timeout)
+                                .call([RbConfig.ruby, "-e", code], input: input_source, **options)
+      end
     end
   end
 
@@ -117,10 +124,35 @@ class CommandRunnerTest < Minitest::Test
   def test_input_reaches_the_command_on_standard_input_byte_for_byte_in_place_of_the_callers
     key = "-----BEGIN KEY-----\nabc\n-----END KEY-----\n"
 
-    result = run_ruby("STDIN.binmode; print STDIN.read.unpack1('H*')", input: "from the caller", write: true,
-                                                                      input_source: StringIO.new(key))
+    run_ruby("STDIN.binmode; print STDIN.read.unpack1('H*')", input: "from the caller", write: true,
+                                                              input_source: StringIO.new(key))
 
-    assert_equal key.unpack1("H*"), result.stdout
+    assert_equal key.unpack1("H*"), File.read(caller_output)
+  end
+
+  def test_a_command_given_input_writes_to_the_callers_standard_output
+    result = run_ruby("print 'to the person'; warn 'err'", input_source: StringIO.new("in"))
+
+    assert_equal ["to the person", "", "err\n", true],
+                 [File.read(caller_output), result.stdout, result.stderr, result.success?]
+  end
+
+  def test_what_the_caller_wrote_before_the_command_runs_comes_before_what_the_command_writes
+    run_ruby("print 'from the command'", said: "from the caller, ", input_source: StringIO.new("in"))
+
+    assert_equal "from the caller, from the command", File.read(caller_output)
+  end
+
+  def test_a_command_given_input_does_not_get_a_pipe_for_standard_output
+    run_ruby("print STDOUT.stat.pipe?", input_source: StringIO.new("in"))
+
+    assert_equal "false", File.read(caller_output)
+  end
+
+  def test_a_command_without_input_has_its_standard_output_captured
+    result = run_ruby("print 'captured'")
+
+    assert_equal ["captured", ""], [result.stdout, File.read(caller_output)]
   end
 
   def test_input_is_read_only_when_the_command_runs
@@ -135,6 +167,6 @@ class CommandRunnerTest < Minitest::Test
   def test_a_command_that_reads_none_of_its_input_still_finishes
     result = run_ruby("print 'done'", input_source: StringIO.new("x" * 1_000_000))
 
-    assert_equal ["done", true], [result.stdout, result.success?]
+    assert_equal ["done", true], [File.read(caller_output), result.success?]
   end
 end

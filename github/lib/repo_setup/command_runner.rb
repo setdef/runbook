@@ -8,11 +8,14 @@ module RepoSetup
   # and returns a CommandResult. `write` says whether the command changes
   # anything; it matters to the runners that wrap this one.
   #
-  # The command gets the caller's standard input, never a pipe, so that a
-  # command which insists on a terminal (the maintainer's `gh` refuses a caller
-  # with no terminal on standard input or output) sees the person's terminal,
-  # unless the call gives it input of its own, which it then reads from a pipe.
-  # Standard output and standard error are captured apart.
+  # A command, such as `gh`, may behave differently, or refuse to run, when
+  # neither its standard input nor its standard output is a terminal. So the
+  # command gets the caller's standard input, never a pipe, and its standard
+  # output is captured. When a call gives the command input of its own, the
+  # runner sends it on a pipe, and the command gets the caller's standard
+  # output in place of a captured pipe, so that it still has the person's
+  # terminal on one end; its CommandResult then has no standard output.
+  # Standard error is always captured, apart from standard output.
   #
   # A command that runs past its time limit is killed, and its result is a
   # failure whose standard error says which command ran how long, so no
@@ -25,9 +28,11 @@ module RepoSetup
     # finish well inside the limit.
     TIMEOUT = 180
 
+    # `stdin` and `stdout` are the caller's, as IOs with a file descriptor.
     # `timeout` and `drain` are in seconds, as TIMEOUT and Runbook::TimeLimit::DRAIN are.
-    def initialize(stdin: $stdin, timeout: TIMEOUT, drain: Runbook::TimeLimit::DRAIN)
+    def initialize(stdin: $stdin, stdout: $stdout, timeout: TIMEOUT, drain: Runbook::TimeLimit::DRAIN)
       @stdin = stdin
+      @stdout = stdout
       @limit = Runbook::TimeLimit.new(timeout, drain: drain)
     end
 
@@ -43,7 +48,9 @@ module RepoSetup
     # IO's does, such as a secret that no argument may carry. It is read just
     # before the command starts, never when the command doesn't run, and
     # whatever its `read` raises reaches the caller. The command may read
-    # none of it.
+    # none of it. A command given input writes its standard output to the
+    # caller's, after what the caller has already written there, so the
+    # result's `stdout` is empty.
     def call(argv, write: false, input: nil) # rubocop:disable Lint/UnusedMethodArgument
       run(argv, input&.read)
     rescue SystemCallError => error
@@ -53,14 +60,16 @@ module RepoSetup
     private
 
     def run(argv, data)
-      out_reader, out_writer = IO.pipe
+      out_reader, out_writer = IO.pipe unless data
       err_reader, err_writer = IO.pipe
       in_reader, in_writer = IO.pipe if data
-      pid = Process.spawn(*argv, in: in_reader || @stdin, out: out_writer, err: err_writer)
+      @stdout.flush unless out_writer
+      pid = Process.spawn(*argv, in: in_reader || @stdin, out: out_writer || @stdout, err: err_writer)
       [out_writer, err_writer, in_reader].compact.each(&:close)
       out = +""
       err = +""
-      readers = [@limit.read(out_reader, out), @limit.read(err_reader, err), (feed(in_writer, data) if data)].compact
+      readers = [out_reader && @limit.read(out_reader, out), @limit.read(err_reader, err),
+                 (feed(in_writer, data) if data)].compact
       status = @limit.wait(pid, readers)
       return CommandResult.new(stdout: out, stderr: err, success: status.success?) if status
 
