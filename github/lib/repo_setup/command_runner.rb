@@ -8,9 +8,10 @@ module RepoSetup
   # and returns a CommandResult. `write` says whether the command changes
   # anything; it matters to the runners that wrap this one.
   #
-  # The command gets the caller's own standard input, never a pipe, so that a
+  # The command gets the caller's standard input, never a pipe, so that a
   # command which insists on a terminal (the maintainer's `gh` refuses a caller
-  # with no terminal on standard input or output) sees the person's terminal.
+  # with no terminal on standard input or output) sees the person's terminal,
+  # unless the call gives it input of its own, which it then reads from a pipe.
   # Standard output and standard error are captured apart.
   #
   # A command that runs past its time limit is killed, and its result is a
@@ -36,27 +37,49 @@ module RepoSetup
     # limit, gives a failed result whose standard error says why. `write`
     # says whether the command changes anything; this runner runs it the
     # same either way, and the runners that wrap this one read it.
-    def call(argv, write: false) # rubocop:disable Lint/UnusedMethodArgument
-      run(argv)
+    #
+    # `input`, when given, is what the command gets on standard input in
+    # place of the caller's: an object whose `read` returns the bytes, as an
+    # IO's does, such as a secret that no argument may carry. It is read just
+    # before the command starts, never when the command doesn't run, and
+    # whatever its `read` raises reaches the caller. The command may read
+    # none of it.
+    def call(argv, write: false, input: nil) # rubocop:disable Lint/UnusedMethodArgument
+      run(argv, input&.read)
     rescue SystemCallError => error
       CommandResult.new(stdout: "", stderr: "#{argv.first}: #{error.message}\n", success: false)
     end
 
     private
 
-    def run(argv)
+    def run(argv, data)
       out_reader, out_writer = IO.pipe
       err_reader, err_writer = IO.pipe
-      pid = Process.spawn(*argv, in: @stdin, out: out_writer, err: err_writer)
-      [out_writer, err_writer].each(&:close)
+      in_reader, in_writer = IO.pipe if data
+      pid = Process.spawn(*argv, in: in_reader || @stdin, out: out_writer, err: err_writer)
+      [out_writer, err_writer, in_reader].compact.each(&:close)
       out = +""
       err = +""
-      status = @limit.wait(pid, [@limit.read(out_reader, out), @limit.read(err_reader, err)])
+      readers = [@limit.read(out_reader, out), @limit.read(err_reader, err), (feed(in_writer, data) if data)].compact
+      status = @limit.wait(pid, readers)
       return CommandResult.new(stdout: out, stderr: err, success: status.success?) if status
 
       CommandResult.new(stdout: out, stderr: "#{err}#{@limit.expired(argv.first)}\n", success: false)
     ensure
-      [out_reader, out_writer, err_reader, err_writer].each { |io| io&.close unless io&.closed? }
+      [out_reader, out_writer, err_reader, err_writer, in_reader, in_writer].each { |io| io&.close unless io&.closed? }
+    end
+
+    # A thread that writes `data` to `writer` as bytes, with no line ending
+    # changed, and closes it. A command that ends before it reads all of it
+    # closes the pipe, which ends the thread.
+    def feed(writer, data)
+      Thread.new do
+        writer.binmode.write(data)
+      rescue IOError, SystemCallError
+        nil
+      ensure
+        writer.close unless writer.closed?
+      end
     end
   end
 end

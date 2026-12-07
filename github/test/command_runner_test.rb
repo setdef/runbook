@@ -20,9 +20,12 @@ class CommandRunnerTest < Minitest::Test
     File.join(@dir, "input").tap { |path| File.write(path, text) }
   end
 
-  def run_ruby(code, input: "", timeout: RepoSetup::CommandRunner::TIMEOUT, **options)
+  # Runs Ruby with `code`, with `input` as the caller's standard input, or
+  # with what `input_source` reads in its place.
+  def run_ruby(code, input: "", timeout: RepoSetup::CommandRunner::TIMEOUT, input_source: nil, **options)
     File.open(caller_input(input)) do |file|
-      RepoSetup::CommandRunner.new(stdin: file, timeout: timeout).call([RbConfig.ruby, "-e", code], **options)
+      RepoSetup::CommandRunner.new(stdin: file, timeout: timeout).call([RbConfig.ruby, "-e", code], input: input_source,
+                                                                                                    **options)
     end
   end
 
@@ -109,5 +112,29 @@ class CommandRunnerTest < Minitest::Test
     assert stopped_beating?(beat), "the command is still running"
   ensure
     presser&.kill
+  end
+
+  def test_input_reaches_the_command_on_standard_input_byte_for_byte_in_place_of_the_callers
+    key = "-----BEGIN KEY-----\nabc\n-----END KEY-----\n"
+
+    result = run_ruby("STDIN.binmode; print STDIN.read.unpack1('H*')", input: "from the caller", write: true,
+                                                                      input_source: StringIO.new(key))
+
+    assert_equal key.unpack1("H*"), result.stdout
+  end
+
+  def test_input_is_read_only_when_the_command_runs
+    source = Object.new
+    def source.read = raise(RepoSetup::CommandFailed, "could not read the input")
+
+    error = assert_raises(RepoSetup::CommandFailed) { run_ruby("print 1", input_source: source) }
+
+    assert_equal "could not read the input", error.message
+  end
+
+  def test_a_command_that_reads_none_of_its_input_still_finishes
+    result = run_ruby("print 'done'", input_source: StringIO.new("x" * 1_000_000))
+
+    assert_equal ["done", true], [result.stdout, result.success?]
   end
 end

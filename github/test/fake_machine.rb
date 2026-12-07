@@ -6,9 +6,10 @@ require "fileutils"
 # GitHub and Git, in memory. It is the runner port: `call(argv, write:)`
 # returns a RepoSetup::CommandResult, answering the `gh` and `git` commands the
 # setup runs. `commands` lists every argument array it received, `writes` the
-# ones sent with write: true.
+# ones sent with write: true, and `inputs` each command that got input, with
+# what it read.
 class FakeMachine
-  attr_reader :commands, :writes, :repositories, :remotes
+  attr_reader :commands, :writes, :inputs, :repositories, :remotes
   attr_accessor :user
 
   ROLE_NAMES = { "pull" => "read", "push" => "write" }.freeze
@@ -28,6 +29,7 @@ class FakeMachine
     @forum_categories = []
     @commands = []
     @writes = []
+    @inputs = []
     @repositories = {}
     @remotes = {}
     @local_branches = {}
@@ -105,9 +107,12 @@ class FakeMachine
     @failures[prefix] = message
   end
 
-  def call(argv, write: false)
+  # `input`, when given, is read as the command would read it, and kept in
+  # `inputs` with the command's arguments.
+  def call(argv, write: false, input: nil)
     @commands << argv
     @writes << argv if write
+    @inputs << [argv, input.read] if input
     prefix, message = @failures.find { |p, _| argv.first(p.size) == p }
     return failed(message) if prefix
 
