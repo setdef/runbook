@@ -39,6 +39,7 @@ module RepoSetup
         @path = path
       end
 
+      # The place, as a message names it: "the file PATH".
       def to_s = "the file #{@path}"
 
       # The key. Raises CommandFailed when the file can't be read or holds no key.
@@ -58,6 +59,7 @@ module RepoSetup
         @log = log
       end
 
+      # The place, as a message names it: "1Password's op://...".
       def to_s = "1Password's #{@reference}"
 
       # The key, which `op read` writes on standard output. Says on the log
