@@ -67,6 +67,7 @@ class CutterAppTest < Minitest::Test
   # A repository with every setting the script gives one, the App's included.
   def settled_app
     settled_repository
+    @machine.with_app_installation("setdef", APP_ID, repositories: [SLUG])
     variables["RELEASE_APP_ID"] = APP_ID.to_s
     @machine.with_environment(SLUG, "release", policy: RULES_ONLY, rules: RULES,
                                                secrets: { "RELEASE_APP_PRIVATE_KEY" => PEM })
@@ -410,5 +411,86 @@ class CutterAppTest < Minitest::Test
     assert_includes @out.string, "  Would change: stored the App's private key from app_key in github.yml as the secret " \
                                  "RELEASE_APP_PRIVATE_KEY of the environment release\n"
     assert_empty @machine.inputs
+  end
+
+  # A repository with every setting the script gives one, the App's included,
+  # but the App's installation, which `installation` gives in its place.
+  def settled_but_the_installation(&installation)
+    settled_repository
+    variables["RELEASE_APP_ID"] = APP_ID.to_s
+    @machine.with_environment(SLUG, "release", policy: RULES_ONLY, rules: RULES,
+                                               secrets: { "RELEASE_APP_PRIVATE_KEY" => PEM })
+    installation&.call
+  end
+
+  def test_an_installation_that_includes_the_repository_is_right_in_any_letter_case
+    settled_but_the_installation { @machine.with_app_installation("setdef", APP_ID, repositories: ["setdef/Widget"]) }
+
+    assert_equal 0, run_setup
+
+    assert_includes @out.string, "Already: the App is installed on setdef/widget\n"
+  end
+
+  def test_an_installation_on_every_repository_is_right
+    settled_but_the_installation { @machine.with_app_installation("setdef", APP_ID, selection: "all", repositories: nil) }
+
+    assert_equal 0, run_audit
+
+    assert_equal "setdef/widget: nothing has drifted.\n", @out.string
+  end
+
+  def test_an_installation_without_the_repository_says_where_to_add_it_by_hand_and_adds_nothing
+    settled_but_the_installation { @machine.with_app_installation("setdef", APP_ID, id: 42, repositories: ["setdef/other"]) }
+
+    assert_equal 0, run_setup
+
+    assert_includes @out.string, "To do: The App 123456 isn't installed on setdef/widget. Add the repository by hand: " \
+                                 "open https://github.com/organizations/setdef/settings/installations/42, and pick " \
+                                 "setdef/widget under Repository access."
+    refute(@machine.writes.any? { |argv| argv.join(" ").include?("installations") })
+  end
+
+  def test_the_audit_counts_a_missing_installation_as_drift
+    settled_but_the_installation { @machine.with_app_installation("setdef", APP_ID, repositories: []) }
+
+    assert_equal 1, run_audit
+
+    assert_includes @out.string, "  To do: The App 123456 isn't installed on setdef/widget."
+  end
+
+  def test_an_organization_without_the_app_says_to_install_it_and_the_audit_counts_it_as_drift
+    settled_but_the_installation { @machine.with_app_installation("setdef", 999, repositories: [SLUG]) }
+
+    assert_equal 1, run_audit
+
+    assert_includes @out.string, "  To do: The App 123456 isn't installed in setdef. Install it on setdef/widget, as " \
+                                 "github/register_app/README.md says, and check that app_id in github.yml is the App's ID.\n"
+  end
+
+  def test_an_account_that_may_not_list_the_installations_is_told_it_was_not_checked_which_is_no_drift
+    settled_but_the_installation { @machine.with_installations_hidden("setdef") }
+
+    assert_equal 0, run_audit
+
+    assert_includes @out.string, "  To do: Whether the App 123456 is installed on setdef/widget was not checked: GitHub " \
+                                 "lists the Apps installed in setdef only to its owners.\n"
+  end
+
+  def test_an_installation_whose_repositories_github_will_not_list_is_not_checked_which_is_no_drift
+    settled_but_the_installation { @machine.with_app_installation("setdef", APP_ID, repositories: nil) }
+
+    assert_equal 0, run_audit
+
+    assert_includes @out.string, "was not checked: GitHub didn't let this account list the repositories of the App's " \
+                                 "installation.\n"
+  end
+
+  def test_a_dry_run_for_a_repository_that_does_not_exist_says_to_add_it_to_the_installation
+    @machine.with_app_installation("setdef", APP_ID, repositories: ["setdef/other"])
+
+    assert_equal 0, run_setup("--dry-run")
+
+    assert_includes @out.string, "To do: The App 123456 isn't installed on setdef/widget. Add the repository by hand"
+    refute(@machine.commands.any? { |argv| argv.join(" ").include?("user/installations") })
   end
 end

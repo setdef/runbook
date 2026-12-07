@@ -208,7 +208,7 @@ GitHub takes names of up to 34 characters, unique across GitHub, and shows the n
 
 The App can write to a repository's files and to its workflows, and a workflow can read the repository's secrets. Anyone who holds the private key can act as the App on every repository it is installed on. With the App installed on only the repositories that use Cutter, whoever holds the key can act on only those. With **All repositories**, they can act on every repository in the organization. Whatever you choose, GitHub gives every installed App read access to all public repositories ([Installing your own GitHub App](https://docs.github.com/en/apps/using-github-apps/installing-your-own-github-app)).
 
-To add a repository later, open the organization's Settings, click GitHub Apps under Third-party Access, then Configure beside the App, and pick it under Repository access ([Reviewing and modifying installed GitHub Apps](https://docs.github.com/en/apps/using-github-apps/reviewing-and-modifying-installed-github-apps)).
+To add a repository later, open the organization's Settings, click GitHub Apps under Third-party Access, then Configure beside the App, and pick it under Repository access ([Reviewing and modifying installed GitHub Apps](https://docs.github.com/en/apps/using-github-apps/reviewing-and-modifying-installed-github-apps)). For a project file with `cutter_app: true`, the new-repository script checks whether the App is installed on the repository, and its report gives that page's address when it isn't. It doesn't add the repository itself ([why](../new_repo_setup/README.md#why-the-installation-stays-by-hand)).
 
 ### A key file on Windows
 

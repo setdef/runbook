@@ -51,7 +51,7 @@ This order needs the least rework. The repository comes first, because its clone
 
 ## Afterward
 
-- When the project uses setdef/Cutter, add its repository to the installation of the GitHub App that Cutter uses, as the end of [Why only the repositories that use it](../github/register_app/README.md#why-only-the-repositories-that-use-it) says. When you registered the App, you picked from the repositories that existed then.
+- When the project's workflows use setdef/Cutter's GitHub App, give its project file `cutter_app: true`, and the new-repository script gives the repository what the App needs ([step 9](../github/new_repo_setup/README.md#9-give-the-repository-what-cutters-github-app-needs)). The script can't add the repository to the App's installation, so its report says under "To do" where to add it by hand, as the end of [Why only the repositories that use it](../github/register_app/README.md#why-only-the-repositories-that-use-it) also says. When you registered the App, you picked from the repositories that existed then.
 - Run [Checking repositories for drift](../github/audit/README.md) from time to time. Its script checks every project file in `projects/`, this one included.
 
 ## Reference

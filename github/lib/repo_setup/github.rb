@@ -256,6 +256,26 @@ module RepoSetup
       run(["secret", "set", secret, "--env", environment, "--repo", name.to_s], write: true, input: key)
     end
 
+    # GET /orgs/ORG/installations: the GitHub Apps installed in the
+    # organization, each with its `id`, `app_id`, `repository_selection`
+    # ("all" or "selected"), and `html_url`, the page that configures it.
+    # GitHub lists them only to an owner of the organization; nil when it
+    # answers 403 or 404. One page of up to 100.
+    def app_installations(org)
+      result = run(["api", "orgs/#{org}/installations?per_page=100"], missing_ok: true, forbidden_ok: true)
+      result && JSON.parse(result.stdout)["installations"]
+    end
+
+    # GET /user/installations/ID/repositories: the full names, ORG/NAME, of
+    # the repositories of an installation that the signed-in account may
+    # see. All pages. Nil when GitHub answers 403 or 404, as it may for a
+    # token that no GitHub App issued.
+    def installation_repositories(id)
+      result = run(["api", "--paginate", "user/installations/#{id}/repositories?per_page=100", "--jq",
+                    ".repositories[].full_name"], missing_ok: true, forbidden_ok: true)
+      result&.stdout&.split
+    end
+
     # "ALL" or "COLLABORATORS_ONLY". REST does not return it.
     def issue_creation_policy(name)
       graphql(READ_POLICY, { owner: name.owner, name: name.name }).dig("data", "repository", "issueCreationPolicy")

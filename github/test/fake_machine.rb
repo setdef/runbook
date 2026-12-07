@@ -31,6 +31,8 @@ class FakeMachine
     @writes = []
     @inputs = []
     @op_secrets = {}
+    @installations = {}
+    @hidden_installations = []
     @repositories = {}
     @remotes = {}
     @local_branches = {}
@@ -143,6 +145,22 @@ class FakeMachine
     self
   end
 
+  # A GitHub App installed in `org`, with the installation `id`, on every
+  # repository (`selection` "all") or on `repositories`, full names. With
+  # `repositories` nil, GitHub refuses to list them (403).
+  def with_app_installation(org, app_id, id: 7, selection: "selected", repositories: [])
+    (@installations[org] ||= []) << { "id" => id, "app_id" => app_id, "repository_selection" => selection,
+                                      "html_url" => "https://github.com/organizations/#{org}/settings/installations/#{id}",
+                                      "repositories" => repositories }
+    self
+  end
+
+  # GitHub lists the Apps installed in `org` only to an owner: 404 to anyone else.
+  def with_installations_hidden(org)
+    @hidden_installations << org
+    self
+  end
+
   # The value `op read REFERENCE` gives for a 1Password secret reference.
   def with_op_secret(reference, value)
     @op_secrets[reference] = value
@@ -205,6 +223,9 @@ class FakeMachine
     in ["api", "-X", "PUT", %r{\Arepos/(.+)/rulesets/(\d+)\z}, *fields]
       update_ruleset(Regexp.last_match(1), Regexp.last_match(2).to_i, fields_hash(fields))
     in ["api", %r{\Arepos/(.+)/invitations\?per_page=100\z}] then list_invitations(Regexp.last_match(1))
+    in ["api", %r{\Aorgs/([^/]+)/installations\?per_page=100\z}] then list_installations(Regexp.last_match(1))
+    in ["api", "--paginate", %r{\Auser/installations/(\d+)/repositories\?per_page=100\z}, "--jq", ".repositories[].full_name"]
+      list_installation_repositories(Regexp.last_match(1).to_i)
     in ["api", %r{\Arepos/(.+)/actions/variables/([^/]+)\z}] then show_variable(Regexp.last_match(1), Regexp.last_match(2))
     in ["api", %r{\Arepos/(.+)/environments/([^/]+)/deployment-branch-policies\?per_page=100\z}]
       list_deployment_rules(Regexp.last_match(1), Regexp.last_match(2))
@@ -344,6 +365,20 @@ class FakeMachine
 
     env["secrets"][secret] = value
     done("")
+  end
+
+  def list_installations(org)
+    return not_found if @hidden_installations.include?(org)
+
+    done(JSON.generate(installations: @installations.fetch(org, []).map { |i| i.except("repositories") }))
+  end
+
+  def list_installation_repositories(id)
+    installation = @installations.values.flatten.find { |i| i["id"] == id }
+    return not_found unless installation
+    return RepoSetup::CommandResult.new(stdout: "", stderr: "gh: Forbidden (HTTP 403)\n", success: false) unless installation["repositories"]
+
+    done(installation["repositories"].map { |name| "#{name}\n" }.join)
   end
 
   def op_read(reference)

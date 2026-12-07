@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative "app_installation"
 require_relative "command_failed"
 require_relative "release_environment"
 
@@ -8,7 +9,8 @@ module RepoSetup
   # needs from its settings, in the names Cutter's release reference gives
   # them ("A GitHub App"). The App's ID is a repository variable, since a
   # called workflow's `with:` can read `vars` but not `secrets`, and the
-  # environment that will hold the App's private key is a ReleaseEnvironment.
+  # environment that holds the App's private key is a ReleaseEnvironment, and
+  # the App's installation on the repository is an AppInstallation.
   # Sets each setting that differs, and leaves alone each one that is right.
   class CutterApp
     # The repository variable that holds the App's ID.
@@ -22,7 +24,7 @@ module RepoSetup
     # private key is, an AppKey place, or nil for the audit, which reads no key.
     def initialize(name:, app_id:, github:, report:, key: nil)
       @name = name
-      @app_id = app_id.to_s
+      @app_id = app_id
       @key = key
       @github = github
       @report = report
@@ -33,17 +35,19 @@ module RepoSetup
     def call(repo)
       set_id(repo.empty? ? nil : @github.variable(@name, ID_VARIABLE))
       ReleaseEnvironment.new(name: @name, github: @github, report: @report, key: @key).call(repo)
+      AppInstallation.new(name: @name, app_id: @app_id, github: @github, report: @report).call(repo)
     end
 
     private
 
     def set_id(current)
-      return @report.unchanged("the repository variable #{ID_VARIABLE} is #{@app_id}") if current == @app_id
+      id = @app_id.to_s
+      return @report.unchanged("the repository variable #{ID_VARIABLE} is #{id}") if current == id
 
-      guarded(format(ID_STEP, id: @app_id)) do
-        current ? @github.update_variable(@name, ID_VARIABLE, @app_id) : @github.create_variable(@name, ID_VARIABLE, @app_id)
+      guarded(format(ID_STEP, id: id)) do
+        current ? @github.update_variable(@name, ID_VARIABLE, id) : @github.create_variable(@name, ID_VARIABLE, id)
       end
-      @report.changed("set the repository variable #{ID_VARIABLE} to #{@app_id}#{" (was #{current})" if current}")
+      @report.changed("set the repository variable #{ID_VARIABLE} to #{id}#{" (was #{current})" if current}")
     end
 
     def guarded(step)
