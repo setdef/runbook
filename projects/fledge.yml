@@ -1,6 +1,7 @@
 github:
   repository: setdef/Fledge
   visibility: public
+  cutter_app: true
   description: Fledge packages software written in Ruby so that people can run it without installing Ruby. Your users download one file, unpack it wherever they like, and run it. If your app has windows, Fledge also builds an installer for each system.
 
 forum:

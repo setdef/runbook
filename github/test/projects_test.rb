@@ -66,4 +66,12 @@ class ProjectsTest < Minitest::Test
       assert_equal slug, project.forum_slug
     end
   end
+
+  # Fledge's release job acts as Cutter's GitHub App, with the key in its
+  # environment release.
+  def test_fledge_asks_for_the_settings_of_cutters_github_app_and_no_other_project_does
+    asking = Dir[File.join(PROJECTS, "*.yml")].select { |file| RepoSetup::ProjectConfig.load(file).cutter_app }
+
+    assert_equal ["fledge.yml"], asking.map { |file| File.basename(file) }
+  end
 end
