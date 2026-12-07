@@ -191,7 +191,7 @@ The site file, `github/github.yml`:
 | `local_folders` | no | A mapping of repository, `ORG/NAME`, to the folder of its clone on this computer. The script ignores the letter case of `ORG/NAME`. |
 | `local_root` | no | A folder that holds `ORG/NAME` for each repository that `local_folders` leaves out. |
 | `app_id` | for `cutter_app: true` | The ID of setdef/Cutter's GitHub App, a whole number such as `123456`, without quotes. `register_app.rb` prints it when it registers the App. The script and the audit read it only for a project file with `cutter_app: true`, and stop with exit status 2 when such a project needs it and it is missing ([step 9](#9-give-the-repository-what-cutters-github-app-needs)). |
-| `app_key` | no | Where `register_app.rb` saves a GitHub App's private key ([Registering the GitHub App for CI](../register_app/README.md#app_key-in-the-site-file)). Only `register_app.rb` reads it: this script and the audit ignore it. |
+| `app_key` | for `cutter_app: true` | Where `register_app.rb` saved the private key of setdef/Cutter's GitHub App: `op_reference`, a 1Password secret reference, or `file`, a path ([Registering the GitHub App for CI](../register_app/README.md#app_key-in-the-site-file)). The script reads it only for a project file with `cutter_app: true`, and stops with exit status 2 when such a project needs it and it is missing or malformed. The audit never reads it. |
 
 A folder starts with `/` or `~/`. On Windows, it may also start with a drive letter, a colon, and `/` or `\`, such as `C:/Users/you/code` or `C:\Users\you\code`. Write a folder with backslashes without quotes or in single quotes, since YAML reads a backslash in double quotes as the start of an escape. Write a network share with slashes, `//server/share/code`; the form with backslashes, `\\server\share\code`, is refused. On any other system, `C:/code` is a path relative to the current folder, so the script refuses it. `github.yml` is the only file in this repository that holds a folder, since the layout differs from one computer to the next. When `local_folders` doesn't list the repository, there's no `local_root`, and there's no `--path`, the script exits with 2 before it changes anything. A relative path given to `--path` or `--config` is taken from the current folder, and one that starts with `~/` from your home folder. On Windows, both also take a path that starts with a drive letter.
 
@@ -520,6 +520,27 @@ gh api -X POST repos/setdef/widget/environments/release/deployment-branch-polici
 These are "Get an environment" and "Create or update an environment" in [REST API endpoints for deployment environments](https://docs.github.com/en/rest/deployments/environments), and "List deployment branch policies" and "Create a deployment branch policy" in [REST API endpoints for deployment branch policies](https://docs.github.com/en/rest/deployments/branch-policies). The first answers `404` when there is no such environment, and the `PUT` then creates it. GitHub gives an environment's required reviewers and wait timer as items of its `protection_rules`, and `deployment_branch_policy` as `null` when every ref may use it. The script sends the `PUT` only when the environment is missing or one of these differs, with `-f 'reviewers[]'` when it has required reviewers, and `-F wait_timer=0` when it has a wait timer. It always sends `deployment_branch_policy`, since GitHub's page doesn't say what a `PUT` without it leaves. GitHub answers the `POST` with `404` while `custom_branch_policies` is `false`, which is why the `PUT` comes first. The script lists one page of up to 100 rules, and adds each one the table lists that is missing.
 
 The script removes no rule. For a rule it doesn't add, such as one for `main`, it prints a "To do" line, and the audit counts it as drift: a job of any workflow that runs for such a ref and names the environment can read the key. When a call fails, the script prints the place in the web interface: Settings, then Environments, then `release`, where you clear Required reviewers and Wait timer, choose "Selected branches and tags" under Deployment branches and tags, and add the rules.
+
+The App's private key goes in the environment's secret `RELEASE_APP_PRIVATE_KEY`, from where `app_key` in `github.yml` says `register_app.rb` saved it. The script stores it only when the environment lacks the secret, and never replaces one: GitHub never gives a secret's value back, so the script can't tell an older key from the right one. To replace the key, delete the secret in the repository's Settings, under Environments, `release`, and run the script again.
+
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
+```zsh
+gh api repos/setdef/widget/environments/release/secrets/RELEASE_APP_PRIVATE_KEY
+
+op read 'op://Private/Cutter for setdef/private key' |
+  gh secret set RELEASE_APP_PRIVATE_KEY --env release --repo setdef/widget
+```
+<!-- SPDX-SnippetEnd -->
+
+The first is "Get an environment secret" in [REST API endpoints for GitHub Actions secrets](https://docs.github.com/en/rest/actions/secrets), which answers `404` when the environment has no such secret, and needs collaborator access to the repository. GitHub takes a secret's value only encrypted with the repository's public key, and `gh secret set` encrypts it ([`gh secret set`](https://cli.github.com/manual/gh_secret_set)). Without `--body`, it reads the value from standard input, so the key is in no command's arguments and no environment variable: the script reads it with `op read` for `op_reference`, or from the file for `file`, and writes it to `gh`'s standard input. Before `op read`, it says on standard error that it is about to read the App's private key from 1Password. It reads the key only when it is about to store it, so a dry run, and a run that finds the secret there, read no key.
+
+Before it stores the key, the script checks that it looks like a private key in PEM form: it starts with `-----BEGIN ` and has at least three lines, one to start it, one to end it, and the base64 between them. When it doesn't, as when 1Password gives the key back on one line, the script stores nothing, stops with exit status 1, and, for `op_reference`, gives the line-count check of [Registering the GitHub App for CI](../register_app/README.md#register-the-app). It never prints the key. When `op read` or `gh secret set` fails, the script prints the place in the web interface: Settings, then Environments, then `release`, then Add secret under Environment secrets, where you paste the whole key.
+
+1Password's approval of `op` expires after 10 minutes without an `op` command, or when 1Password locks ([1Password app integration security](https://www.1password.dev/cli/app-integration-security)), so 1Password may ask you to approve `op read`.
 
 #### 10. Ask the forum about the category
 

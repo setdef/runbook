@@ -119,6 +119,16 @@ module RepoSetup
                          "with cutter_app: true: add app_id beside app_key, as github.example.yml shows"
     end
 
+    # Where the private key of the GitHub App that a project file's
+    # `cutter_app: true` asks for is: the Runbook::SecretSource that
+    # `key_source` gives. Raises ConfigError, naming `path`, the site file,
+    # and `project_file`, when the site file has no `app_key` or a malformed one.
+    def cutter_app_key(path, project_file)
+      key_source(path) ||
+        raise(ConfigError, "#{path} has no app_key, the place of the private key of setdef/Cutter's GitHub App, which " \
+                           "#{project_file} asks for with cutter_app: true: add app_key, as github.example.yml shows")
+    end
+
     # The folder this computer keeps `name` in: the one `local_folders` lists
     # (GitHub ignores case in a name, so this does too), else ORG/NAME under
     # `local_root`, else nil. `home` stands for a leading "~".

@@ -18,10 +18,12 @@ module RepoSetup
     ID_STEP = "In the repository's Settings, under Secrets and variables, Actions, Variables, set the repository " \
               "variable #{ID_VARIABLE} to %<id>s."
 
-    # `app_id` is the App's ID, from the site file.
-    def initialize(name:, app_id:, github:, report:)
+    # `app_id` is the App's ID, from the site file. `key` is where its
+    # private key is, an AppKey place, or nil for the audit, which reads no key.
+    def initialize(name:, app_id:, github:, report:, key: nil)
       @name = name
       @app_id = app_id.to_s
+      @key = key
       @github = github
       @report = report
     end
@@ -30,7 +32,7 @@ module RepoSetup
     # has not created it, in which case it has no settings yet.
     def call(repo)
       set_id(repo.empty? ? nil : @github.variable(@name, ID_VARIABLE))
-      ReleaseEnvironment.new(name: @name, github: @github, report: @report).call(repo)
+      ReleaseEnvironment.new(name: @name, github: @github, report: @report, key: @key).call(repo)
     end
 
     private

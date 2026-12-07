@@ -2,6 +2,7 @@
 
 require "optparse"
 require "shellwords"
+require_relative "app_key"
 require_relative "collaborator_roles"
 require_relative "command_failed"
 require_relative "command_runner"
@@ -102,12 +103,14 @@ module RepoSetup
     end
 
     # The settings Cutter's GitHub App needs, for a project whose file asks
-    # for them, and nil for any other.
+    # for them, and nil for any other. Only such a project's run reads
+    # `app_id` and `app_key` in the site file.
     def cutter_app(project, config, config_file, github:, report:)
       return unless project.cutter_app
 
-      CutterApp.new(name: project.repository, app_id: config.cutter_app_id(config_file, project.file),
-                    github: github, report: report)
+      app_id = config.cutter_app_id(config_file, project.file)
+      key = AppKey.at(config.cutter_app_key(config_file, project.file), paths: @paths, runner: @runner, log: @err)
+      CutterApp.new(name: project.repository, app_id: app_id, github: github, report: report, key: key)
     end
 
     def local_folder(config, name, config_file)

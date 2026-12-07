@@ -22,13 +22,19 @@ class CutterAppTest < Minitest::Test
     @project = File.join(@home, "widget.yml")
     write_config
     write_project
+    File.binwrite(key_file, PEM)
   end
 
   def teardown
     FileUtils.remove_entry(@home)
   end
 
-  def write_config(extra = "app_id: #{APP_ID}\n")
+  # A private key in PEM form, as GitHub gives one.
+  PEM = "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA\n-----END RSA PRIVATE KEY-----\n"
+
+  def key_file = File.join(@home, "cutter.pem")
+
+  def write_config(extra = "app_id: #{APP_ID}\napp_key:\n  file: #{File.join(@home, 'cutter.pem')}\n")
     File.write(@config, "#{CONFIG}#{extra}local_folders:\n  #{SLUG}: #{File.join(@home, 'code', 'widget')}\n")
   end
 
@@ -62,7 +68,8 @@ class CutterAppTest < Minitest::Test
   def settled_app
     settled_repository
     variables["RELEASE_APP_ID"] = APP_ID.to_s
-    @machine.with_environment(SLUG, "release", policy: RULES_ONLY, rules: RULES)
+    @machine.with_environment(SLUG, "release", policy: RULES_ONLY, rules: RULES,
+                                               secrets: { "RELEASE_APP_PRIVATE_KEY" => PEM })
   end
 
   def variables = @machine.repositories.fetch(SLUG)["variables"]
@@ -170,7 +177,7 @@ class CutterAppTest < Minitest::Test
 
     assert_equal 0, run_setup
 
-    assert_equal({ "reviewers" => [], "wait_timer" => 0, "policy" => RULES_ONLY, "rules" => RULES }, release)
+    assert_equal [[], 0, RULES_ONLY, RULES], release.values_at("reviewers", "wait_timer", "policy", "rules")
     assert_includes @out.string, "Changed: created the environment release\n"
     assert_includes @out.string, "Changed: added the deployment branch rule **/release/* to the environment release\n"
     assert_includes @out.string, "Changed: added the deployment tag rule **/v[0-9]* to the environment release\n"
@@ -266,5 +273,142 @@ class CutterAppTest < Minitest::Test
     %w[main release prerelease/1.0 release/1.0/x bisect/abc].each { |ref| refute allowed.call(ref, "branch"), ref }
     %w[v1.2.3 invoice/v1.2.3 v1.0.0].each { |ref| assert allowed.call(ref, "tag"), ref }
     %w[vendor-2 trunk release/1.0].each { |ref| refute allowed.call(ref, "tag"), ref }
+  end
+
+  def secrets = release["secrets"]
+
+  # A repository with every setting the script gives one, the App's included,
+  # but the private key.
+  def settled_but_the_key
+    settled_app
+    secrets.clear
+  end
+
+  def refute_key_shown
+    @machine.commands.each { |argv| argv.each { |arg| refute_includes arg, "MIIE" } }
+    refute_includes @out.string, "MIIE"
+    refute_includes @err.string, "MIIE"
+  end
+
+  def test_stores_the_key_from_a_file_as_the_environment_secret_on_standard_input
+    settled_but_the_key
+
+    assert_equal 0, run_setup
+
+    assert_equal({ "RELEASE_APP_PRIVATE_KEY" => PEM }, secrets)
+    assert_includes @machine.inputs, [%w[gh secret set RELEASE_APP_PRIVATE_KEY --env release --repo setdef/widget], PEM]
+    assert_includes @out.string, "Changed: stored the App's private key from the file #{key_file} as the secret " \
+                                 "RELEASE_APP_PRIVATE_KEY of the environment release\n"
+    assert_includes @err.string, "About to run: gh secret set RELEASE_APP_PRIVATE_KEY --env release --repo setdef/widget\n"
+    refute_key_shown
+  end
+
+  def test_never_replaces_a_secret_the_environment_has_and_reads_no_key_for_it
+    settled_app
+    secrets["RELEASE_APP_PRIVATE_KEY"] = "an older key"
+    File.delete(key_file)
+
+    assert_equal 0, run_setup
+
+    assert_equal "an older key", secrets["RELEASE_APP_PRIVATE_KEY"]
+    assert_includes @out.string, "Already: the environment release has the secret RELEASE_APP_PRIVATE_KEY\n"
+    assert_empty @machine.inputs
+  end
+
+  def test_stores_the_key_from_1password_and_says_what_it_reads_first
+    write_config("app_id: #{APP_ID}\napp_key:\n  op_reference: op://Private/Cutter for setdef/private key\n")
+    @machine.with_op_secret("op://Private/Cutter for setdef/private key", PEM)
+    settled_but_the_key
+
+    assert_equal 0, run_setup
+
+    assert_equal PEM, secrets["RELEASE_APP_PRIVATE_KEY"]
+    assert_includes @err.string, "About to read the App's private key from 1Password: " \
+                                 "op read op://Private/Cutter\\ for\\ setdef/private\\ key\n"
+    assert_includes @out.string, "Changed: stored the App's private key from 1Password's " \
+                                 "op://Private/Cutter for setdef/private key as the secret"
+    refute_key_shown
+  end
+
+  def test_an_op_that_fails_stops_the_run_with_its_message_and_the_step_by_hand
+    write_config("app_id: #{APP_ID}\napp_key:\n  op_reference: op://Private/Cutter/key\n")
+    settled_but_the_key
+
+    assert_equal 1, run_setup
+
+    assert_includes @err.string, "op read op://Private/Cutter/key failed: [ERROR] could not read secret"
+    assert_includes @err.string, "Do this by hand: In the repository's Settings, under Environments, release, " \
+                                 "Environment secrets, click Add secret, name it RELEASE_APP_PRIVATE_KEY"
+    assert_empty secrets
+  end
+
+  def test_a_key_on_one_line_is_stored_nowhere_and_not_shown
+    write_config("app_id: #{APP_ID}\napp_key:\n  op_reference: op://Private/Cutter/key\n")
+    @machine.with_op_secret("op://Private/Cutter/key", "#{PEM.delete("\n")}\n")
+    settled_but_the_key
+
+    assert_equal 1, run_setup
+
+    assert_includes @err.string, "1Password's op://Private/Cutter/key doesn't hold a private key in PEM form on several " \
+                                 "lines, so the script stored nothing. Check what it gives back: " \
+                                 "op read 'op://Private/Cutter/key' | wc -l"
+    assert_empty secrets
+    refute_key_shown
+  end
+
+  def test_a_key_file_that_cannot_be_read_stops_the_run
+    settled_but_the_key
+    File.delete(key_file)
+
+    assert_equal 1, run_setup
+
+    assert_includes @err.string, "could not read the App's private key from #{key_file}: No such file or directory"
+    assert_empty secrets
+  end
+
+  def test_a_relative_key_file_is_taken_from_the_current_folder
+    write_config("app_id: #{APP_ID}\napp_key:\n  file: cutter.pem\n")
+    settled_but_the_key
+
+    assert_equal 0, run_setup
+
+    assert_equal PEM, secrets["RELEASE_APP_PRIVATE_KEY"]
+  end
+
+  def test_a_dry_run_reads_no_key_and_says_it_would_store_it
+    File.delete(key_file)
+
+    assert_equal 0, run_setup("--dry-run")
+
+    assert_includes @out.string, "Would run: gh secret set RELEASE_APP_PRIVATE_KEY --env release --repo setdef/widget\n"
+    assert_empty @machine.inputs
+  end
+
+  def test_a_project_that_asks_for_the_app_with_no_app_key_in_the_site_file_exits_2_before_changing_anything
+    write_config("app_id: #{APP_ID}\n")
+
+    assert_equal 2, run_setup
+
+    assert_includes @err.string, "#{@config} has no app_key"
+    assert_empty @machine.writes
+  end
+
+  def test_a_malformed_app_key_exits_2
+    write_config("app_id: #{APP_ID}\napp_key:\n  env: KEY\n")
+
+    assert_equal 2, run_setup
+
+    assert_includes @err.string, "#{@config}: under app_key, give op_reference or file"
+  end
+
+  def test_the_audit_reports_a_missing_secret_as_drift_and_reads_no_app_key
+    write_config("app_id: #{APP_ID}\n")
+    settled_but_the_key
+
+    assert_equal 1, run_audit
+
+    assert_includes @out.string, "  Would change: stored the App's private key from app_key in github.yml as the secret " \
+                                 "RELEASE_APP_PRIVATE_KEY of the environment release\n"
+    assert_empty @machine.inputs
   end
 end

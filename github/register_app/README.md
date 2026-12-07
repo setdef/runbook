@@ -14,7 +14,7 @@ The examples register the App in `setdef` and save its key in 1Password as `op:/
 
 ## Register the App
 
-1. Say where the key goes. In the site file, `github/github.yml`, add `app_key` with a 1Password secret reference. Copy `github/github.example.yml` to `github/github.yml` first if you have no site file yet; Git ignores `github/github.yml`. The other GitHub scripts read the same file, but only `register_app.rb` reads `app_key`, so a mistake in it stops neither of them:
+1. Say where the key goes. In the site file, `github/github.yml`, add `app_key` with a 1Password secret reference. Copy `github/github.example.yml` to `github/github.yml` first if you have no site file yet; Git ignores `github/github.yml`. The other GitHub scripts read the same file. The new-repository script reads `app_key` only for a project file with `cutter_app: true`, to store the key in that repository ([step 9](../new_repo_setup/README.md#9-give-the-repository-what-cutters-github-app-needs)), and the audit never reads it, so a mistake in it stops neither of them for any other project:
 
    <!--
    SPDX-SnippetBegin
@@ -143,7 +143,7 @@ The script exits with status 0 when the App is registered and its key saved. It 
 
 ## Afterward
 
-Keep the item, or the key file, until each repository that uses the App has the key. Keep a key file out of every repository and every cloud folder. GitHub stores only the public part of the key ([Managing private keys for GitHub Apps](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/managing-private-keys-for-github-apps)), so the place the script saved it holds the only copy. [setdef/runbook#3](https://github.com/setdef/runbook/issues/3) tracks the step that gives each repository the key.
+Keep the item, or the key file, until each repository that uses the App has the key. Keep a key file out of every repository and every cloud folder. GitHub stores only the public part of the key ([Managing private keys for GitHub Apps](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/managing-private-keys-for-github-apps)), so the place the script saved it holds the only copy. The new-repository script gives the key to each repository whose project file says `cutter_app: true`, from the place `app_key` names ([step 9](../new_repo_setup/README.md#9-give-the-repository-what-cutters-github-app-needs)).
 
 If the key is lost, or the script stopped after GitHub created the App, generate a new key. The script's message gives these steps from GitHub's [Managing private keys for GitHub Apps](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/managing-private-keys-for-github-apps):
 
@@ -171,7 +171,7 @@ The script doesn't save a key you generate this way. Keep the downloaded file as
 
 ### `app_key` in the site file
 
-`app_key` is a mapping with exactly one of two keys. Only this script reads it; the other GitHub scripts ignore it.
+`app_key` is a mapping with exactly one of two keys. This script writes the key there, and the new-repository script reads it back for a project file with `cutter_app: true`; the audit ignores it.
 
 | Key | What it holds |
 | --- | --- |

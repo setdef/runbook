@@ -70,8 +70,10 @@ class GithubScriptsTest < Minitest::Test
     assert_includes out, "Would run: git init -b trunk #{File.join(@dir, 'clone')}"
   end
 
-  # Only register_app.rb reads app_key, so a mistake in it stops neither of these.
-  def test_a_malformed_app_key_stops_neither_the_audit_nor_the_new_repository_script
+  # Of these, only the new-repository script reads app_key, and only for a
+  # project file with cutter_app: true, so a mistake in it stops neither for
+  # another project.
+  def test_a_malformed_app_key_stops_neither_the_audit_nor_the_new_repository_script_for_a_project_without_the_app
     File.write(File.join(@dir, "github.yml"), "app_key:\n  op_reference: op://V/I\n  file: [a]\n", mode: "a")
     config = File.join(@dir, "github.yml")
 

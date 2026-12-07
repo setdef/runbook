@@ -30,6 +30,7 @@ class FakeMachine
     @commands = []
     @writes = []
     @inputs = []
+    @op_secrets = {}
     @repositories = {}
     @remotes = {}
     @local_branches = {}
@@ -112,11 +113,14 @@ class FakeMachine
   def call(argv, write: false, input: nil)
     @commands << argv
     @writes << argv if write
-    @inputs << [argv, input.read] if input
+    read = input&.read
+    @inputs << [argv, read] if input
     prefix, message = @failures.find { |p, _| argv.first(p.size) == p }
     return failed(message) if prefix
 
     return curl(argv.last) if argv.first == "curl"
+    return op_read(argv.last) if argv.first(2) == %w[op read]
+    return set_secret(argv.drop(@gh.size + 2), read) if argv.drop(@gh.size).first(2) == %w[secret set]
 
     argv.first(@gh.size) == @gh ? gh(argv.drop(@gh.size)) : git(argv.drop(1))
   end
@@ -132,9 +136,16 @@ class FakeMachine
   # reviewers; `wait_timer`, in minutes; `policy`, its deployment branch
   # policy as GitHub gives it (nil lets every ref use it); and `rules`, its
   # deployment rules, each a name pattern and a type, "branch" or "tag".
-  def with_environment(slug, name, reviewers: [], wait_timer: 0, policy: nil, rules: [])
+  def with_environment(slug, name, reviewers: [], wait_timer: 0, policy: nil, rules: [], secrets: {})
     @repositories.fetch(slug)["environments"][name] =
-      { "reviewers" => reviewers, "wait_timer" => wait_timer, "policy" => policy, "rules" => rules.dup }
+      { "reviewers" => reviewers, "wait_timer" => wait_timer, "policy" => policy, "rules" => rules.dup,
+        "secrets" => secrets.dup }
+    self
+  end
+
+  # The value `op read REFERENCE` gives for a 1Password secret reference.
+  def with_op_secret(reference, value)
+    @op_secrets[reference] = value
     self
   end
 
@@ -199,6 +210,8 @@ class FakeMachine
       list_deployment_rules(Regexp.last_match(1), Regexp.last_match(2))
     in ["api", "-X", "POST", %r{\Arepos/(.+)/environments/([^/]+)/deployment-branch-policies\z}, *fields]
       create_deployment_rule(Regexp.last_match(1), Regexp.last_match(2), fields_hash(fields))
+    in ["api", %r{\Arepos/(.+)/environments/([^/]+)/secrets/([^/]+)\z}]
+      show_secret(Regexp.last_match(1), Regexp.last_match(2), Regexp.last_match(3))
     in ["api", %r{\Arepos/(.+)/environments/([^/]+)\z}] then show_environment(Regexp.last_match(1), Regexp.last_match(2))
     in ["api", "-X", "PUT", %r{\Arepos/(.+)/environments/([^/]+)\z}, *fields]
       put_environment(Regexp.last_match(1), Regexp.last_match(2), fields_hash(fields))
@@ -309,11 +322,33 @@ class FakeMachine
   def put_environment(slug, name, body)
     return not_found unless @repositories.key?(slug)
 
-    env = (@repositories[slug]["environments"][name] ||= { "reviewers" => [], "wait_timer" => 0, "policy" => nil, "rules" => [] })
+    env = (@repositories[slug]["environments"][name] ||=
+             { "reviewers" => [], "wait_timer" => 0, "policy" => nil, "rules" => [], "secrets" => {} })
     env["reviewers"] = [] if body.key?("reviewers")
     env["wait_timer"] = body["wait_timer"] if body.key?("wait_timer")
     env["policy"] = body["deployment_branch_policy"] if body.key?("deployment_branch_policy")
     done(JSON.generate(name: name))
+  end
+
+  # An environment secret: its name and dates, never its value, or 404.
+  def show_secret(slug, name, secret)
+    environment(slug, name)&.fetch("secrets")&.key?(secret) ? done(JSON.generate(name: secret)) : not_found
+  end
+
+  # `gh secret set NAME --env ENVIRONMENT --repo ORG/NAME`, with the value on
+  # standard input. gh fails for an environment that doesn't exist.
+  def set_secret(args, value)
+    secret, _, name, _, slug = args
+    env = environment(slug, name)
+    return failed("failed to fetch public key: HTTP 404: Not Found") unless env && value
+
+    env["secrets"][secret] = value
+    done("")
+  end
+
+  def op_read(reference)
+    value = @op_secrets[reference]
+    value ? done(value) : failed("[ERROR] could not read secret '#{reference}': item not found")
   end
 
   def list_deployment_rules(slug, name)

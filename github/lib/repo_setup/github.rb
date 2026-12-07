@@ -243,6 +243,19 @@ module RepoSetup
            *fields(name: pattern, type: type)], write: true)
     end
 
+    # GET /repos/ORG/NAME/environments/ENVIRONMENT/secrets/SECRET: whether
+    # the environment has the secret. GitHub never gives a secret's value back.
+    def environment_secret?(name, environment, secret)
+      !run(["api", "repos/#{name}/environments/#{environment}/secrets/#{secret}"], missing_ok: true).nil?
+    end
+
+    # `gh secret set`, which encrypts the value with the repository's public
+    # key before it sends it, as GitHub's API requires. The value goes on
+    # standard input: `key` is read, as an IO is, only when the command runs.
+    def set_environment_secret(name, environment, secret, key)
+      run(["secret", "set", secret, "--env", environment, "--repo", name.to_s], write: true, input: key)
+    end
+
     # "ALL" or "COLLABORATORS_ONLY". REST does not return it.
     def issue_creation_policy(name)
       graphql(READ_POLICY, { owner: name.owner, name: name.name }).dig("data", "repository", "issueCreationPolicy")
@@ -283,9 +296,9 @@ module RepoSetup
     end
 
     # `missing` is what a 404 answers when `missing_ok` is set.
-    def run(args, write: false, missing_ok: false, missing: nil, forbidden_ok: false)
+    def run(args, write: false, missing_ok: false, missing: nil, forbidden_ok: false, input: nil)
       argv = [*@gh, *args]
-      result = @runner.call(argv, write: write)
+      result = @runner.call(argv, write: write, input: input)
       return result if result.success?
       return missing if missing_ok && result.stderr.include?("HTTP 404")
       return nil if forbidden_ok && result.stderr.include?("HTTP 403")

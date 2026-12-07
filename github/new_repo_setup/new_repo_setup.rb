@@ -89,8 +89,15 @@
 #        the ruleset "Release tags") use it (GET, then PUT, on
 #        /repos/ORG/NAME/environments/release, and POST on its
 #        deployment-branch-policies for each rule that is missing). It
-#        removes no rule, and reports any other under "To do". Without
-#        cutter_app it does none of this, and reads no app_id.
+#        removes no rule, and reports any other under "To do". Then, only
+#        when the environment has no secret RELEASE_APP_PRIVATE_KEY (GET
+#        /repos/ORG/NAME/environments/release/secrets/...), it reads the
+#        App's private key from where app_key in github.yml says (op read
+#        for op_reference, or the file), checks that it is a key in PEM
+#        form on several lines, and stores it with gh secret set, sending
+#        the key on standard input. It never replaces the secret, and
+#        never prints the key; a dry run reads no key. Without cutter_app
+#        it does none of this, and reads neither app_id nor app_key.
 #    10. When the file has a forum part and github.yml has a forum_url,
 #        asks the forum for the category (GET /c/SLUG/show.json), and
 #        reports under "To do" when the forum answers anything but 200
@@ -142,9 +149,10 @@
 #                     repository (ORG/NAME) to the folder of its clone;
 #                     and local_root (optional), a folder that holds
 #                     ORG/NAME for each repository local_folders leaves
-#                     out; and app_id, the ID of Cutter's GitHub App,
-#                     which a project with cutter_app: true needs. A
-#                     folder starts with / or ~/. On Windows, it
+#                     out; and app_id, the ID of Cutter's GitHub App, and
+#                     app_key, where its private key is, which a project
+#                     with cutter_app: true needs. A folder starts with /
+#                     or ~/. On Windows, it
 #                     may also start with a drive letter, a colon, and /
 #                     or \, such as C:/Users/you/code.
 #
@@ -169,8 +177,9 @@
 #     1    A command failed or ran past its time limit, or origin points
 #          at another repository
 #     2    Bad usage, no local folder (no --path, and none in github.yml),
-#          a bad site or project file (app_id missing for a project with
-#          cutter_app: true among them), or, when the repository does not
+#          a bad site or project file (app_id or app_key missing for a
+#          project with cutter_app: true among them), or, when the
+#          repository does not
 #          exist, gh is signed in as an account that github.yml lists with
 #          a role below admin
 #

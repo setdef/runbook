@@ -41,8 +41,9 @@
 #     - for a project whose file has cutter_app: true, a repository
 #       variable RELEASE_APP_ID that is missing or differs from app_id
 #       in github.yml, and an environment release that is missing, has a
-#       required reviewer or a wait timer, lets every ref use it, or
-#       lacks a deployment rule the setup adds or has one it doesn't
+#       required reviewer or a wait timer, lets every ref use it, lacks
+#       a deployment rule the setup adds or has one it doesn't, or has no
+#       secret RELEASE_APP_PRIVATE_KEY. It never reads app_key or the key.
 #     - a local folder that is a Git repository on a branch other than
 #       trunk, with the command that renames it. The folder is the one
 #       github.yml lists for the repository. A folder that does not exist

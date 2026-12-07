@@ -41,8 +41,9 @@ local_root: ~/code
 app_id: 123456
 
 # Where register_app.rb saves the private key of the GitHub App it
-# registers. Only register_app.rb reads it, and stops with exit status 2
-# without it or when it is malformed. GitHub keeps no copy of the key. Give
+# registers, and where the new-repository script reads it for a project
+# whose file says cutter_app: true. Each stops with exit status 2 without it
+# or when it is malformed; the audit never reads it. GitHub keeps no copy of the key. Give
 # exactly one of these. An environment variable is not a place for the key,
 # since every child process inherits it.
 app_key:

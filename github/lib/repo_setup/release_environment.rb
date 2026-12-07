@@ -15,11 +15,17 @@ module RepoSetup
   #
   # It creates the environment when it is missing, changes only the
   # protection settings that differ, and adds each missing rule. It removes
-  # no rule: one it didn't add is reported under "To do".
+  # no rule: one it didn't add is reported under "To do". It stores the
+  # App's private key as the environment's secret only when the environment
+  # lacks the secret, and never replaces one: GitHub never gives a secret's
+  # value back, so the script can't tell an old key from the right one.
   class ReleaseEnvironment
     # The environment's name, which the calling workflow passes to Cutter as
     # `app-environment`.
     NAME = "release"
+    # The secret that holds the App's private key, which the calling workflow
+    # passes to Cutter as `app-private-key`.
+    KEY_SECRET = "RELEASE_APP_PRIVATE_KEY"
     # The deployment rules, each a name pattern and the type of ref it matches.
     RULES = [[ReleaseLine::TRUNK, "branch"], [ReleaseRefs::RELEASE_BRANCH, "branch"],
              [ReleaseRefs::VERSION_TAG, "tag"]].freeze
@@ -32,9 +38,16 @@ module RepoSetup
            "clear Required reviewers and Wait timer, choose \"Selected branches and tags\" under Deployment branches " \
            "and tags, and add the branch rules #{ReleaseLine::TRUNK} and #{ReleaseRefs::RELEASE_BRANCH} and the tag " \
            "rule #{ReleaseRefs::VERSION_TAG}.".freeze
+    # The place in the web interface to store the key, for a person to follow when the call
+    # that does it fails.
+    KEY_STEP = "In the repository's Settings, under Environments, #{NAME}, Environment secrets, click Add secret, " \
+               "name it #{KEY_SECRET}, and paste the whole private key, every line of it."
 
-    def initialize(name:, github:, report:)
+    # `key` is the App's private key, as an AppKey place, which is read only
+    # when the secret is stored; nil for the audit, which stores nothing.
+    def initialize(name:, github:, report:, key:)
       @name = name
+      @key = key
       @github = github
       @report = report
     end
@@ -45,6 +58,7 @@ module RepoSetup
       environment = repo.empty? ? nil : @github.environment(@name, NAME)
       protect(environment)
       add_rules(repo.empty? ? [] : @github.deployment_rules(@name, NAME))
+      store_key(!repo.empty? && @github.environment_secret?(@name, NAME, KEY_SECRET))
     end
 
     private
@@ -92,6 +106,14 @@ module RepoSetup
       @report.changed("added the deployment #{type} rule #{pattern} to the environment #{NAME}")
     end
 
+    def store_key(stored)
+      return @report.unchanged("the environment #{NAME} has the secret #{KEY_SECRET}") if stored
+
+      guarded(KEY_STEP) { @github.set_environment_secret(@name, NAME, KEY_SECRET, @key) } if @key
+      @report.changed("stored the App's private key from #{@key || 'app_key in github.yml'} as the secret " \
+                      "#{KEY_SECRET} of the environment #{NAME}")
+    end
+
     def report_other(pattern, type)
       @report.todo("The environment #{NAME} also lets the #{type} #{pattern} use it, which new_repo_setup.rb doesn't " \
                    "add, so it was left as it is. A job of any workflow that runs for such a #{type} and names the " \
@@ -99,10 +121,10 @@ module RepoSetup
                    "Environments, #{NAME}, unless it should.", drift: true)
     end
 
-    def guarded
+    def guarded(step = STEP)
       yield
     rescue CommandFailed => error
-      raise CommandFailed, "#{error.message}\nDo this by hand: #{STEP}"
+      raise CommandFailed, "#{error.message}\nDo this by hand: #{step}"
     end
   end
 end
