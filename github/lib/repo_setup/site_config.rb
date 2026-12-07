@@ -24,9 +24,10 @@ module RepoSetup
   # backslashes, \\server\share, is refused, so a share has one spelling.
   # `app_key`, optional, is the entry that says where register_app.rb saves a
   # GitHub App's private key, as the file writes it: `load` leaves it
-  # unchecked, and only register_app.rb reads it, through `key_source`, so a
-  # mistake in it stops no other script.
-  SiteConfig = Data.define(:forum_url, :collaborators, :local_folders, :local_root, :app_key) do
+  # unchecked, and only a script that needs the key reads it, through
+  # `key_source`, so a mistake in it stops no other script. `app_id`,
+  # optional, is that App's ID, a whole number above 0, or nil.
+  SiteConfig = Data.define(:forum_url, :collaborators, :local_folders, :local_root, :app_key, :app_id) do
     # The roles GitHub gives a collaborator on a repository.
     ROLES = %w[pull triage push maintain admin].freeze
 
@@ -41,7 +42,7 @@ module RepoSetup
       new(forum_url: forum_url(data, path), collaborators: collaborators(data, path),
           local_folders: local_folders(data, path, windows),
           local_root: local_path(data["local_root"], "local_root", path, windows),
-          app_key: data["app_key"])
+          app_key: data["app_key"], app_id: app_id(data, path))
     rescue Errno::ENOENT
       raise ConfigError, "#{path}: no such file (copy github.example.yml to github.yml and edit it)"
     rescue Psych::Exception => error
@@ -54,6 +55,13 @@ module RepoSetup
       raise ConfigError, "#{path}: forum_url must be an address such as https://forum.example.com" unless url.is_a?(String)
 
       url.chomp("/")
+    end
+
+    def self.app_id(data, path)
+      id = data["app_id"]
+      return id if id.nil? || (id.is_a?(Integer) && id.positive?)
+
+      raise ConfigError, "#{path}: app_id must be the GitHub App's ID, a whole number such as 123456, without quotes"
     end
 
     def self.local_folders(data, path, windows)
@@ -99,6 +107,16 @@ module RepoSetup
       source.op_reference ? source.with(op_reference: OpReference.parse(source.op_reference)) : source
     rescue Runbook::SecretSource::Invalid, OpReference::Invalid => error
       raise ConfigError, "#{path}: #{error.message}"
+    end
+
+    # The ID of the GitHub App that a project file's `cutter_app: true` asks
+    # for. Raises ConfigError, naming `path`, the site file, and
+    # `project_file`, when the site file has no `app_id`.
+    def cutter_app_id(path, project_file)
+      return app_id if app_id
+
+      raise ConfigError, "#{path} has no app_id, the ID of setdef/Cutter's GitHub App, which #{project_file} asks for " \
+                         "with cutter_app: true: add app_id beside app_key, as github.example.yml shows"
     end
 
     # The folder this computer keeps `name` in: the one `local_folders` lists

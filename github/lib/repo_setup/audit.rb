@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "collaborator_roles"
+require_relative "cutter_app"
 require_relative "github"
 require_relative "report"
 require_relative "repository_setup"
@@ -18,9 +19,11 @@ module RepoSetup
     Result = Data.define(:lines, :drifted)
 
     # `options` are the options a person gave, which every line that says to
-    # run the new-repository script again repeats.
-    def initialize(projects:, config:, runner:, home:, gh: ["gh"], options: [])
+    # run the new-repository script again repeats. `config_file` is the path
+    # of the site file that `config` came from, which a message about it names.
+    def initialize(projects:, config:, config_file:, runner:, home:, gh: ["gh"], options: [])
       @options = options
+      @config_file = config_file
       @projects = projects
       @config = config
       @runner = runner
@@ -51,10 +54,19 @@ module RepoSetup
       report = Report.new(dry_run: true)
       roles = CollaboratorRoles.new(name: project.repository, github: github, wanted: @config.collaborators, report: report)
       setup = RepositorySetup.new(project: project, github: github, runner: @runner, path: nil, report: report,
-                                  roles: roles, options: @options)
+                                  roles: roles, options: @options, cutter_app: cutter_app(project, github, report))
       setup.converge
       local_folder(project, setup, report)
       [report.differences, report.reminders]
+    end
+
+    # The settings Cutter's GitHub App needs, for a project whose file asks
+    # for them, and nil for any other.
+    def cutter_app(project, github, report)
+      return unless project.cutter_app
+
+      CutterApp.new(name: project.repository, app_id: @config.cutter_app_id(@config_file, project.file),
+                    github: github, report: report)
     end
 
     def local_folder(project, setup, report)

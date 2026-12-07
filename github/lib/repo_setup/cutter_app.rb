@@ -1,0 +1,50 @@
+# frozen_string_literal: true
+
+require_relative "command_failed"
+
+module RepoSetup
+  # What a repository whose workflows act as setdef/Cutter's GitHub App
+  # needs from its settings, in the names Cutter's release reference gives
+  # them ("A GitHub App"). The App's ID is a repository variable, since a
+  # called workflow's `with:` can read `vars` but not `secrets`. Sets each
+  # setting that differs, and leaves alone each one that is right.
+  class CutterApp
+    # The repository variable that holds the App's ID.
+    ID_VARIABLE = "RELEASE_APP_ID"
+    # The place in the web interface to set the variable, as a `format` string with the `id`,
+    # for a person to follow when the call that does it fails.
+    ID_STEP = "In the repository's Settings, under Secrets and variables, Actions, Variables, set the repository " \
+              "variable #{ID_VARIABLE} to %<id>s."
+
+    # `app_id` is the App's ID, from the site file.
+    def initialize(name:, app_id:, github:, report:)
+      @name = name
+      @app_id = app_id.to_s
+      @github = github
+      @report = report
+    end
+
+    # `repo` is what GitHub answered for the repository: empty when a dry run
+    # has not created it, in which case it has no settings yet.
+    def call(repo)
+      set_id(repo.empty? ? nil : @github.variable(@name, ID_VARIABLE))
+    end
+
+    private
+
+    def set_id(current)
+      return @report.unchanged("the repository variable #{ID_VARIABLE} is #{@app_id}") if current == @app_id
+
+      guarded(format(ID_STEP, id: @app_id)) do
+        current ? @github.update_variable(@name, ID_VARIABLE, @app_id) : @github.create_variable(@name, ID_VARIABLE, @app_id)
+      end
+      @report.changed("set the repository variable #{ID_VARIABLE} to #{@app_id}#{" (was #{current})" if current}")
+    end
+
+    def guarded(step)
+      yield
+    rescue CommandFailed => error
+      raise CommandFailed, "#{error.message}\nDo this by hand: #{step}"
+    end
+  end
+end

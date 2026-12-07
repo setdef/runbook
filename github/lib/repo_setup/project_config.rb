@@ -7,12 +7,14 @@ require_relative "usage_error"
 
 module RepoSetup
   # What a project's file declares for its repository: the `github:` part
-  # (`repository`, `visibility`, and an optional `description`), and, when
+  # (`repository`, `visibility`, an optional `description`, and `cutter_app`,
+  # true when the project's workflows act as setdef/Cutter's GitHub App and
+  # false when the file leaves it out), and, when
   # the project has a category on the forum, that category's slug from the
   # `forum:` part. Other runbooks read the rest of the file. The settings
   # follow from what the file declares, never from what exists now. `file` is
   # the file's absolute path, for the commands that name it.
-  ProjectConfig = Data.define(:repository, :visibility, :description, :forum_slug, :file) do
+  ProjectConfig = Data.define(:repository, :visibility, :description, :cutter_app, :forum_slug, :file) do
     # The values a project's `visibility` may have.
     VISIBILITIES = %w[public private].freeze
 
@@ -22,8 +24,8 @@ module RepoSetup
 
       github = part(file, "github", path, required: true)
       new(repository: repository(github, path), visibility: visibility(github, path),
-          description: github["description"], forum_slug: forum_slug(file, path),
-          file: File.expand_path(path))
+          description: github["description"], cutter_app: cutter_app(github, path),
+          forum_slug: forum_slug(file, path), file: File.expand_path(path))
     rescue Errno::ENOENT
       raise ConfigError, "#{path}: no such file"
     rescue Psych::Exception => error
@@ -48,6 +50,13 @@ module RepoSetup
       return github["visibility"] if VISIBILITIES.include?(github["visibility"])
 
       raise ConfigError, "#{path}: github.visibility must be public or private"
+    end
+
+    def self.cutter_app(github, path)
+      value = github.fetch("cutter_app", false)
+      return value if [true, false].include?(value)
+
+      raise ConfigError, "#{path}: github.cutter_app must be true or false"
     end
 
     def self.forum_slug(file, path)

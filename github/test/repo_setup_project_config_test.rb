@@ -65,4 +65,19 @@ class RepoSetupProjectConfigTest < Minitest::Test
   def test_a_missing_file_is_a_config_error
     assert_raises(RepoSetup::ConfigError) { RepoSetup::ProjectConfig.load(File.join(@dir, "none.yml")) }
   end
+
+  def test_cutter_app_is_false_unless_the_github_part_says_true
+    assert_equal false, load_project("github:\n  repository: setdef/widget\n  visibility: public\n").cutter_app
+    assert_equal true, load_project("github:\n  repository: setdef/widget\n  visibility: public\n  cutter_app: true\n").cutter_app
+  end
+
+  def test_a_cutter_app_that_is_not_true_or_false_is_a_config_error
+    ["yes please", "1", "\"true\""].each do |value|
+      error = assert_raises(RepoSetup::ConfigError, value) do
+        load_project("github:\n  repository: setdef/widget\n  visibility: public\n  cutter_app: #{value}\n")
+      end
+
+      assert_equal "#{@path}: github.cutter_app must be true or false", error.message
+    end
+  end
 end

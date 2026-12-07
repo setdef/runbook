@@ -167,4 +167,29 @@ class RepoSetupSiteConfigTest < Minitest::Test
 
     assert_equal "#{@path}: file must be a path such as ~/keys/cutter-for-setdef.pem", error.message
   end
+
+  def test_app_id_is_optional_and_a_whole_number_above_zero
+    assert_nil load_config("collaborators: {}\n").app_id
+    assert_equal 123_456, load_config("collaborators: {}\napp_id: 123456\n").app_id
+  end
+
+  def test_an_app_id_that_is_not_a_whole_number_above_zero_is_a_config_error
+    ["0", "-4", "\"123456\"", "1.5", "Iv1.abc"].each do |value|
+      error = assert_raises(RepoSetup::ConfigError, value) { load_config("collaborators: {}\napp_id: #{value}\n") }
+
+      assert_equal "#{@path}: app_id must be the GitHub App's ID, a whole number such as 123456, without quotes",
+                   error.message
+    end
+  end
+
+  def test_the_cutter_app_id_is_the_app_id
+    assert_equal 42, load_config("collaborators: {}\napp_id: 42\n").cutter_app_id(@path, "/p/widget.yml")
+  end
+
+  def test_the_cutter_app_id_of_a_site_file_with_no_app_id_is_a_config_error_naming_both_files
+    error = assert_raises(RepoSetup::ConfigError) { load_config("collaborators: {}\n").cutter_app_id(@path, "/p/widget.yml") }
+
+    assert_includes error.message, "#{@path} has no app_id"
+    assert_includes error.message, "/p/widget.yml asks for with cutter_app: true"
+  end
 end

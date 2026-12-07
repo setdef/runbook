@@ -14,7 +14,7 @@ class FakeMachine
   ROLE_NAMES = { "pull" => "read", "push" => "write" }.freeze
   # What this fake keeps about a repository that GitHub's answer for it leaves out.
   HIDDEN = %w[branches branch_shas tag_shas parents tags issue_creation_policy private_vulnerability_reporting
-              immutable_releases rulesets collaborators invitations].freeze
+              immutable_releases rulesets collaborators invitations variables].freeze
   # The parts of a ruleset that GitHub's list of rulesets leaves out.
   RULESET_DETAILS = %w[conditions rules bypass_actors].freeze
 
@@ -157,7 +157,7 @@ class FakeMachine
       "has_projects" => true, "has_pull_requests" => true, "has_discussions" => false, "has_issues" => true,
       "issue_creation_policy" => "ALL", "private_vulnerability_reporting" => false, "immutable_releases" => false,
       "permissions" => { "admin" => true }, "branches" => [], "branch_shas" => {}, "tag_shas" => {}, "parents" => {},
-      "tags" => [], "rulesets" => [], "collaborators" => {}, "invitations" => {} }.merge(extra)
+      "tags" => [], "rulesets" => [], "collaborators" => {}, "invitations" => {}, "variables" => {} }.merge(extra)
   end
 
   def gh(args)
@@ -178,6 +178,11 @@ class FakeMachine
     in ["api", "-X", "PUT", %r{\Arepos/(.+)/rulesets/(\d+)\z}, *fields]
       update_ruleset(Regexp.last_match(1), Regexp.last_match(2).to_i, fields_hash(fields))
     in ["api", %r{\Arepos/(.+)/invitations\?per_page=100\z}] then list_invitations(Regexp.last_match(1))
+    in ["api", %r{\Arepos/(.+)/actions/variables/([^/]+)\z}] then show_variable(Regexp.last_match(1), Regexp.last_match(2))
+    in ["api", "-X", "POST", %r{\Arepos/(.+)/actions/variables\z}, *fields]
+      set_variable(Regexp.last_match(1), fields_hash(fields))
+    in ["api", "-X", "PATCH", %r{\Arepos/(.+)/actions/variables/([^/]+)\z}, *fields]
+      set_variable(Regexp.last_match(1), fields_hash(fields).merge("name" => Regexp.last_match(2)))
     in ["api", %r{\Arepos/(.+)/collaborators/([^/]+)/permission\z}]
       show_permission(Regexp.last_match(1), Regexp.last_match(2))
     in ["api", %r{\Arepos/(.+)/collaborators\?affiliation=direct&per_page=100\z}]
@@ -247,6 +252,19 @@ class FakeMachine
     return not_found unless @repositories.key?(slug)
 
     done(JSON.generate(@repositories[slug]["collaborators"].map { |login, role| { login: login, role_name: role } }))
+  end
+
+  # A repository variable, as GitHub answers for one, or 404 when there is none.
+  def show_variable(slug, name)
+    value = @repositories[slug]&.fetch("variables")&.fetch(name, nil)
+    value ? done(JSON.generate(name: name, value: value)) : not_found
+  end
+
+  def set_variable(slug, body)
+    return not_found unless @repositories.key?(slug)
+
+    @repositories[slug]["variables"][body.fetch("name")] = body.fetch("value")
+    done("")
   end
 
   def show_private_vulnerability_reporting(slug)

@@ -6,6 +6,7 @@ require_relative "collaborator_roles"
 require_relative "command_failed"
 require_relative "command_runner"
 require_relative "config_error"
+require_relative "cutter_app"
 require_relative "dry_run_runner"
 require_relative "forum"
 require_relative "github"
@@ -95,8 +96,18 @@ module RepoSetup
         project: project, github: github, runner: runner, report: report,
         path: options[:path] || local_folder(config, name, options[:config]), options: options[:given].to_a.flatten,
         roles: CollaboratorRoles.new(name: name, github: github, wanted: config.collaborators, report: report),
-        forum: config.forum_url && Forum.new(runner: runner, url: config.forum_url, log: @err)
+        forum: config.forum_url && Forum.new(runner: runner, url: config.forum_url, log: @err),
+        cutter_app: cutter_app(project, config, options[:config], github: github, report: report)
       )
+    end
+
+    # The settings Cutter's GitHub App needs, for a project whose file asks
+    # for them, and nil for any other.
+    def cutter_app(project, config, config_file, github:, report:)
+      return unless project.cutter_app
+
+      CutterApp.new(name: project.repository, app_id: config.cutter_app_id(config_file, project.file),
+                    github: github, report: report)
     end
 
     def local_folder(config, name, config_file)

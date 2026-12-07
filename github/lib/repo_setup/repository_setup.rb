@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "shellwords"
+require_relative "cutter_app"
 require_relative "immutable_releases"
 require_relative "local_repository"
 require_relative "private_vulnerability_reporting"
@@ -45,8 +46,10 @@ module RepoSetup
     # `roles` is a CollaboratorRoles. `forum` is a Forum, or nil when the
     # site config has no forum address; it is asked only to report.
     # `options` are the options a person gave, each path made absolute, which
-    # every line that says to run the script again repeats.
-    def initialize(project:, github:, runner:, path:, report:, roles:, forum: nil, options: [])
+    # every line that says to run the script again repeats. `cutter_app` is a
+    # CutterApp for a project whose file says its workflows act as
+    # setdef/Cutter's GitHub App, and nil for any other.
+    def initialize(project:, github:, runner:, path:, report:, roles:, forum: nil, options: [], cutter_app: nil)
       @project = project
       @rerun = Scripts.command(Scripts::NEW_REPO_SETUP, project.file, options)
       @name = project.repository
@@ -56,6 +59,7 @@ module RepoSetup
       @report = report
       @roles = roles
       @forum = forum
+      @cutter_app = cutter_app
     end
 
     def call
@@ -71,8 +75,9 @@ module RepoSetup
                           branch_checked: release_line.default_branch == TRUNK)
     end
 
-    # The repository's state on GitHub: creation, settings, default branch, and
-    # roles. The audit runs this alone, over a runner that writes nothing.
+    # The repository's state on GitHub: creation, settings, default branch,
+    # roles, and what Cutter's GitHub App needs. The audit runs this alone,
+    # over a runner that writes nothing.
     def converge
       repo = existing_or_created
       apply_rest_settings(repo)
@@ -82,6 +87,7 @@ module RepoSetup
       TagRulesets.new(name: @name, rerun: @rerun, github: @github, report: @report).call(repo)
       set_default_branch(repo)
       @roles.call(repo)
+      @cutter_app&.call(repo)
     end
 
     private

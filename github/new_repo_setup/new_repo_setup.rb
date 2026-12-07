@@ -78,12 +78,18 @@
 #        push. There the script sends the PUT with no permission, which
 #        GitHub takes only on an organization's repository, and reports
 #        any other listed role under "To do" without sending anything.
-#     9. When the file has a forum part and github.yml has a forum_url,
+#     9. When the file's github part has cutter_app: true, gives the
+#        repository what setdef/Cutter's GitHub App needs: the repository
+#        variable RELEASE_APP_ID, set to app_id from github.yml (GET, then
+#        POST or PATCH, on /repos/ORG/NAME/actions/variables), only where
+#        it differs. Without cutter_app it does none of this, and reads no
+#        app_id.
+#    10. When the file has a forum part and github.yml has a forum_url,
 #        asks the forum for the category (GET /c/SLUG/show.json), and
 #        reports under "To do" when the forum answers anything but 200
 #        or gives no answer. The script sets nothing from the answer,
 #        and the check fails nothing.
-#    10. Runs git init -b trunk in the local folder when the folder is
+#    11. Runs git init -b trunk in the local folder when the folder is
 #        not a Git repository, then adds origin, the repository's SSH
 #        address (git@github.com:ORG/NAME.git). An origin that names the
 #        same repository in any form (https://github.com/ORG/NAME,
@@ -118,7 +124,8 @@
 #     PROJECT_FILE    YAML, one per project, shared with the other runbooks
 #                     (see projects/crosslint.yml). Its github part holds
 #                     repository (ORG/NAME), visibility (public or
-#                     private), and description (optional). Its forum
+#                     private), description (optional), and cutter_app
+#                     (optional, true or false). Its forum
 #                     part, when present, holds slug, the forum category's
 #                     slug; the script ignores the other forum keys.
 #     github.yml      The site file (see github/github.example.yml). It
@@ -128,7 +135,9 @@
 #                     repository (ORG/NAME) to the folder of its clone;
 #                     and local_root (optional), a folder that holds
 #                     ORG/NAME for each repository local_folders leaves
-#                     out. A folder starts with / or ~/. On Windows, it
+#                     out; and app_id, the ID of Cutter's GitHub App,
+#                     which a project with cutter_app: true needs. A
+#                     folder starts with / or ~/. On Windows, it
 #                     may also start with a drive letter, a colon, and /
 #                     or \, such as C:/Users/you/code.
 #
@@ -153,7 +162,8 @@
 #     1    A command failed or ran past its time limit, or origin points
 #          at another repository
 #     2    Bad usage, no local folder (no --path, and none in github.yml),
-#          a bad site or project file, or, when the repository does not
+#          a bad site or project file (app_id missing for a project with
+#          cutter_app: true among them), or, when the repository does not
 #          exist, gh is signed in as an account that github.yml lists with
 #          a role below admin
 #

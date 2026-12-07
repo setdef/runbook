@@ -193,6 +193,24 @@ module RepoSetup
           write: true)
     end
 
+    # GET /repos/ORG/NAME/actions/variables/VARIABLE: the repository
+    # variable's value, or nil when the repository has no such variable.
+    def variable(name, variable)
+      result = run(["api", "repos/#{name}/actions/variables/#{variable}"], missing_ok: true)
+      result && JSON.parse(result.stdout)["value"]
+    end
+
+    # POST /repos/ORG/NAME/actions/variables: a repository variable that
+    # GitHub Actions workflows read as `vars.VARIABLE`.
+    def create_variable(name, variable, value)
+      run(["api", "-X", "POST", "repos/#{name}/actions/variables", *fields(name: variable, value: value)], write: true)
+    end
+
+    # PATCH /repos/ORG/NAME/actions/variables/VARIABLE with a new value.
+    def update_variable(name, variable, value)
+      run(["api", "-X", "PATCH", "repos/#{name}/actions/variables/#{variable}", *fields(value: value)], write: true)
+    end
+
     # "ALL" or "COLLABORATORS_ONLY". REST does not return it.
     def issue_creation_policy(name)
       graphql(READ_POLICY, { owner: name.owner, name: name.name }).dig("data", "repository", "issueCreationPolicy")

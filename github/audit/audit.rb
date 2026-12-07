@@ -38,6 +38,9 @@
 #     - each collaborator whose role differs from github.yml
 #     - each collaborator that github.yml does not list (the account gh is
 #       signed in as is not reported)
+#     - for a project whose file has cutter_app: true, a repository
+#       variable RELEASE_APP_ID that is missing or differs from app_id
+#       in github.yml
 #     - a local folder that is a Git repository on a branch other than
 #       trunk, with the command that renames it. The folder is the one
 #       github.yml lists for the repository. A folder that does not exist
@@ -55,12 +58,14 @@
 #
 # FILES
 #     PROJECT_FILE    YAML, one per project (see projects/crosslint.yml).
-#                     Its github part holds repository, visibility, and
-#                     description (optional). A forum part, when present,
+#                     Its github part holds repository, visibility,
+#                     description (optional), and cutter_app (optional). A forum part, when present,
 #                     holds slug.
 #     github.yml      The site file (see github/github.example.yml): the
-#                     collaborators, and local_folders and local_root,
-#                     which list the folders of this computer's clones.
+#                     collaborators; local_folders and local_root,
+#                     which list the folders of this computer's clones;
+#                     and app_id, which a project with cutter_app: true
+#                     needs.
 #
 # OPTIONS
 #     --config FILE     The site file (default: github.yml in the folder
@@ -77,7 +82,8 @@
 #     0    Nothing has drifted
 #     1    Something has drifted, or a command failed or ran past its
 #          time limit
-#     2    Bad usage, or a bad site or project file
+#     2    Bad usage, or a bad site or project file, such as a site file
+#          with no app_id for a project with cutter_app: true
 #
 # EXAMPLES
 #     ruby github/audit/audit.rb

@@ -1,6 +1,6 @@
 # Setting up a new repository
 
-Give each new setdef repository the same settings, on GitHub and on your computer: no wiki, no Projects, issues that only collaborators can open, private vulnerability reporting for a public repository, immutable releases, tag rulesets for release tags, `trunk` as the default branch before 1.0.0 and `stable` from then on, the same collaborators in the same roles, and a local clone whose `origin` is the repository. Two more settings follow from whether the project takes patches and questions on the forum: pull requests and Discussions. Made by hand, each of these is a change someone can forget, and you find a forgotten one only later, such as when someone outside the project opens an issue. `github/new_repo_setup/new_repo_setup.rb` makes every change, the same way on every run, and [What the script does](#what-the-script-does) shows each one as a command, with the reasons behind it, for doing it by hand or for seeing what the script changes.
+Give each new setdef repository the same settings, on GitHub and on your computer: no wiki, no Projects, issues that only collaborators can open, private vulnerability reporting for a public repository, immutable releases, tag rulesets for release tags, `trunk` as the default branch before 1.0.0 and `stable` from then on, the same collaborators in the same roles, and a local clone whose `origin` is the repository. Two more settings follow from whether the project takes patches and questions on the forum: pull requests and Discussions. A project whose workflows act as setdef/Cutter's GitHub App also gets what that App needs. Made by hand, each of these is a change someone can forget, and you find a forgotten one only later, such as when someone outside the project opens an issue. `github/new_repo_setup/new_repo_setup.rb` makes every change, the same way on every run, and [What the script does](#what-the-script-does) shows each one as a command, with the reasons behind it, for doing it by hand or for seeing what the script changes.
 
 The examples set up a public repository, `setdef/widget`, with its clone in `~/code/setdef/widget`. Run every command from the root of this repository.
 
@@ -115,7 +115,7 @@ The examples set up a public repository, `setdef/widget`, with its clone in `~/c
 
    Before each command that changes something, the script prints it on standard error after "About to run", and before it asks the forum about the category, it prints the same line as the dry run. On standard output it prints the report: "Already" for each setting that is right, "Changed" for each change, "Nothing to change." when there is none, and "To do" for each thing it leaves to you.
 
-   It exits with status 0 when the repository is set up. It exits with 1 when a command fails or runs past its time limit ([What the script does](#what-the-script-does)), or when the clone's `origin` points at another repository, which it leaves alone. When step 4, 5, 6, 7, or 8 of [What the script does](#what-the-script-does) fails, the script also prints the place in Settings to do it by hand. It exits with 2, and changes nothing, for bad usage, a bad site or project file, no folder for the clone, or, when the repository doesn't exist yet, `gh` signed in as an account that `github.yml` lists with a role below `admin`.
+   It exits with status 0 when the repository is set up. It exits with 1 when a command fails or runs past its time limit ([What the script does](#what-the-script-does)), or when the clone's `origin` points at another repository, which it leaves alone. When step 4, 5, 6, 7, 8, or 9 of [What the script does](#what-the-script-does) fails, the script also prints the place in Settings to do it by hand. It exits with 2, and changes nothing, for bad usage, a bad site or project file, no folder for the clone, or, when the repository doesn't exist yet, `gh` signed in as an account that `github.yml` lists with a role below `admin`.
 
 5. Make the first commit in `~/code/setdef/widget`, with the repository's license and README, then push `trunk`. `git push` has nothing to push until there is a commit. Before the commit, run `git status` and check that it lists no file that mustn't be public. Private files that a project keeps beside its code belong in `.git/info/exclude`, which Git reads like `.gitignore` but which no commit carries. So does an editor's or IDE's folder that isn't part of the project, such as `.idea/`.
 
@@ -190,6 +190,7 @@ The site file, `github/github.yml`:
 | `forum_url` | no | The forum's address, with no path. Without it, the script doesn't ask the forum about a project's category, and says so under "To do". |
 | `local_folders` | no | A mapping of repository, `ORG/NAME`, to the folder of its clone on this computer. The script ignores the letter case of `ORG/NAME`. |
 | `local_root` | no | A folder that holds `ORG/NAME` for each repository that `local_folders` leaves out. |
+| `app_id` | for `cutter_app: true` | The ID of setdef/Cutter's GitHub App, a whole number such as `123456`, without quotes. `register_app.rb` prints it when it registers the App. The script and the audit read it only for a project file with `cutter_app: true`, and stop with exit status 2 when such a project needs it and it is missing ([step 9](#9-give-the-repository-what-cutters-github-app-needs)). |
 | `app_key` | no | Where `register_app.rb` saves a GitHub App's private key ([Registering the GitHub App for CI](../register_app/README.md#app_key-in-the-site-file)). Only `register_app.rb` reads it: this script and the audit ignore it. |
 
 A folder starts with `/` or `~/`. On Windows, it may also start with a drive letter, a colon, and `/` or `\`, such as `C:/Users/you/code` or `C:\Users\you\code`. Write a folder with backslashes without quotes or in single quotes, since YAML reads a backslash in double quotes as the start of an escape. Write a network share with slashes, `//server/share/code`; the form with backslashes, `\\server\share\code`, is refused. On any other system, `C:/code` is a path relative to the current folder, so the script refuses it. `github.yml` is the only file in this repository that holds a folder, since the layout differs from one computer to the next. When `local_folders` doesn't list the repository, there's no `local_root`, and there's no `--path`, the script exits with 2 before it changes anything. A relative path given to `--path` or `--config` is taken from the current folder, and one that starts with `~/` from your home folder. On Windows, both also take a path that starts with a drive letter.
@@ -201,6 +202,7 @@ The `github` part of the project file:
 | `repository` | yes | The repository, written `ORG/NAME`. |
 | `visibility` | yes | `public` or `private`. |
 | `description` | no | The repository's description. Without one, the script leaves the description as it is. |
+| `cutter_app` | no | `true` when the project's workflows act as setdef/Cutter's GitHub App, and `false`, the default, when they don't. With `true`, the script gives the repository what the App needs ([step 9](#9-give-the-repository-what-cutters-github-app-needs)). |
 
 From the `forum` part, the script reads only `slug`, and whether the part is there.
 
@@ -236,7 +238,7 @@ The check ignores letter case, as GitHub does in account names. A run on a repos
 
 Each step is one `gh`, `git`, or `curl` command, here in the form to type by hand. The script runs each as an argument array, without a shell, gives each command the standard input of the terminal you ran the script from, and gives `gh api` each setting as a field: `-f key=value` for a string, and `-F key=value` for `true`, `false`, and numbers, which `-F` turns into JSON values ([`gh api`](https://cli.github.com/manual/gh_api)). It sends no body on standard input.
 
-The script gives each command 180 seconds. `gh` has no option for a time limit, so the script waits for the command itself, and when the command runs longer, kills it, stops, and exits with 1, saying which command ran past how many seconds. A call that never answers therefore holds the script for 180 seconds. The `per_page=100` in the `gh api --paginate` of [step 7](#7-check-the-default-branch-and-the-stable-branch) is why one request covers 100 items, so a repository with thousands of tags takes tens of requests, in far less than 180 seconds. The `curl` command of [step 9](#9-ask-the-forum-about-the-category) has its own limit, `--max-time 30`, which ends the request after 30 seconds.
+The script gives each command 180 seconds. `gh` has no option for a time limit, so the script waits for the command itself, and when the command runs longer, kills it, stops, and exits with 1, saying which command ran past how many seconds. A call that never answers therefore holds the script for 180 seconds. The `per_page=100` in the `gh api --paginate` of [step 7](#7-check-the-default-branch-and-the-stable-branch) is why one request covers 100 items, so a repository with thousands of tags takes tens of requests, in far less than 180 seconds. The `curl` command of [step 10](#10-ask-the-forum-about-the-category) has its own limit, `--max-time 30`, which ends the request after 30 seconds.
 
 #### 1. Check who is signed in
 
@@ -467,7 +469,28 @@ GitHub gives a repository that a personal account owns two levels of access in p
 
 Then the script lists the repository's direct collaborators (`gh api 'repos/setdef/widget/collaborators?affiliation=direct&per_page=100'`, one page), and prints a "To do" line for each account that `github.yml` doesn't list, other than the account that runs the script and the owner of a personal account's repository. It removes no one. Remove an account under Settings, Collaborators.
 
-#### 9. Ask the forum about the category
+#### 9. Give the repository what Cutter's GitHub App needs
+
+setdef/Cutter's release and build-cop workflows push some refs as a GitHub App, which `register_app.rb` registers once for the organization ([Registering the GitHub App for CI](../register_app/README.md)). A repository whose workflows call them with the App needs settings in the repository too, under the names listed in Cutter's reference ([A GitHub App](https://github.com/setdef/Cutter/blob/trunk/docs/reference/release.md#a-github-app)). The script makes them only for a project file with `cutter_app: true`, and for any other project it neither makes nor reads them, nor reads `app_id` in `github.yml`.
+
+The App's ID, `app_id` in `github.yml`, goes in the repository variable `RELEASE_APP_ID`. The workflow that calls Cutter's passes the ID in `with:`, which can read the `vars` context and not `secrets` ([Contexts reference](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts), the row for `jobs.<job_id>.with.<input_id>`):
+
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
+```zsh
+gh api repos/setdef/widget/actions/variables/RELEASE_APP_ID
+
+gh api -X POST repos/setdef/widget/actions/variables -f name=RELEASE_APP_ID -f value=123456
+gh api -X PATCH repos/setdef/widget/actions/variables/RELEASE_APP_ID -f value=123456
+```
+<!-- SPDX-SnippetEnd -->
+
+These are "Get a repository variable", "Create a repository variable", and "Update a repository variable" in [REST API endpoints for GitHub Actions variables](https://docs.github.com/en/rest/actions/variables), which need collaborator access to the repository. The first answers `404` when there is no such variable, and the script then sends the `POST`. When the variable holds another value, the script sends the `PATCH`. When either fails, the script prints the place in the web interface: Settings, then Secrets and variables, then Actions, then Variables.
+
+#### 10. Ask the forum about the category
 
 When the project file has a `forum` part and `github.yml` has a `forum_url`:
 
@@ -483,7 +506,7 @@ curl -sS --max-time 30 -o /dev/null -w '%{http_code}' https://forum.example.com/
 
 Before the request, the script prints `About to ask the forum whether the category widget exists` and the address on standard error, in a dry run too. It prints a "To do" line that points to the forum runbook when the forum answers anything but `200`, or when `curl` fails, which it does when the forum hasn't answered within 30 seconds. It sets nothing from the answer, so a forum that doesn't answer doesn't stop the run.
 
-#### 10. Make the local clone
+#### 11. Make the local clone
 
 <!--
 SPDX-SnippetBegin
@@ -533,8 +556,9 @@ The script runs the steps in the order of [What the script does](#what-the-scrip
 1. The sign-in check comes just before the repository is created, the first change, so a refused run changes nothing.
 2. The repository is created before anything that needs it.
 3. Private vulnerability reporting and the protection of releases come with the settings, and roles come after them, so a failed setting stops the script before it invites anyone.
-4. The forum check and the local clone come after the roles, so that a local problem, such as an `origin` that points elsewhere, doesn't stop the roles from being set.
-5. The forum check comes after every change on GitHub, since it only reports.
+4. What Cutter's GitHub App needs comes after the roles. The App's settings matter only to the project's release workflows, so a failure there leaves every setting the whole project depends on already made.
+5. The forum check and the local clone come after the roles, so that a local problem, such as an `origin` that points elsewhere, doesn't stop the roles from being set.
+6. The forum check comes after every change on GitHub, since it only reports.
 
 ### Why not interaction limits
 
