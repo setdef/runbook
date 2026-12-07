@@ -14,7 +14,7 @@ class FakeMachine
   ROLE_NAMES = { "pull" => "read", "push" => "write" }.freeze
   # What this fake keeps about a repository that GitHub's answer for it leaves out.
   HIDDEN = %w[branches branch_shas tag_shas parents tags issue_creation_policy private_vulnerability_reporting
-              immutable_releases rulesets collaborators invitations variables].freeze
+              immutable_releases rulesets collaborators invitations variables environments].freeze
   # The parts of a ruleset that GitHub's list of rulesets leaves out.
   RULESET_DETAILS = %w[conditions rules bypass_actors].freeze
 
@@ -123,6 +123,16 @@ class FakeMachine
     self
   end
 
+  # An environment of the repository: `reviewers`, the logins of its required
+  # reviewers; `wait_timer`, in minutes; `policy`, its deployment branch
+  # policy as GitHub gives it (nil lets every ref use it); and `rules`, its
+  # deployment rules, each a name pattern and a type, "branch" or "tag".
+  def with_environment(slug, name, reviewers: [], wait_timer: 0, policy: nil, rules: [])
+    @repositories.fetch(slug)["environments"][name] =
+      { "reviewers" => reviewers, "wait_timer" => wait_timer, "policy" => policy, "rules" => rules.dup }
+    self
+  end
+
   # A branch of the repository, at the commit `at`, or at the commit of the tag
   # `at_tag`. The first branch becomes the default branch, as on GitHub.
   def branch(slug, name, at: nil, at_tag: nil)
@@ -157,7 +167,8 @@ class FakeMachine
       "has_projects" => true, "has_pull_requests" => true, "has_discussions" => false, "has_issues" => true,
       "issue_creation_policy" => "ALL", "private_vulnerability_reporting" => false, "immutable_releases" => false,
       "permissions" => { "admin" => true }, "branches" => [], "branch_shas" => {}, "tag_shas" => {}, "parents" => {},
-      "tags" => [], "rulesets" => [], "collaborators" => {}, "invitations" => {}, "variables" => {} }.merge(extra)
+      "tags" => [], "rulesets" => [], "collaborators" => {}, "invitations" => {}, "variables" => {},
+      "environments" => {} }.merge(extra)
   end
 
   def gh(args)
@@ -179,6 +190,13 @@ class FakeMachine
       update_ruleset(Regexp.last_match(1), Regexp.last_match(2).to_i, fields_hash(fields))
     in ["api", %r{\Arepos/(.+)/invitations\?per_page=100\z}] then list_invitations(Regexp.last_match(1))
     in ["api", %r{\Arepos/(.+)/actions/variables/([^/]+)\z}] then show_variable(Regexp.last_match(1), Regexp.last_match(2))
+    in ["api", %r{\Arepos/(.+)/environments/([^/]+)/deployment-branch-policies\?per_page=100\z}]
+      list_deployment_rules(Regexp.last_match(1), Regexp.last_match(2))
+    in ["api", "-X", "POST", %r{\Arepos/(.+)/environments/([^/]+)/deployment-branch-policies\z}, *fields]
+      create_deployment_rule(Regexp.last_match(1), Regexp.last_match(2), fields_hash(fields))
+    in ["api", %r{\Arepos/(.+)/environments/([^/]+)\z}] then show_environment(Regexp.last_match(1), Regexp.last_match(2))
+    in ["api", "-X", "PUT", %r{\Arepos/(.+)/environments/([^/]+)\z}, *fields]
+      put_environment(Regexp.last_match(1), Regexp.last_match(2), fields_hash(fields))
     in ["api", "-X", "POST", %r{\Arepos/(.+)/actions/variables\z}, *fields]
       set_variable(Regexp.last_match(1), fields_hash(fields))
     in ["api", "-X", "PATCH", %r{\Arepos/(.+)/actions/variables/([^/]+)\z}, *fields]
@@ -265,6 +283,49 @@ class FakeMachine
 
     @repositories[slug]["variables"][body.fetch("name")] = body.fetch("value")
     done("")
+  end
+
+  def environment(slug, name) = @repositories[slug]&.fetch("environments")&.fetch(name, nil)
+
+  # An environment as GitHub answers for one: its protection rules, and its
+  # deployment branch policy.
+  def show_environment(slug, name)
+    env = environment(slug, name)
+    return not_found unless env
+
+    rules = []
+    rules << { "type" => "required_reviewers", "reviewers" => env["reviewers"].map { |login| { "type" => "User", "reviewer" => { "login" => login } } } } if env["reviewers"].any?
+    rules << { "type" => "wait_timer", "wait_timer" => env["wait_timer"] } if env["wait_timer"].positive?
+    rules << { "type" => "branch_policy" } if env["policy"]
+    done(JSON.generate(name: name, protection_rules: rules, deployment_branch_policy: env["policy"]))
+  end
+
+  # Creates the environment, or changes what the body names, as GitHub's PUT does.
+  def put_environment(slug, name, body)
+    return not_found unless @repositories.key?(slug)
+
+    env = (@repositories[slug]["environments"][name] ||= { "reviewers" => [], "wait_timer" => 0, "policy" => nil, "rules" => [] })
+    env["reviewers"] = [] if body.key?("reviewers")
+    env["wait_timer"] = body["wait_timer"] if body.key?("wait_timer")
+    env["policy"] = body["deployment_branch_policy"] if body.key?("deployment_branch_policy")
+    done(JSON.generate(name: name))
+  end
+
+  def list_deployment_rules(slug, name)
+    env = environment(slug, name)
+    return not_found unless env
+
+    policies = env["rules"].each_with_index.map { |(pattern, type), id| { id: id, name: pattern, type: type } }
+    done(JSON.generate(total_count: policies.size, branch_policies: policies))
+  end
+
+  # GitHub answers 404 for an environment whose policy isn't custom rules.
+  def create_deployment_rule(slug, name, body)
+    env = environment(slug, name)
+    return not_found unless env&.dig("policy", "custom_branch_policies")
+
+    env["rules"] << [body.fetch("name"), body.fetch("type", "branch")]
+    done(JSON.generate(name: body["name"], type: body["type"]))
   end
 
   def show_private_vulnerability_reporting(slug)

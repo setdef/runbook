@@ -82,8 +82,15 @@
 #        repository what setdef/Cutter's GitHub App needs: the repository
 #        variable RELEASE_APP_ID, set to app_id from github.yml (GET, then
 #        POST or PATCH, on /repos/ORG/NAME/actions/variables), only where
-#        it differs. Without cutter_app it does none of this, and reads no
-#        app_id.
+#        it differs; and the environment release, which will hold the
+#        App's key, with no required reviewer and no wait timer, and
+#        deployment rules that let only trunk, the release branches
+#        (**/release/*), and the version tags (**/v[0-9]*, the pattern of
+#        the ruleset "Release tags") use it (GET, then PUT, on
+#        /repos/ORG/NAME/environments/release, and POST on its
+#        deployment-branch-policies for each rule that is missing). It
+#        removes no rule, and reports any other under "To do". Without
+#        cutter_app it does none of this, and reads no app_id.
 #    10. When the file has a forum part and github.yml has a forum_url,
 #        asks the forum for the category (GET /c/SLUG/show.json), and
 #        reports under "To do" when the forum answers anything but 200

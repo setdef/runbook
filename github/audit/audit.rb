@@ -40,7 +40,9 @@
 #       signed in as is not reported)
 #     - for a project whose file has cutter_app: true, a repository
 #       variable RELEASE_APP_ID that is missing or differs from app_id
-#       in github.yml
+#       in github.yml, and an environment release that is missing, has a
+#       required reviewer or a wait timer, lets every ref use it, or
+#       lacks a deployment rule the setup adds or has one it doesn't
 #     - a local folder that is a Git repository on a branch other than
 #       trunk, with the command that renames it. The folder is the one
 #       github.yml lists for the repository. A folder that does not exist

@@ -211,6 +211,38 @@ module RepoSetup
       run(["api", "-X", "PATCH", "repos/#{name}/actions/variables/#{variable}", *fields(value: value)], write: true)
     end
 
+    # GET /repos/ORG/NAME/environments/ENVIRONMENT as a Hash, or nil when
+    # the repository has no such environment.
+    def environment(name, environment)
+      result = run(["api", "repos/#{name}/environments/#{environment}"], missing_ok: true)
+      result && JSON.parse(result.stdout)
+    end
+
+    # PUT /repos/ORG/NAME/environments/ENVIRONMENT, which creates the
+    # environment, or changes it, with the protection rules in `body`.
+    def update_environment(name, environment, body)
+      run(["api", "-X", "PUT", "repos/#{name}/environments/#{environment}", *fields(body)], write: true)
+    end
+
+    # The environment's deployment branch and tag rules, each as its name
+    # pattern and its type, "branch" or "tag". None when GitHub answers 404,
+    # as it does for an environment that doesn't exist. One page of up to 100.
+    def deployment_rules(name, environment)
+      path = "repos/#{name}/environments/#{environment}/deployment-branch-policies?per_page=100"
+      result = run(["api", path], missing_ok: true)
+      return [] unless result
+
+      JSON.parse(result.stdout).fetch("branch_policies", []).map { |rule| [rule["name"], rule["type"]] }
+    end
+
+    # POST /repos/ORG/NAME/environments/ENVIRONMENT/deployment-branch-policies:
+    # a rule that lets the branches or tags (`type`) that match `pattern` use
+    # the environment.
+    def create_deployment_rule(name, environment, pattern, type)
+      run(["api", "-X", "POST", "repos/#{name}/environments/#{environment}/deployment-branch-policies",
+           *fields(name: pattern, type: type)], write: true)
+    end
+
     # "ALL" or "COLLABORATORS_ONLY". REST does not return it.
     def issue_creation_policy(name)
       graphql(READ_POLICY, { owner: name.owner, name: name.name }).dig("data", "repository", "issueCreationPolicy")

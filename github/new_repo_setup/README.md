@@ -490,6 +490,37 @@ gh api -X PATCH repos/setdef/widget/actions/variables/RELEASE_APP_ID -f value=12
 
 These are "Get a repository variable", "Create a repository variable", and "Update a repository variable" in [REST API endpoints for GitHub Actions variables](https://docs.github.com/en/rest/actions/variables), which need collaborator access to the repository. The first answers `404` when there is no such variable, and the script then sends the `POST`. When the variable holds another value, the script sends the `PATCH`. When either fails, the script prints the place in the web interface: Settings, then Secrets and variables, then Actions, then Variables.
 
+The App's private key goes in an environment named `release`, which Cutter's release job names through its `app-environment` input: a secret of an environment reaches only the jobs that name it ([Keep the key in an environment](https://github.com/setdef/Cutter/blob/trunk/docs/reference/build-cop.md#keep-the-key-in-an-environment)). The release job names it in every run, for `trunk`, a release branch, or a version tag, so the environment must hold up no run. The script gives it no required reviewer and no wait timer, and deployment rules that let exactly those refs use it, since GitHub matches each rule against the run's ref ([Deployments and environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)):
+
+| Type | Name pattern | Matches |
+| --- | --- | --- |
+| branch | `trunk` | `trunk` |
+| branch | `**/release/*` | `release/1.0`, and a package's release branch, such as `invoice/release/1.0` |
+| tag | `**/v[0-9]*` | every version tag, the pattern of the ruleset `Release tags` in [step 6](#6-protect-published-releases) |
+
+GitHub matches these patterns with `File.fnmatch`, in which "Wildcard characters will not match `/`", so `**/` is there for the same reason as in the tag rulesets of step 6: a repository that holds several packages names their tags and release branches with a prefix. The tag pattern and the ruleset's come from one place in the script, so the two can't drift apart.
+
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
+```zsh
+gh api repos/setdef/widget/environments/release
+gh api 'repos/setdef/widget/environments/release/deployment-branch-policies?per_page=100'
+
+gh api -X PUT repos/setdef/widget/environments/release \
+  -F 'deployment_branch_policy[protected_branches]=false' -F 'deployment_branch_policy[custom_branch_policies]=true'
+gh api -X POST repos/setdef/widget/environments/release/deployment-branch-policies -f name=trunk -f type=branch
+gh api -X POST repos/setdef/widget/environments/release/deployment-branch-policies -f 'name=**/release/*' -f type=branch
+gh api -X POST repos/setdef/widget/environments/release/deployment-branch-policies -f 'name=**/v[0-9]*' -f type=tag
+```
+<!-- SPDX-SnippetEnd -->
+
+These are "Get an environment" and "Create or update an environment" in [REST API endpoints for deployment environments](https://docs.github.com/en/rest/deployments/environments), and "List deployment branch policies" and "Create a deployment branch policy" in [REST API endpoints for deployment branch policies](https://docs.github.com/en/rest/deployments/branch-policies). The first answers `404` when there is no such environment, and the `PUT` then creates it. GitHub gives an environment's required reviewers and wait timer as items of its `protection_rules`, and `deployment_branch_policy` as `null` when every ref may use it. The script sends the `PUT` only when the environment is missing or one of these differs, with `-f 'reviewers[]'` when it has required reviewers, and `-F wait_timer=0` when it has a wait timer. It always sends `deployment_branch_policy`, since GitHub's page doesn't say what a `PUT` without it leaves. GitHub answers the `POST` with `404` while `custom_branch_policies` is `false`, which is why the `PUT` comes first. The script lists one page of up to 100 rules, and adds each one the table lists that is missing.
+
+The script removes no rule. For a rule it doesn't add, such as one for `main`, it prints a "To do" line, and the audit counts it as drift: a job of any workflow that runs for such a ref and names the environment can read the key. When a call fails, the script prints the place in the web interface: Settings, then Environments, then `release`, where you clear Required reviewers and Wait timer, choose "Selected branches and tags" under Deployment branches and tags, and add the rules.
+
 #### 10. Ask the forum about the category
 
 When the project file has a `forum` part and `github.yml` has a `forum_url`:

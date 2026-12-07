@@ -1,13 +1,15 @@
 # frozen_string_literal: true
 
 require_relative "command_failed"
+require_relative "release_environment"
 
 module RepoSetup
   # What a repository whose workflows act as setdef/Cutter's GitHub App
   # needs from its settings, in the names Cutter's release reference gives
   # them ("A GitHub App"). The App's ID is a repository variable, since a
-  # called workflow's `with:` can read `vars` but not `secrets`. Sets each
-  # setting that differs, and leaves alone each one that is right.
+  # called workflow's `with:` can read `vars` but not `secrets`, and the
+  # environment that will hold the App's private key is a ReleaseEnvironment.
+  # Sets each setting that differs, and leaves alone each one that is right.
   class CutterApp
     # The repository variable that holds the App's ID.
     ID_VARIABLE = "RELEASE_APP_ID"
@@ -28,6 +30,7 @@ module RepoSetup
     # has not created it, in which case it has no settings yet.
     def call(repo)
       set_id(repo.empty? ? nil : @github.variable(@name, ID_VARIABLE))
+      ReleaseEnvironment.new(name: @name, github: @github, report: @report).call(repo)
     end
 
     private

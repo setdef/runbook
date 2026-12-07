@@ -15,6 +15,10 @@ module RepoSetup
     VERSION_TAG = "**/v[0-9]*"
     # The tag of 1.0.0, the one release a person makes.
     FIRST_RELEASE_TAG = "**/v1.0.0"
+    # A release branch, such as `release/1.0`, or a package's, such as
+    # `invoice/release/1.0`, which Cutter's release workflow runs on as it
+    # does on trunk.
+    RELEASE_BRANCH = "**/release/*"
 
     # The full ref of a tag `pattern`, as a ruleset names it.
     def self.tag_ref(pattern) = "refs/tags/#{pattern}"
