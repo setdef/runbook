@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "json"
+require "shellwords"
 require_relative "command_failed"
 
 module RepoSetup
@@ -28,6 +29,10 @@ module RepoSetup
     UPDATE_REPOSITORY = "mutation($input: UpdateRepositoryInput!) { updateRepository(input: $input) { clientMutationId } }"
     # The GraphQL query `issue_creation_policy` sends.
     READ_POLICY = "query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { issueCreationPolicy } }"
+
+    # The interaction limit that lets only collaborators comment, open issues,
+    # and create pull requests, for the longest time GitHub takes.
+    COLLABORATORS_LIMIT = { limit: "collaborators_only", expiry: "six_months" }.freeze
 
     def initialize(runner:, gh: ["gh"])
       @runner = runner
@@ -286,7 +291,38 @@ module RepoSetup
       graphql(UPDATE_REPOSITORY, { input: { repositoryId: repository_id }.merge(input) }, write: true)
     end
 
+    # GET /repos/ORG/NAME/interaction-limits: the limit that covers the
+    # repository, with its `limit`, `origin` ("repository", "organization", or
+    # "user"), and `expires_at`; an empty Hash when there is none; and nil
+    # when GitHub refuses the account the answer (403), as it does to anyone
+    # but an admin of the repository.
+    def interaction_limit(name)
+      result = run(["api", "repos/#{name}/interaction-limits"], forbidden_ok: true)
+      return unless result
+
+      result.stdout.strip.empty? ? {} : JSON.parse(result.stdout)
+    end
+
+    # PUT /repos/ORG/NAME/interaction-limits with COLLABORATORS_LIMIT, which
+    # needs admin rights on the repository.
+    def limit_interactions(name)
+      run(limit_args("repos/#{name}"), write: true)
+    end
+
+    # The two commands a person types to give COLLABORATORS_LIMIT to every
+    # public repository of `owner`: the first adds the scope to gh's sign-in
+    # that the second, the PUT, takes. `organization` says which kind of
+    # account `owner` is; for a personal account, gh must be signed in as it.
+    def owner_limit_commands(owner, organization:)
+      path, scope = organization ? ["orgs/#{owner}", "admin:org"] : %w[user user]
+      [%w[auth refresh -h github.com -s] + [scope], limit_args(path)].map { |args| Shellwords.join([*@gh, *args]) }
+    end
+
     private
+
+    def limit_args(path)
+      ["api", "-X", "PUT", "#{path}/interaction-limits", *fields(COLLABORATORS_LIMIT)]
+    end
 
     def graphql(query, variables, write: false)
       result = run(["api", "graphql", "-f", "query=#{query}", *fields(variables)], write: write)

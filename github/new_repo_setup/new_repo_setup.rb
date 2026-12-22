@@ -34,6 +34,20 @@
 #        expiry, through GraphQL's updateRepository mutation, since the
 #        REST API does not take it. In the same call it turns Discussions
 #        off when the file has a forum part, and on when it has none.
+#        That setting doesn't stop comments. So on a public repository
+#        it also sets GitHub's interaction limit, which lets only
+#        collaborators comment, open issues, and create pull requests,
+#        for six months (GET, then PUT, on
+#        /repos/ORG/NAME/interaction-limits), when there is none, when it
+#        admits more than collaborators, or when it has less than 60
+#        days left. When the organization's or the account's limit covers
+#        the repository, GitHub refuses one on the repository, so the
+#        script sends nothing, and when that limit admits more than
+#        collaborators or has less than 60 days left, it says under "To
+#        do" what to run. When the account isn't an admin of the
+#        repository, it says under "To do" that the limit was not
+#        checked. Run the audit at least once a month, so that the limit
+#        never ends unnoticed.
 #     5. Turns on private vulnerability reporting for a public repository
 #        where it is off (GET, then PUT, on
 #        /repos/ORG/NAME/private-vulnerability-reporting), so that a

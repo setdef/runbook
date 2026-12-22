@@ -52,7 +52,7 @@ class RepoSetupCliTest < Minitest::Test
   def settled_repository(**overrides)
     @machine.with_repository(SLUG, **SETTLED, **overrides)
     TAG_RULESETS.each { |ruleset| @machine.with_ruleset(SLUG, ruleset) }
-    @machine
+    @machine.with_interaction_limit(SLUG)
   end
   def folder = File.join(@home, "code", "setdef", "widget")
 
@@ -66,6 +66,7 @@ class RepoSetupCliTest < Minitest::Test
     assert_equal false, repo["has_projects"]
     assert_equal false, repo["has_pull_requests"]
     assert_equal "COLLABORATORS_ONLY", repo["issue_creation_policy"]
+    assert_equal "collaborators_only", @machine.interaction_limit(SLUG)["limit"]
     assert_equal false, repo["has_discussions"]
   end
 
@@ -739,9 +740,10 @@ class RepoSetupCliTest < Minitest::Test
       ["gh", "api", "graphql", "-f", "query=#{RepoSetup::Github::UPDATE_REPOSITORY}", "-f", "input[repositoryId]=R_1",
        "-f", "input[issueCreationPolicy]=COLLABORATORS_ONLY", "-F", "input[hasDiscussionsEnabled]=true"],
       %w[gh api -X PUT repos/setdef/widget/private-vulnerability-reporting],
+      %w[gh api -X PUT repos/setdef/widget/interaction-limits -f limit=collaborators_only -f expiry=six_months],
       %w[gh api -X PUT repos/setdef/widget/immutable-releases],
       %w[gh api -X PUT repos/setdef/widget/collaborators/widget-bot -f permission=maintain]
-    ], @machine.writes.reject { |c| c.include?("repos/setdef/widget/rulesets") }.first(6)
+    ], @machine.writes.reject { |c| c.include?("repos/setdef/widget/rulesets") }.first(7)
   end
 
   def test_dry_run_on_an_existing_repository_prints_the_changes_only
@@ -1089,7 +1091,7 @@ class RepoSetupCliTest < Minitest::Test
     write_project(repository: PERSONAL)
     write_config("collaborators:\n#{collaborators.map { |login, role| "  #{login}: #{role}\n" }.join}",
                  folders: "local_root: #{File.join(@home, 'code')}\n")
-    @machine.with_personal_account("a-person").with_repository(PERSONAL, **SETTLED)
+    @machine.with_personal_account("a-person").with_repository(PERSONAL, **SETTLED).with_interaction_limit(PERSONAL)
     TAG_RULESETS.each { |ruleset| @machine.with_ruleset(PERSONAL, ruleset) }
     @machine.repositories[PERSONAL]["collaborators"]["a-person"] = "admin"
     @machine.repositories[PERSONAL]

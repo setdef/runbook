@@ -2,6 +2,8 @@
 
 Give each new setdef repository the same settings, on GitHub and on your computer: no wiki, no Projects, issues that only collaborators can open, private vulnerability reporting for a public repository, immutable releases, tag rulesets for release tags, `trunk` as the default branch before 1.0.0 and `stable` from then on, the same collaborators in the same roles, and a local clone whose `origin` is the repository. Two more settings follow from whether the project takes patches and questions on the forum: pull requests and Discussions. A project whose workflows act as setdef/Cutter's GitHub App also gets what that App needs. Made by hand, each of these is a change someone can forget, and you find a forgotten one only later, such as when someone outside the project opens an issue. `github/new_repo_setup/new_repo_setup.rb` makes every change, the same way on every run, and [What the script does](#what-the-script-does) shows each one as a command, with the reasons behind it, for doing it by hand or for seeing what the script changes.
 
+On a public repository, the script also lets only collaborators comment on issues. GitHub ends such a limit after six months, so [run the audit](../audit/README.md) at least once a month ([Limit who can comment](#limit-who-can-comment)).
+
 The examples set up a public repository, `setdef/widget`, with its clone in `~/code/setdef/widget`. Run every command from the root of this repository.
 
 ## Before you start
@@ -76,6 +78,7 @@ The examples set up a public repository, `setdef/widget`, with its clone in `~/c
    Would run: gh api -X PATCH repos/setdef/widget -F has_wiki\=false -F has_projects\=false -F has_pull_requests\=false
    Would run: gh api graphql -f query\=mutation\(\$input:\ UpdateRepositoryInput\!\)\ \{\ updateRepository\(input:\ \$input\)\ \{\ clientMutationId\ \}\ \} -f input\[repositoryId\]\=REPOSITORY_ID -f input\[issueCreationPolicy\]\=COLLABORATORS_ONLY -F input\[hasDiscussionsEnabled\]\=false
    Would run: gh api -X PUT repos/setdef/widget/private-vulnerability-reporting
+   Would run: gh api -X PUT repos/setdef/widget/interaction-limits -f limit\=collaborators_only -f expiry\=six_months
    Would run: gh api -X PUT repos/setdef/widget/immutable-releases
    Would run: gh api -X POST repos/setdef/widget/rulesets -f name\=Release\ tags -f target\=tag -f enforcement\=active -f conditions\[ref_name\]\[include\]\[\]\=refs/tags/\*\*/v\[0-9\]\* -f conditions\[ref_name\]\[exclude\]\[\] -f rules\[\]\[type\]\=update -f rules\[\]\[type\]\=deletion -f bypass_actors\[\]
    Would run: gh api -X POST repos/setdef/widget/rulesets -f name\=Release\ 1.0.0 -f target\=tag -f enforcement\=active -f conditions\[ref_name\]\[include\]\[\]\=refs/tags/\*\*/v1.0.0 -f conditions\[ref_name\]\[exclude\]\[\] -f rules\[\]\[type\]\=creation -f rules\[\]\[type\]\=update -f rules\[\]\[type\]\=deletion -F bypass_actors\[\]\[actor_id\]\=5 -f bypass_actors\[\]\[actor_type\]\=RepositoryRole -f bypass_actors\[\]\[bypass_mode\]\=always
@@ -89,6 +92,7 @@ The examples set up a public repository, `setdef/widget`, with its clone in `~/c
    Would change: limited who can open issues to collaborators
    Would change: turned Discussions off
    Would change: turned private vulnerability reporting on
+   Would change: limited who can comment to collaborators for six months
    Would change: turned immutable releases on
    Would change: created the ruleset "Release tags": no one may update or delete a version tag
    Would change: created the ruleset "Release 1.0.0": only the repository admin role may create, update, or delete v1.0.0
@@ -138,6 +142,7 @@ The script can run again at any time. It creates only what is missing, and sends
 
 ## Afterward
 
+- Run [the audit](../audit/README.md) at least once a month, so that the limit on comments never ends unnoticed.
 - If the report says to run the forum setup, run it ([Setting up a project's category on a Discourse forum](../../forum/new_project_setup/README.md)).
 - Add anyone that `github.yml` doesn't list under Settings, Collaborators, since only collaborators can open issues. To give someone the same role on every repository, add them to `github.yml` instead.
 - When the report says the clone is on another branch than `trunk`, run the command it prints, a `switch` to `trunk` or a rename. A repository with a tag of 1.0.0 or later gets no such line.
@@ -323,7 +328,62 @@ gh api graphql \
 
 `REPOSITORY_ID` is the `id` from the first call. For GraphQL, `gh api` reads "all fields other than `query` and `operationName`" as variables, and `input[key]=value` nests a field under `input`. The script reads the repository's id and its Discussions setting from REST, and sends only the values that differ. In the web interface, the issue setting is under Settings, Features, Issues, "Creation allowed by: Collaborators only" ([Restrict issue creation to collaborators only](https://github.blog/changelog/2026-06-29-restrict-issue-creation-to-collaborators-only/), [Disabling issues](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/disabling-issues)). When the mutation fails, the script prints that place, and the Discussions setting to choose.
 
-The setting has no expiry. People without write access can't create issues from the Issues tab, comments, Discussions, Projects, or Copilot. It limits creating issues, and the sources in this step say nothing about commenting on an existing issue. In an organization's repository, collaborators are people with the triage, write, maintain, or admin role ([the changelog entry of 3 August 2026](https://github.blog/changelog/2026-08-03-triage-role-can-bypass-issue-creation-restrictions/) adds triage; GitHub's pages on pull requests and on issues differ on whether the list includes it). In a personal repository, a collaborator is anyone invited to it.
+The setting has no expiry. People without write access can't create issues from the Issues tab, comments, Discussions, Projects, or Copilot. It limits creating issues only, and doesn't stop anyone from commenting on an issue that exists ([Limit who can comment](#limit-who-can-comment)). In an organization's repository, collaborators are people with the triage, write, maintain, or admin role ([the changelog entry of 3 August 2026](https://github.blog/changelog/2026-08-03-triage-role-can-bypass-issue-creation-restrictions/) adds triage; GitHub's pages on pull requests and on issues differ on whether the list includes it). In a personal repository, a collaborator is anyone invited to it.
+
+##### Limit who can comment
+
+The setting for opening issues doesn't stop comments: on a public repository, anyone with a GitHub account can still comment on an issue. setdef's AI agents work from its issues, so a stranger's comment can give one of them instructions (prompt injection). GitHub's interaction limit `collaborators_only` closes comments to everyone without write access to the repository. It also stops them from opening issues, creating pull requests, reacting, and editing their comments and titles ([Limiting interactions in your repository](https://docs.github.com/en/communities/moderating-comments-and-conversations/limiting-interactions-in-your-repository)). So an account that `github.yml` lists as `pull` or `triage` can't comment, and on a public repository whose project file has no `forum` part, people without write access can't open pull requests, although pull requests are on.
+
+A limit ends, after six months at the longest. The script reads the repository's limit, and sends one for six months when there is none, when it admits more than collaborators, or when it has less than 60 days left:
+
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
+```zsh
+gh api repos/setdef/widget/interaction-limits
+
+gh api -X PUT repos/setdef/widget/interaction-limits \
+  -f limit=collaborators_only -f expiry=six_months
+```
+<!-- SPDX-SnippetEnd -->
+
+These are "Get interaction restrictions for a repository" and "Set interaction restrictions for a repository" in [REST API endpoints for repository interactions](https://docs.github.com/en/rest/interactions/repos). The first answers with `limit`, `origin`, and `expires_at`, or with an empty response when there is no limit. Both need admin access. For any other account GitHub answers `403` to the first, so the script prints a "To do" line that says who can comment wasn't checked, and sends nothing, and the audit doesn't count it as drift. The limit applies to public repositories, so the script leaves a private one alone. When the second call fails, the script prints the place in the web interface: Settings, then Moderation options, then Interaction limits.
+
+**Keep the limit from ending.** Run [the audit](../audit/README.md) at least once a month. It reports a limit with less than 60 days left as drift, with the date it ends, and running the script on that project file again renews it for six months. By hand, send the second command again.
+
+**One limit for a whole organization.** An organization's owner can limit all of its public repositories at once ([Limiting interactions in your organization](https://docs.github.com/en/communities/moderating-comments-and-conversations/limiting-interactions-in-your-organization)). `gh auth login` doesn't give `gh` the `admin:org` scope that the organization's limit takes, so add it first:
+
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
+```zsh
+gh auth refresh -h github.com -s admin:org
+
+gh api -X PUT orgs/setdef/interaction-limits \
+  -f limit=collaborators_only -f expiry=six_months
+```
+<!-- SPDX-SnippetEnd -->
+
+To renew it, send the second command again. `gh api orgs/setdef/interaction-limits` shows when it ends. Setting it replaces the limits of the organization's repositories, and while it lasts, GitHub answers `409` to a limit set on one of them. GitHub doesn't apply it to the organization's members. The replacing and the `409` are in [REST API endpoints for organization interactions](https://docs.github.com/en/rest/interactions/orgs).
+
+The script counts the organization's limit as right while it admits only collaborators and has at least 60 days left. Otherwise it prints a "To do" line with the two commands, and the audit counts it as drift. A personal account's limit, which covers all of the account's public repositories, works the same way. Signed in to `gh` as that account:
+
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
+```zsh
+gh auth refresh -h github.com -s user
+
+gh api -X PUT user/interaction-limits \
+  -f limit=collaborators_only -f expiry=six_months
+```
+<!-- SPDX-SnippetEnd -->
 
 #### 5. Turn on private vulnerability reporting for a public repository
 
@@ -628,7 +688,7 @@ The script runs the steps in the order of [What the script does](#what-the-scrip
 
 1. The sign-in check comes just before the repository is created, the first change, so a refused run changes nothing.
 2. The repository is created before anything that needs it.
-3. Private vulnerability reporting and the protection of releases come with the settings, and roles come after them, so a failed setting stops the script before it invites anyone.
+3. The limit on comments, private vulnerability reporting, and the protection of releases come with the settings, and roles come after them, so a failed setting stops the script before it invites anyone.
 4. What Cutter's GitHub App needs comes after the roles. The App's settings matter only to the project's release workflows, so a failure there leaves every setting the whole project depends on already made.
 5. The forum check and the local clone come after the roles, so that a local problem, such as an `origin` that points elsewhere, doesn't stop the roles from being set.
 6. The forum check comes after every change on GitHub, since it only reports.
@@ -637,26 +697,6 @@ The script runs the steps in the order of [What the script does](#what-the-scrip
 
 GitHub adds a repository to an App's installation with "Add a repository to an app installation", `PUT /user/installations/INSTALLATION_ID/repositories/REPOSITORY_ID`, which needs admin access to the repository ([REST API endpoints for GitHub App installations](https://docs.github.com/en/rest/apps/installations#add-a-repository-to-an-app-installation)). Its page lists the tokens it works with: a GitHub App's user access token, an installation access token, and a fine-grained personal access token with the repository permission "GitHub App installation repository access" set to write. `gh auth login` signs you in through your browser, which gives `gh` a token with OAuth scopes, such as `repo`, `read:org`, and `gist` ([`gh auth login`](https://cli.github.com/manual/gh_auth_login)). That is none of the three. So the script, which runs `gh` as you, checks the installation and leaves adding the repository to you, on the installation's page.
 
-### Why not interaction limits
+### Why a limit that ends
 
-GitHub's REST API also has interaction limits, `PUT /repos/{owner}/{repo}/interaction-limits` with `limit=collaborators_only` ([REST API endpoints for repository interactions](https://docs.github.com/en/rest/interactions/repos), [Limiting interactions in your repository](https://docs.github.com/en/communities/moderating-comments-and-conversations/limiting-interactions-in-your-repository)). They differ from the issue setting in step 4 in four ways that matter here:
-
-- They expire. `expiry` takes `one_day` (the default), `three_days`, `one_week`, `one_month`, or `six_months`. The longest is six months, and no value makes a limit last. After that, "users can resume normal activity in your repository."
-- They apply to a public repository.
-- With a limit on, GitHub also stops people without write access from commenting, reacting, and editing their comments, which the issue setting doesn't.
-- An interaction limit set on the owning organization or user takes over: GitHub answers the repository's `PUT` and `DELETE` with 409.
-
-To use one anyway, put the call in a calendar, and repeat it before the six months end:
-
-<!--
-SPDX-SnippetBegin
-SPDX-License-Identifier: MIT-0
-SPDX-SnippetCopyrightText: 2026 setdef
--->
-```zsh
-gh api -X PUT repos/setdef/widget/interaction-limits \
-  -f limit=collaborators_only -f expiry=six_months
-```
-<!-- SPDX-SnippetEnd -->
-
-In the web interface, they are under Settings, Moderation options, Interaction limits.
+GitHub's GraphQL API sets who can open issues and create pull requests, and its `UpdateRepositoryInput` has nothing for comments ([GraphQL schema](https://docs.github.com/public/fpt/schema.docs.graphql)). An interaction limit covers comments for a whole repository, and lasts six months at the longest. The audit reports one while it still has 60 days left, so a monthly run finds it before it ends.

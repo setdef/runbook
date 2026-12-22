@@ -45,6 +45,7 @@ class RepoSetupAuditTest < Minitest::Test
     rulesets.each { |ruleset| @machine.with_ruleset(slug, ruleset) }
     @machine.branch(slug, "trunk")
     @machine.with_collaborator(slug, "widget-bot", "maintain")
+    @machine.with_interaction_limit(slug)
   end
 
   def run_audit(*argv, machine: @machine, cwd: @home, windows: Gem.win_platform?)
@@ -407,6 +408,28 @@ class RepoSetupAuditTest < Minitest::Test
     assert_includes @out.string, "setdef/widget: nothing has drifted."
     assert_includes @out.string, "To do: Immutable releases were not checked, because only an admin of the " \
                                  "repository can read the setting."
+  end
+
+  def test_a_public_repository_whose_comments_are_open_is_drift_and_is_not_changed
+    project("widget")
+    tidy("widget")
+    @machine.with_interaction_limit("setdef/widget", limit: "existing_users", days_left: 90)
+
+    assert_equal 1, run_audit
+
+    assert_match(/Would change: limited who can comment to collaborators for six months \(was existing_users until \d{4}-\d\d-\d\d\)/,
+                 @out.string)
+    assert_empty @machine.writes
+  end
+
+  def test_a_limit_on_comments_that_ends_within_60_days_is_drift_that_gives_the_date
+    project("widget")
+    tidy("widget")
+    @machine.with_interaction_limit("setdef/widget", days_left: 59)
+
+    assert_equal 1, run_audit
+
+    assert_match(/Would change: renewed the limit on comments, which ends \d{4}-\d\d-\d\d, for six months/, @out.string)
   end
 
   def test_missing_tag_rulesets_are_drift_and_are_not_created

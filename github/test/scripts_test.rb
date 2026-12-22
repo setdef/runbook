@@ -29,6 +29,8 @@ class GithubScriptsTest < Minitest::Test
         '{"name":"Release tags","target":"tag","enforcement":"active","conditions":{"ref_name":{"include":["refs/tags/**/v[0-9]*"],"exclude":[]}},"rules":[{"type":"update"},{"type":"deletion"}],"bypass_actors":[]}'
       when "api repos/setdef/widget/rulesets/2"
         '{"name":"Release 1.0.0","target":"tag","enforcement":"active","conditions":{"ref_name":{"include":["refs/tags/**/v1.0.0"],"exclude":[]}},"rules":[{"type":"creation"},{"type":"update"},{"type":"deletion"}],"bypass_actors":[{"actor_id":5,"actor_type":"RepositoryRole","bypass_mode":"always"}]}'
+      when "api repos/setdef/widget/interaction-limits"
+        '{"limit":"collaborators_only","origin":"repository","expires_at":"2999-01-01T00:00:00Z"}'
       when /\Aapi graphql / then '{"data":{"repository":{"issueCreationPolicy":"COLLABORATORS_ONLY"}}}'
       when "api repos/setdef/widget/invitations?per_page=100",
            "api repos/setdef/widget/collaborators?affiliation=direct&per_page=100" then "[]"

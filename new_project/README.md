@@ -37,7 +37,7 @@ The examples set up a project named Widget, with the repository `setdef/widget` 
 
    With a `forum` part, also write the two Markdown files it lists, `projects/widget/about.md` and `projects/widget/template.md`. The forum runbook describes the `forum` part and both files, and the repository runbook describes the `github` part.
 
-2. Create the repository with [Setting up a new repository](../github/new_repo_setup/README.md), through its first run of the script. A person runs it, signed in to `gh` with their account, so that no automation account becomes the repository's admin.
+2. Create the repository with [Setting up a new repository](../github/new_repo_setup/README.md), through its first run of the script. A person runs it, signed in to `gh` with their account, so that no automation account becomes the repository's admin. For a public repository, the script also lets only collaborators comment, with a limit that GitHub ends after six months, so [run the audit](../github/audit/README.md) at least once a month from then on ([Limit who can comment](../github/new_repo_setup/README.md#limit-who-can-comment)).
 
    The script also makes the repository's local clone, an empty one whose `origin` is the repository, and later steps call that folder the clone. It makes the clone in `--path`, when you give one. Otherwise it uses the folder that `local_folders` lists for `setdef/widget`, and failing that `local_root/setdef/widget`, which is `~/code/setdef/widget` when `local_root` is `~/code` ([The files](../github/new_repo_setup/README.md#the-files)).
 

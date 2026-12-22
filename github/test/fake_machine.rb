@@ -37,6 +37,7 @@ class FakeMachine
     @remotes = {}
     @local_branches = {}
     @committed = []
+    @interaction_limits = {}
     @remote_trunks = []
     @failures = {}
     @next_id = 0
@@ -77,6 +78,17 @@ class FakeMachine
     @forum_categories << "#{forum_url}/c/#{slug}/show.json"
     self
   end
+
+  # An interaction limit on the repository `slug`, as GitHub answers for one,
+  # that ends `days_left` days from now. An `origin` of "organization" or
+  # "user" is the owner's limit, which covers the repository.
+  def with_interaction_limit(slug, limit: "collaborators_only", days_left: 180, origin: "repository")
+    expires_at = (Time.now.utc + (days_left * 86_400)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    @interaction_limits[slug] = { "limit" => limit, "origin" => origin, "expires_at" => expires_at }
+    self
+  end
+
+  def interaction_limit(slug) = @interaction_limits[slug]
 
   def with_remote(path, url)
     @remotes[path] = url
@@ -208,6 +220,9 @@ class FakeMachine
   def gh(args)
     case args
     in ["api", "user", "--jq", ".login"] then done("#{@user}\n")
+    in ["api", %r{\Arepos/(.+)/interaction-limits\z}] then show_interaction_limit(Regexp.last_match(1))
+    in ["api", "-X", "PUT", %r{\Arepos/(.+)/interaction-limits\z}, *fields]
+      put_interaction_limit(Regexp.last_match(1), fields_hash(fields))
     in ["api", %r{\Ausers/([^/]+)\z}, "--jq", ".type"] then done("#{account(Regexp.last_match(1))['type']}\n")
     in ["api", "-X", "PUT", %r{\Arepos/(.+)/collaborators/([^/]+)\z}, *fields]
       put_collaborator(Regexp.last_match(1), Regexp.last_match(2), fields_hash(fields).fetch("permission", "push"))
@@ -277,6 +292,23 @@ class FakeMachine
   def show(slug)
     repo = @repositories[slug]
     repo ? done(JSON.generate(repo.except(*HIDDEN))) : not_found
+  end
+
+  # An empty object when there is no limit.
+  def show_interaction_limit(slug)
+    return not_found unless @repositories.key?(slug)
+
+    done(JSON.generate(@interaction_limits.fetch(slug, {})))
+  end
+
+  # GitHub answers 409 when the owner's limit covers the repository.
+  def put_interaction_limit(slug, body)
+    return not_found unless @repositories.key?(slug)
+    return failed("gh: Conflict (HTTP 409)") if @interaction_limits.dig(slug, "origin").to_s.match?(/organization|user/)
+    return failed("unexpected expiry #{body['expiry']}") unless body["expiry"] == "six_months"
+
+    with_interaction_limit(slug, limit: body.fetch("limit"), days_left: 183)
+    done(JSON.generate(@interaction_limits[slug]))
   end
 
   def curl(url) = done(@forum_categories.include?(url) ? "200" : "404")

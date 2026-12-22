@@ -4,7 +4,7 @@ Running setdef's projects takes steps that someone has to get right every time, 
 
 The runbooks here cover setting up a project's GitHub repository and its category on a Discourse forum, and checking the repositories later for drift. A runbook is for what people do to the projects; code that every project runs, such as its CI workflows, goes instead in a shared library, which for setdef is Cutter.
 
-The scripts set a project up the way setdef runs its projects: each repository has the same settings and collaborators, only collaborators open issues, nobody can change a published release's assets or tag, the default branch is `trunk` before 1.0.0 and `stable` from then on, and people outside the project ask questions and send patches by email to the project's category on the forum. An admin of a GitHub organization or a Discourse forum who runs projects the same way can use the runbooks too.
+The scripts set a project up the way setdef runs its projects: each repository has the same settings and collaborators, only collaborators open issues and comment on them, nobody can change a published release's assets or tag, the default branch is `trunk` before 1.0.0 and `stable` from then on, and people outside the project ask questions and send patches by email to the project's category on the forum. An admin of a GitHub organization or a Discourse forum who runs projects the same way can use the runbooks too.
 
 Each runbook is a Markdown page in two parts. In its steps, you run a script that makes every change, and that can run again at any time without making anything twice. Its reference part lists each change as the `gh`, `git`, or `curl` command to type by hand, with the reasons for each choice and links to the GitHub and Discourse documentation behind it, so you can check what a script does, or do it without the script.
 
@@ -73,7 +73,7 @@ Run every script from the repository's root.
 2. Write the project file, `projects/NAME.yml`, which describes the repository and, when the project takes patches on the forum, its category. The files in [`projects/`](projects) are setdef's projects, to copy from.
 3. Run the new-repository script, then the forum script, then push the first commit and run the new-repository script again to check the default branch.
 4. Send a test patch by email to the new category.
-5. From time to time, run the audit.
+5. At least once a month, run the audit, which reports a limit on who can comment before it ends.
 
 Each script reads its site file from the clone it runs from, so run the scripts in the clone that holds your site files. Another clone or a Git worktree of this repository has none, since Git ignores them: push a project file you write there, and pull it into that clone first ([Setting up a new project](new_project/README.md)).
 

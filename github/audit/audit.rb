@@ -24,6 +24,14 @@
 #     - private vulnerability reporting that is off for a public
 #       repository. When GitHub does not let the account read it, the
 #       audit says so under "To do" and does not call it drift.
+#     - a public repository whose comments are open to more than
+#       collaborators, or whose interaction limit, its own or its
+#       owner's, has less than 60 days left, with the date the limit
+#       ends. The setting for who can open issues doesn't stop comments.
+#       A limit ends after six months at most, so run the audit at least
+#       once a month. Only an admin of the repository can read the limit,
+#       so for any other account the audit says under "To do" that it
+#       was not checked, and does not call it drift.
 #     - immutable releases that are off. Only an admin of the
 #       repository can read the setting, so for any other account the
 #       audit says under "To do" that it was not checked, and does not

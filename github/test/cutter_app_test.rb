@@ -54,7 +54,7 @@ class CutterAppTest < Minitest::Test
 
   # A repository with every setting the script gives one, apart from the App's.
   def settled_repository
-    @machine.with_repository(SLUG, **SETTLED)
+    @machine.with_repository(SLUG, **SETTLED).with_interaction_limit(SLUG)
     TAG_RULESETS.each { |ruleset| @machine.with_ruleset(SLUG, ruleset) }
     @machine.branch(SLUG, "trunk")
   end
