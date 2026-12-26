@@ -52,10 +52,13 @@
 #       required reviewer or a wait timer, lets every ref use it, lacks
 #       a deployment rule the setup adds or has one it doesn't, or has no
 #       secret RELEASE_APP_PRIVATE_KEY; and an App that is not installed
-#       on the repository. It never reads app_key or the key. Only an
-#       owner of the organization may list its Apps' installations: for
-#       any other account, the audit says under "To do" that the
-#       installation was not checked, and does not call it drift.
+#       on the repository: an installation that covers all of the
+#       organization's repositories is right, and one that covers only
+#       selected repositories must list this one. It never reads app_key
+#       or the key. Only an owner of the organization may list its Apps'
+#       installations: for any other account, the audit says under "To
+#       do" that the installation was not checked, and does not call it
+#       drift.
 #     - a local folder that is a Git repository on a branch other than
 #       trunk, with the command that renames it. The folder is the one
 #       github.yml lists for the repository. A folder that does not exist

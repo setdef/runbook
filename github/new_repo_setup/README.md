@@ -602,7 +602,7 @@ Before it stores the key, the script checks that it looks like a private key in 
 
 1Password's approval of `op` expires after 10 minutes without an `op` command, or when 1Password locks ([1Password app integration security](https://www.1password.dev/cli/app-integration-security)), so 1Password may ask you to approve `op read`.
 
-Last, the script checks that the App is installed on the repository. It adds nothing there ([Why the installation stays by hand](#why-the-installation-stays-by-hand)):
+Last, the script checks that the App is installed on the repository. It adds nothing there ([Why a repository is added to a selected installation by hand](#why-a-repository-is-added-to-a-selected-installation-by-hand)). The usual installation covers all of the organization's repositories, and then nothing is left to do for the repository, so the script asks only the first command:
 
 <!--
 SPDX-SnippetBegin
@@ -611,15 +611,26 @@ SPDX-SnippetCopyrightText: 2026 setdef
 -->
 ```zsh
 gh api 'orgs/setdef/installations?per_page=100'
+```
+<!-- SPDX-SnippetEnd -->
+
+This is "List app installations for an organization" in [REST API endpoints for organizations](https://docs.github.com/en/rest/orgs/orgs#list-app-installations-for-an-organization), which needs an owner of the organization. It gives each installation's `id`, `app_id`, `repository_selection`, and `html_url`, the page that configures it. The script finds the installation whose `app_id` is `app_id` in `github.yml`:
+
+- `repository_selection` is `all`: the App is on every repository of the organization, and the report says "Already: the App is installed on every repository of setdef". The script asks nothing more.
+- No such installation: the script prints a "To do" line that says to install the App, and to check `app_id`. The audit counts it as drift.
+- `repository_selection` is `selected`: the installation covers only the repositories someone picked, so the script lists them with a second command, and prints a "To do" line when the repository isn't among them.
+
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
+```zsh
 gh api --paginate 'user/installations/INSTALLATION_ID/repositories?per_page=100' --jq '.repositories[].full_name'
 ```
 <!-- SPDX-SnippetEnd -->
 
-The first is "List app installations for an organization" in [REST API endpoints for organizations](https://docs.github.com/en/rest/orgs/orgs#list-app-installations-for-an-organization), which needs an owner of the organization. It gives each installation's `id`, `app_id`, `repository_selection`, and `html_url`, the page that configures it. The script finds the installation whose `app_id` is `app_id` in `github.yml`:
-
-- No such installation: the script prints a "To do" line that says to install the App, and to check `app_id`. The audit counts it as drift.
-- `repository_selection` is `all`: the App is on every repository of the organization, and the script asks nothing more.
-- `repository_selection` is `selected`: the script lists the installation's repositories with the second command, "List repositories accessible to the user access token" in [REST API endpoints for GitHub App installations](https://docs.github.com/en/rest/apps/installations#list-repositories-accessible-to-the-user-access-token), all pages. `INSTALLATION_ID` is the installation's `id`. When the list lacks the repository, in any letter case, the script prints a "To do" line with the installation's page, where you pick the repository under Repository access. The audit counts it as drift.
+This is "List repositories accessible to the user access token" in [REST API endpoints for GitHub App installations](https://docs.github.com/en/rest/apps/installations#list-repositories-accessible-to-the-user-access-token), all pages. `INSTALLATION_ID` is the installation's `id`. When the list lacks the repository, in any letter case, the script prints a "To do" line with the installation's page, where you pick the repository under Repository access. The audit counts it as drift.
 
 When GitHub answers either command with `403` or `404`, the script prints a "To do" line that says the installation wasn't checked, and the audit doesn't count it as drift. GitHub lists an organization's installations only to its owners, and the page of the second command lists, among fine-grained tokens, only a GitHub App's user access token.
 
@@ -693,9 +704,9 @@ The script runs the steps in the order of [What the script does](#what-the-scrip
 5. The forum check and the local clone come after the roles, so that a local problem, such as an `origin` that points elsewhere, doesn't stop the roles from being set.
 6. The forum check comes after every change on GitHub, since it only reports.
 
-### Why the installation stays by hand
+### Why a repository is added to a selected installation by hand
 
-GitHub adds a repository to an App's installation with "Add a repository to an app installation", `PUT /user/installations/INSTALLATION_ID/repositories/REPOSITORY_ID`, which needs admin access to the repository ([REST API endpoints for GitHub App installations](https://docs.github.com/en/rest/apps/installations#add-a-repository-to-an-app-installation)). Its page lists the tokens it works with: a GitHub App's user access token, an installation access token, and a fine-grained personal access token with the repository permission "GitHub App installation repository access" set to write. `gh auth login` signs you in through your browser, which gives `gh` a token with OAuth scopes, such as `repo`, `read:org`, and `gist` ([`gh auth login`](https://cli.github.com/manual/gh_auth_login)). That is none of the three. So the script, which runs `gh` as you, checks the installation and leaves adding the repository to you, on the installation's page.
+An installation on all of the organization's repositories covers a new repository at once, so this section is about an installation on selected repositories. GitHub adds a repository to an App's installation with "Add a repository to an app installation", `PUT /user/installations/INSTALLATION_ID/repositories/REPOSITORY_ID`, which needs admin access to the repository ([REST API endpoints for GitHub App installations](https://docs.github.com/en/rest/apps/installations#add-a-repository-to-an-app-installation)). Its page lists the tokens it works with: a GitHub App's user access token, an installation access token, and a fine-grained personal access token with the repository permission "GitHub App installation repository access" set to write. `gh auth login` signs you in through your browser, which gives `gh` a token with OAuth scopes, such as `repo`, `read:org`, and `gist` ([`gh auth login`](https://cli.github.com/manual/gh_auth_login)). That is none of the three. So the script, which runs `gh` as you, checks the list of a selected installation and leaves adding the repository to you, on the installation's page.
 
 ### Why a limit that ends
 

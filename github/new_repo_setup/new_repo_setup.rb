@@ -112,14 +112,17 @@
 #        the key on standard input. It never replaces the secret, and
 #        never prints the key; a dry run reads no key. Last, it checks
 #        that the App is installed on the repository (GET
-#        /orgs/ORG/installations, then GET
-#        /user/installations/ID/repositories), and when it isn't, says
-#        under "To do" where to add the repository by hand: GitHub adds a
-#        repository to an installation only for a token that a GitHub App
-#        issued or a fine-grained token, not for gh's sign-in. When
-#        GitHub won't tell the account, it says under "To do" that the
-#        installation was not checked. Without cutter_app it does none of
-#        this, and reads neither app_id nor app_key.
+#        /orgs/ORG/installations). The usual installation covers all of
+#        the organization's repositories, and then nothing is left to do
+#        for this repository. Only when the installation covers selected
+#        repositories does it list them (GET
+#        /user/installations/ID/repositories), and when the repository is
+#        not among them, says under "To do" where to add it by hand:
+#        GitHub adds a repository to an installation only for a token
+#        that a GitHub App issued or a fine-grained token, not for gh's
+#        sign-in. When GitHub won't tell the account, it says under "To
+#        do" that the installation was not checked. Without cutter_app it
+#        does none of this, and reads neither app_id nor app_key.
 #    10. When the file has a forum part and github.yml has a forum_url,
 #        asks the forum for the category (GET /c/SLUG/show.json), and
 #        reports under "To do" when the forum answers anything but 200

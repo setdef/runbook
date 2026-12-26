@@ -1,13 +1,15 @@
 # frozen_string_literal: true
 
 module RepoSetup
-  # Whether setdef/Cutter's GitHub App is installed on a repository. GitHub
-  # adds a repository to an App's installation only for a token that a
-  # GitHub App issued or a fine-grained personal access token, not for the
-  # token `gh auth login` gives a person, so this only checks, and says
-  # under "To do" where to add the repository by hand. When GitHub won't
-  # tell the account, it says under "To do" that it didn't check, which the
-  # audit prints without calling it drift.
+  # Whether setdef/Cutter's GitHub App is installed on a repository. An
+  # installation that covers all of the organization's repositories, the usual
+  # one, needs nothing per repository. For an installation that covers only
+  # selected repositories, this checks the list, and says under "To do" where to
+  # add the repository by hand: GitHub adds a repository to an App's
+  # installation only for a token that a GitHub App issued or a fine-grained
+  # personal access token, not for the token `gh auth login` gives a person.
+  # When GitHub won't tell the account, it says under "To do" that it didn't
+  # check, which the audit prints without calling it drift.
   class AppInstallation
     # Where to install the App in an organization that lacks it.
     INSTALL_GUIDE = "github/register_app/README.md"
