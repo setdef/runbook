@@ -59,6 +59,12 @@
 #       installations: for any other account, the audit says under "To
 #       do" that the installation was not checked, and does not call it
 #       drift.
+#     - for a project whose file has pages: actions, a GitHub Pages site
+#       that is missing, or that GitHub builds from a branch instead of a
+#       GitHub Actions workflow, and an environment github-pages that is
+#       missing, lets every ref use it, or lacks a deployment rule the
+#       setup adds or has another. A project without pages is not checked,
+#       and whatever site its repository has is no drift.
 #     - a local folder that is a Git repository on a branch other than
 #       trunk, with the command that renames it. The folder is the one
 #       github.yml lists for the repository. A folder that does not exist
@@ -77,7 +83,8 @@
 # FILES
 #     PROJECT_FILE    YAML, one per project (see projects/crosslint.yml).
 #                     Its github part holds repository, visibility,
-#                     description (optional), and cutter_app (optional). A forum part, when present,
+#                     description (optional), cutter_app (optional), and
+#                     pages (optional). A forum part, when present,
 #                     holds slug.
 #     github.yml      The site file (see github/github.example.yml): the
 #                     collaborators; local_folders and local_root,

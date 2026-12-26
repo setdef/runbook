@@ -123,12 +123,31 @@
 #        sign-in. When GitHub won't tell the account, it says under "To
 #        do" that the installation was not checked. Without cutter_app it
 #        does none of this, and reads neither app_id nor app_key.
-#    10. When the file has a forum part and github.yml has a forum_url,
+#    10. When the file's github part has pages: actions, brings the
+#        repository's GitHub Pages site to the state where a GitHub
+#        Actions workflow builds it, which GitHub's REST API calls the
+#        build type "workflow" (GET /repos/ORG/NAME/pages, then POST with
+#        build_type=workflow when the repository has no site, or PUT with
+#        build_type=workflow when GitHub builds the site from a branch).
+#        It leaves a site that a workflow builds alone, and changes
+#        nothing else about a site: not its custom domain, not HTTPS, and
+#        not the workflow. Then it sets up the environment github-pages,
+#        which that workflow deploys from: it creates it when it is
+#        missing, and lets only the refs that match its deployment rules
+#        use it (GET, then PUT, on
+#        /repos/ORG/NAME/environments/github-pages), adding a rule for
+#        trunk and one for the version tags (**/v[0-9]*) where missing
+#        (POST on its deployment-branch-policies). It removes no rule,
+#        and reports any other under "To do". When a call fails, it
+#        prints the place in Settings to do it by hand. Without pages it
+#        does none of this, and leaves the site and the environment as
+#        they are.
+#    11. When the file has a forum part and github.yml has a forum_url,
 #        asks the forum for the category (GET /c/SLUG/show.json), and
 #        reports under "To do" when the forum answers anything but 200
 #        or gives no answer. The script sets nothing from the answer,
 #        and the check fails nothing.
-#    11. Runs git init -b trunk in the local folder when the folder is
+#    12. Runs git init -b trunk in the local folder when the folder is
 #        not a Git repository, then adds origin, the repository's SSH
 #        address (git@github.com:ORG/NAME.git). An origin that names the
 #        same repository in any form (https://github.com/ORG/NAME,
@@ -163,8 +182,10 @@
 #     PROJECT_FILE    YAML, one per project, shared with the other runbooks
 #                     (see projects/crosslint.yml). Its github part holds
 #                     repository (ORG/NAME), visibility (public or
-#                     private), description (optional), and cutter_app
-#                     (optional, true or false). Its forum
+#                     private), description (optional), cutter_app
+#                     (optional, true or false), and pages (optional,
+#                     actions, when a GitHub Actions workflow builds the
+#                     project's GitHub Pages site). Its forum
 #                     part, when present, holds slug, the forum category's
 #                     slug; the script ignores the other forum keys.
 #     github.yml      The site file (see github/github.example.yml). It

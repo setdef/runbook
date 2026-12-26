@@ -1,6 +1,7 @@
 github:
   repository: setdef/CrossLint
   visibility: public
+  pages: actions
 
 forum:
   name: CrossLint

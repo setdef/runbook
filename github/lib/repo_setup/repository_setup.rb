@@ -5,6 +5,8 @@ require_relative "cutter_app"
 require_relative "immutable_releases"
 require_relative "interaction_limit"
 require_relative "local_repository"
+require_relative "pages_environment"
+require_relative "pages_site"
 require_relative "private_vulnerability_reporting"
 require_relative "release_line"
 require_relative "report"
@@ -78,8 +80,8 @@ module RepoSetup
     end
 
     # The repository's state on GitHub: creation, settings, default branch,
-    # roles, and what Cutter's GitHub App needs. The audit runs this alone,
-    # over a runner that writes nothing.
+    # roles, what Cutter's GitHub App needs, and the Pages site. The audit
+    # runs this alone, over a runner that writes nothing.
     def converge
       repo = existing_or_created
       apply_rest_settings(repo)
@@ -91,9 +93,17 @@ module RepoSetup
       set_default_branch(repo)
       @roles.call(repo)
       @cutter_app&.call(repo)
+      publish_pages(repo) if @project.pages
     end
 
     private
+
+    # A GitHub Pages site that a workflow builds, and the environment its
+    # workflow deploys from.
+    def publish_pages(repo)
+      PagesSite.new(name: @name, github: @github, report: @report).call
+      PagesEnvironment.new(name: @name, github: @github, report: @report).call(repo)
+    end
 
     def reporting
       PrivateVulnerabilityReporting.new(name: @name, visibility: @project.visibility, github: @github,

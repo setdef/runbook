@@ -15,7 +15,7 @@ class FakeMachine
   ROLE_NAMES = { "pull" => "read", "push" => "write" }.freeze
   # What this fake keeps about a repository that GitHub's answer for it leaves out.
   HIDDEN = %w[branches branch_shas tag_shas parents tags issue_creation_policy private_vulnerability_reporting
-              immutable_releases rulesets collaborators invitations variables environments].freeze
+              immutable_releases rulesets collaborators invitations variables environments pages].freeze
   # The parts of a ruleset that GitHub's list of rulesets leaves out.
   RULESET_DETAILS = %w[conditions rules bypass_actors].freeze
 
@@ -157,6 +157,14 @@ class FakeMachine
     self
   end
 
+  # The repository's GitHub Pages site, as GitHub answers for one: `build_type`
+  # is "legacy" for a site that GitHub builds from `branch`, and "workflow" for
+  # one that a GitHub Actions workflow builds.
+  def with_pages_site(slug, build_type:, branch: "gh-pages")
+    @repositories.fetch(slug)["pages"] = { "build_type" => build_type, "source" => { "branch" => branch, "path" => "/" } }
+    self
+  end
+
   # A GitHub App installed in `org`, with the installation `id`, on every
   # repository (`selection` "all") or on `repositories`, full names. With
   # `repositories` nil, GitHub refuses to list them (403).
@@ -214,7 +222,7 @@ class FakeMachine
       "issue_creation_policy" => "ALL", "private_vulnerability_reporting" => false, "immutable_releases" => false,
       "permissions" => { "admin" => true }, "branches" => [], "branch_shas" => {}, "tag_shas" => {}, "parents" => {},
       "tags" => [], "rulesets" => [], "collaborators" => {}, "invitations" => {}, "variables" => {},
-      "environments" => {} }.merge(extra)
+      "environments" => {}, "pages" => nil }.merge(extra)
   end
 
   def gh(args)
@@ -237,6 +245,9 @@ class FakeMachine
     in ["api", "-X", "POST", %r{\Arepos/(.+)/rulesets\z}, *fields] then create_ruleset(Regexp.last_match(1), fields_hash(fields))
     in ["api", "-X", "PUT", %r{\Arepos/(.+)/rulesets/(\d+)\z}, *fields]
       update_ruleset(Regexp.last_match(1), Regexp.last_match(2).to_i, fields_hash(fields))
+    in ["api", %r{\Arepos/(.+)/pages\z}] then show_pages_site(Regexp.last_match(1))
+    in ["api", "-X", "POST", %r{\Arepos/(.+)/pages\z}, *fields] then create_pages_site(Regexp.last_match(1), fields_hash(fields))
+    in ["api", "-X", "PUT", %r{\Arepos/(.+)/pages\z}, *fields] then update_pages_site(Regexp.last_match(1), fields_hash(fields))
     in ["api", %r{\Arepos/(.+)/invitations\?per_page=100\z}] then list_invitations(Regexp.last_match(1))
     in ["api", %r{\Aorgs/([^/]+)/installations\?per_page=100\z}] then list_installations(Regexp.last_match(1))
     in ["api", "--paginate", %r{\Auser/installations/(\d+)/repositories\?per_page=100\z}, "--jq", ".repositories[].full_name"]
@@ -495,6 +506,30 @@ class FakeMachine
 
     ruleset.merge!(body)
     done(JSON.generate(ruleset))
+  end
+
+  def show_pages_site(slug)
+    site = @repositories[slug]&.fetch("pages")
+    site ? done(JSON.generate(site)) : not_found
+  end
+
+  # GitHub answers 409 to a repository that has a site already.
+  def create_pages_site(slug, body)
+    repo = @repositories[slug]
+    return not_found unless repo
+    return failed("gh: Conflict (HTTP 409)") if repo["pages"]
+
+    repo["pages"] = { "build_type" => body.fetch("build_type"), "source" => { "branch" => "main", "path" => "/" } }
+    done(JSON.generate(repo["pages"]))
+  end
+
+  # Changes what the body names, as GitHub's PUT does, and answers 204.
+  def update_pages_site(slug, body)
+    site = @repositories[slug]&.fetch("pages")
+    return not_found unless site
+
+    site.merge!(body)
+    done("")
   end
 
   def list_tags(slug)

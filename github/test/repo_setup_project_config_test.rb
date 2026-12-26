@@ -80,4 +80,19 @@ class RepoSetupProjectConfigTest < Minitest::Test
       assert_equal "#{@path}: github.cutter_app must be true or false", error.message
     end
   end
+
+  def test_pages_is_nil_unless_the_github_part_says_actions
+    assert_nil load_project("github:\n  repository: setdef/widget\n  visibility: public\n").pages
+    assert_equal "actions", load_project("github:\n  repository: setdef/widget\n  visibility: public\n  pages: actions\n").pages
+  end
+
+  def test_a_pages_that_is_not_actions_is_a_config_error
+    ["branch", "true", "[actions]", "Actions"].each do |value|
+      error = assert_raises(RepoSetup::ConfigError, value) do
+        load_project("github:\n  repository: setdef/widget\n  visibility: public\n  pages: #{value}\n")
+      end
+
+      assert_equal "#{@path}: github.pages must be actions", error.message
+    end
+  end
 end

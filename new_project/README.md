@@ -52,6 +52,7 @@ This order needs the least rework. The repository comes first, because its clone
 ## Afterward
 
 - When the project's workflows use setdef/Cutter's GitHub App, give its project file `cutter_app: true`, and the new-repository script gives the repository what the App needs ([step 9](../github/new_repo_setup/README.md#9-give-the-repository-what-cutters-github-app-needs)). When the App's installation covers all of the organization's repositories, there is nothing more to do. When it covers only selected repositories, the script can't add the repository to it, so its report says under "To do" where to add it by hand, as the end of [Why only the repositories that use it](../github/register_app/README.md#why-only-the-repositories-that-use-it) also says. When you registered the App, you picked from the repositories that existed then.
+- When the project publishes a GitHub Pages site that a GitHub Actions workflow builds and deploys, give its project file `pages: actions`, and the new-repository script makes the site's source that workflow ([step 10](../github/new_repo_setup/README.md#10-publish-a-github-pages-site-that-a-workflow-builds)). Add the workflow before you run the script on a repository whose site is live.
 - Run [Checking repositories for drift](../github/audit/README.md) from time to time. Its script checks every project file in `projects/`, this one included.
 
 ## Reference

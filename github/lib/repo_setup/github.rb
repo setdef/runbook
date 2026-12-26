@@ -136,6 +136,27 @@ module RepoSetup
       run(["api", "-X", "PUT", "repos/#{name}/immutable-releases"], write: true)
     end
 
+    # GET /repos/ORG/NAME/pages: the repository's GitHub Pages site, with its
+    # `build_type` ("legacy" when GitHub builds it from a branch, "workflow"
+    # when a GitHub Actions workflow builds it) and `source`. Nil when GitHub
+    # answers 404, as it does for a repository with no site.
+    def pages_site(name)
+      result = run(["api", "repos/#{name}/pages"], missing_ok: true)
+      result && JSON.parse(result.stdout)
+    end
+
+    # POST /repos/ORG/NAME/pages with the build type "workflow". This and the
+    # PUT need an administrator or maintainer of the repository, or the
+    # "manage GitHub Pages settings" permission.
+    def create_pages_site(name)
+      run(["api", "-X", "POST", "repos/#{name}/pages", *fields(build_type: "workflow")], write: true)
+    end
+
+    # PUT /repos/ORG/NAME/pages with the build type "workflow". GitHub answers 204.
+    def update_pages_build_type(name)
+      run(["api", "-X", "PUT", "repos/#{name}/pages", *fields(build_type: "workflow")], write: true)
+    end
+
     # The repository's own rulesets, without the ones it gets from its
     # organization: id, name, target, and enforcement, but not the rules,
     # conditions, or bypass list, which only `ruleset` returns. One page of
