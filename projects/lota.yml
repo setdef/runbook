@@ -1,0 +1,16 @@
+github:
+  repository: setdef/Lota
+  visibility: public
+  cutter_app: true
+  pages: actions
+  description: "Lota lets you make 2D games in Ruby. It builds a modified version of the C++ engine that LÖVE games run on, so a game behaves the same in both. A LÖVE tutorial still reads true once its calls are translated by a handful of rules to turn Lua into idiomatic Ruby."
+
+forum:
+  name: Lota
+  slug: lota
+  color: "1D3A8A"
+  text_color: "FFFFFF"
+  style: emoji
+  emoji: video_game
+  about: lota/about.md
+  template: lota/template.md
