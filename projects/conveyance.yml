@@ -1,6 +1,8 @@
 github:
   repository: setdef/Conveyance
   visibility: public
+  cutter_app: true
+  pages: actions
   description: Moves each doc comment in a project's implementation onto the matching declaration in its signature files, and keeps it there
 
 forum:
