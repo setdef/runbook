@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "command_failed"
+require_relative "deployment_rules"
 require_relative "release_line"
 require_relative "release_refs"
 
@@ -14,11 +15,11 @@ module RepoSetup
   # patterns do.
   #
   # It creates the environment when it is missing, changes only the
-  # protection settings that differ, and adds each missing rule. It removes
-  # no rule: one it didn't add is reported under "To do". It stores the
-  # App's private key as the environment's secret only when the environment
-  # lacks the secret, and never replaces one: GitHub never gives a secret's
-  # value back, so the script can't tell an old key from the right one.
+  # protection settings that differ, and has DeploymentRules add each missing
+  # rule and report any other. It stores the App's private key as the
+  # environment's secret only when the environment lacks the secret, and never
+  # replaces one: GitHub never gives a secret's value back, so the script can't
+  # tell an old key from the right one.
   class ReleaseEnvironment
     # The environment's name, which the calling workflow passes to Cutter as
     # `app-environment`.
@@ -29,9 +30,10 @@ module RepoSetup
     # The deployment rules, each a name pattern and the type of ref it matches.
     RULES = [[ReleaseLine::TRUNK, "branch"], [ReleaseRefs::RELEASE_BRANCH, "branch"],
              [ReleaseRefs::VERSION_TAG, "tag"]].freeze
-    # The deployment branch policy that lets only the refs the rules match use
-    # the environment.
-    RULES_ONLY = { "protected_branches" => false, "custom_branch_policies" => true }.freeze
+    # What a deployment rule the setup doesn't add lets happen, as
+    # DeploymentRules takes it.
+    RISK = "A job of any workflow that runs for such a %<type>s and names the environment can read the App's " \
+           "private key"
     # The place in the web interface to set the environment up, for a person to follow when a
     # call that does it fails.
     STEP = "In the repository's Settings, under Environments, open #{NAME} (click New environment to create it), " \
@@ -50,6 +52,8 @@ module RepoSetup
       @key = key
       @github = github
       @report = report
+      @deployment_rules = DeploymentRules.new(name: name, environment: NAME, rules: RULES, risk: RISK, step: STEP,
+                                              github: github, report: report)
     end
 
     # `repo` is what GitHub answered for the repository: empty when a dry run
@@ -57,7 +61,7 @@ module RepoSetup
     def call(repo)
       environment = repo.empty? ? nil : @github.environment(@name, NAME)
       protect(environment)
-      add_rules(repo.empty? ? [] : @github.deployment_rules(@name, NAME))
+      @deployment_rules.call(repo)
       store_key(!repo.empty? && @github.environment_secret?(@name, NAME, KEY_SECRET))
     end
 
@@ -70,7 +74,7 @@ module RepoSetup
                                  "the refs that match its deployment rules may use it")
       end
 
-      body = changes.values.reduce({ deployment_branch_policy: RULES_ONLY }, :merge)
+      body = changes.values.reduce({ deployment_branch_policy: DeploymentRules::RULES_ONLY }, :merge)
       guarded { @github.update_environment(@name, NAME, body) }
       changes.each_key { |change| @report.changed(change) }
     end
@@ -84,7 +88,7 @@ module RepoSetup
       changes = {}
       changes["removed the environment #{NAME}'s required reviewers"] = { reviewers: [] } if rules.any? { reviewers?(_1) }
       changes["turned off the environment #{NAME}'s wait timer"] = { wait_timer: 0 } if rules.any? { waits?(_1) }
-      unless environment["deployment_branch_policy"] == RULES_ONLY
+      unless environment["deployment_branch_policy"] == DeploymentRules::RULES_ONLY
         changes["let only the refs that match its deployment rules use the environment #{NAME}"] = {}
       end
       changes
@@ -94,31 +98,12 @@ module RepoSetup
 
     def waits?(rule) = rule["type"] == "wait_timer" && rule["wait_timer"].to_i.positive?
 
-    def add_rules(existing)
-      RULES.each { |rule| existing.include?(rule) ? keep(*rule) : add(*rule) }
-      (existing - RULES).each { |pattern, type| report_other(pattern, type) }
-    end
-
-    def keep(pattern, type) = @report.unchanged("the environment #{NAME} lets the #{type} #{pattern} use it")
-
-    def add(pattern, type)
-      guarded { @github.create_deployment_rule(@name, NAME, pattern, type) }
-      @report.changed("added the deployment #{type} rule #{pattern} to the environment #{NAME}")
-    end
-
     def store_key(stored)
       return @report.unchanged("the environment #{NAME} has the secret #{KEY_SECRET}") if stored
 
       guarded(KEY_STEP) { @github.set_environment_secret(@name, NAME, KEY_SECRET, @key) } if @key
       @report.changed("stored the App's private key from #{@key || 'app_key in github.yml'} as the secret " \
                       "#{KEY_SECRET} of the environment #{NAME}")
-    end
-
-    def report_other(pattern, type)
-      @report.todo("The environment #{NAME} also lets the #{type} #{pattern} use it, which new_repo_setup.rb doesn't " \
-                   "add, so it was left as it is. A job of any workflow that runs for such a #{type} and names the " \
-                   "environment can read the App's private key: remove the rule in the repository's Settings, under " \
-                   "Environments, #{NAME}, unless it should.", drift: true)
     end
 
     def guarded(step = STEP)
