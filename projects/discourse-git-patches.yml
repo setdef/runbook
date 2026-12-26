@@ -1,6 +1,8 @@
 github:
   repository: setdef/discourse-git-patches
   visibility: public
+  cutter_app: true
+  pages: actions
   description: A Discourse plugin that shows patches sent with git send-email as readable diffs, with a download for git am
 
 forum:
