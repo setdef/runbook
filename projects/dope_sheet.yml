@@ -1,0 +1,18 @@
+github:
+  repository: setdef/DopeSheet
+  visibility: public
+  cutter_app: true
+  pages: actions
+  description: "DopeSheet answers, for any time in a scene, where each part is, which cues fall, and where the beats fall, in any order, so a picture and its sound follow one count."
+
+# One forum category for all of Motive; every project file of Motive's
+# projects gives the same forum part.
+forum:
+  name: Motive
+  slug: motive
+  color: "5B3FA8"
+  text_color: "FFFFFF"
+  style: emoji
+  emoji: clapper_board
+  about: motive/about.md
+  template: motive/template.md

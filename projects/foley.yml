@@ -1,0 +1,18 @@
+github:
+  repository: setdef/Foley
+  visibility: public
+  cutter_app: true
+  pages: actions
+  description: "Foley renders a sound described in Ruby code to samples, the same samples for the same seed, so a person or an AI agent can change one value and know exactly what changed."
+
+# One forum category for all of Motive; every project file of Motive's
+# projects gives the same forum part.
+forum:
+  name: Motive
+  slug: motive
+  color: "5B3FA8"
+  text_color: "FFFFFF"
+  style: emoji
+  emoji: clapper_board
+  about: motive/about.md
+  template: motive/template.md

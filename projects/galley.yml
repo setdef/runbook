@@ -1,0 +1,18 @@
+github:
+  repository: setdef/Galley
+  visibility: public
+  cutter_app: true
+  pages: actions
+  description: "Galley sets type in the typefaces a program gives it and places it among boxes, rows, grids, and stacks, and answers where each thing goes, by name."
+
+# One forum category for all of Motive; every project file of Motive's
+# projects gives the same forum part.
+forum:
+  name: Motive
+  slug: motive
+  color: "5B3FA8"
+  text_color: "FFFFFF"
+  style: emoji
+  emoji: clapper_board
+  about: motive/about.md
+  template: motive/template.md

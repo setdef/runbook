@@ -1,0 +1,18 @@
+github:
+  repository: setdef/Fount
+  visibility: public
+  cutter_app: true
+  pages: actions
+  description: "Fount reads a typeface's measures from its font file, in Ruby, so a program knows where its type will stand before anything draws it."
+
+# One forum category for all of Motive; every project file of Motive's
+# projects gives the same forum part.
+forum:
+  name: Motive
+  slug: motive
+  color: "5B3FA8"
+  text_color: "FFFFFF"
+  style: emoji
+  emoji: clapper_board
+  about: motive/about.md
+  template: motive/template.md
