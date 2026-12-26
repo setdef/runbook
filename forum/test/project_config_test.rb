@@ -78,9 +78,11 @@ class ProjectConfigTest < Minitest::Test
     end
   end
 
-  def test_no_two_projects_share_a_category_color
+  # Projects may share a category, which its slug identifies.
+  def test_no_two_categories_share_a_color
     files = Dir[File.expand_path("../../projects/*.yml", __dir__)].select { |file| YAML.safe_load_file(file)["forum"] }
-    colors = files.map { |file| ForumSetup::ProjectConfig.load(file).color }
+    categories = files.map { |file| ForumSetup::ProjectConfig.load(file) }.uniq(&:slug)
+    colors = categories.map(&:color)
 
     assert_equal colors.uniq, colors
   end
