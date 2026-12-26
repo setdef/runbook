@@ -1,6 +1,7 @@
 github:
   repository: setdef/Cutter
   visibility: public
+  cutter_app: true
   description: Reusable GitHub Actions workflows that keep a project's trunk green and release it from tags on commits its CI has passed
 
 forum:
