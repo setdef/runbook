@@ -1,6 +1,6 @@
 # Setting up a new repository
 
-Give each new setdef repository the same settings, on GitHub and on your computer: no wiki, no Projects, issues that only collaborators can open, private vulnerability reporting for a public repository, immutable releases, tag rulesets for release tags, `trunk` as the default branch before 1.0.0 and `stable` from then on, the same collaborators in the same roles, and a local clone whose `origin` is the repository. Two more settings follow from whether the project takes patches and questions on the forum: pull requests and Discussions. A project whose workflows act as setdef/Cutter's GitHub App also gets what that App needs. Made by hand, each of these is a change someone can forget, and you find a forgotten one only later, such as when someone outside the project opens an issue. `github/new_repo_setup/new_repo_setup.rb` makes every change, the same way on every run, and [What the script does](#what-the-script-does) shows each one as a command, with the reasons behind it, for doing it by hand or for seeing what the script changes.
+Give each new setdef repository the same settings, on GitHub and on your computer: no wiki, no Projects, issues on and open only to collaborators, private vulnerability reporting for a public repository, immutable releases, tag rulesets for release tags, `trunk` as the default branch before 1.0.0 and `stable` from then on, the same collaborators in the same roles, and a local clone whose `origin` is the repository. Two more settings follow from whether the project takes patches and questions on the forum: pull requests and Discussions. A project whose workflows act as setdef/Cutter's GitHub App also gets what that App needs. Made by hand, each of these is a change someone can forget, and you find a forgotten one only later, such as when someone outside the project opens an issue. `github/new_repo_setup/new_repo_setup.rb` makes every change, the same way on every run, and [What the script does](#what-the-script-does) shows each one as a command, with the reasons behind it, for doing it by hand or for seeing what the script changes.
 
 On a public repository, the script also lets only collaborators comment on issues. GitHub ends such a limit after six months, so [run the audit](../audit/README.md) at least once a month ([Limit who can comment](#limit-who-can-comment)).
 
@@ -75,7 +75,7 @@ The examples set up a public repository, `setdef/widget`, with its clone in `~/c
    -->
    ```text
    Would run: gh repo create setdef/widget --public --description A\ widget
-   Would run: gh api -X PATCH repos/setdef/widget -F has_wiki\=false -F has_projects\=false -F has_pull_requests\=false
+   Would run: gh api -X PATCH repos/setdef/widget -F has_wiki\=false -F has_projects\=false -F has_issues\=true -F has_pull_requests\=false
    Would run: gh api graphql -f query\=mutation\(\$input:\ UpdateRepositoryInput\!\)\ \{\ updateRepository\(input:\ \$input\)\ \{\ clientMutationId\ \}\ \} -f input\[repositoryId\]\=REPOSITORY_ID -f input\[issueCreationPolicy\]\=COLLABORATORS_ONLY -F input\[hasDiscussionsEnabled\]\=false
    Would run: gh api -X PUT repos/setdef/widget/private-vulnerability-reporting
    Would run: gh api -X PUT repos/setdef/widget/interaction-limits -f limit\=collaborators_only -f expiry\=six_months
@@ -88,6 +88,7 @@ The examples set up a public repository, `setdef/widget`, with its clone in `~/c
    Would change: created setdef/widget (public) with the description "A widget"
    Would change: turned the wiki off
    Would change: turned Projects off
+   Would change: turned issues on
    Would change: turned pull requests off
    Would change: limited who can open issues to collaborators
    Would change: turned Discussions off
@@ -273,7 +274,7 @@ gh repo create setdef/widget --public --description "A widget"
 
 The script runs this only when GitHub answers 404 to `gh api repos/setdef/widget`. `gh repo create` takes `--public`, `--private`, or `--internal`, and `--description`. It gives the repository the default branch name that the account or organization has configured, and no branches until the first push ([`gh repo create`](https://cli.github.com/manual/gh_repo_create)).
 
-#### 3. Turn off the wiki, Projects, and, with a forum category, pull requests
+#### 3. Turn off the wiki and Projects, turn on issues, and, with a forum category, turn off pull requests
 
 <!--
 SPDX-SnippetBegin
@@ -282,11 +283,11 @@ SPDX-SnippetCopyrightText: 2026 setdef
 -->
 ```zsh
 gh api -X PATCH repos/setdef/widget \
-  -F has_wiki=false -F has_projects=false -F has_pull_requests=false
+  -F has_wiki=false -F has_projects=false -F has_issues=true -F has_pull_requests=false
 ```
 <!-- SPDX-SnippetEnd -->
 
-The script sends only the settings that differ, and the description too when the project file has one that differs. It sends `has_pull_requests=false` only when the project file has a `forum` part.
+The script sends only the settings that differ, and the description too when the project file has one that differs. It sends `has_pull_requests=false` only when the project file has a `forum` part. GitHub turns issues on in a new repository, but someone may turn them off later, and then neither the project's collaborators nor setdef/Cutter, which files an issue for work it can't finish, can open one. So the script turns them back on, and step 4 limits who can open them.
 
 This is the REST call "Update a repository" ([REST API endpoints for repositories](https://docs.github.com/en/rest/repos/repos#update-a-repository)). The body parameters this runbook uses:
 
@@ -294,6 +295,7 @@ This is the REST call "Update a repository" ([REST API endpoints for repositorie
 | --- | --- | --- |
 | `has_wiki` | `true`, `false` | `false` turns the wiki off. |
 | `has_projects` | `true`, `false` | `false` turns Projects off. |
+| `has_issues` | `true`, `false` | `true` turns issues on. |
 | `has_pull_requests` | `true`, `false` | "Either true to allow pull requests for this repository or false to prevent pull requests." |
 | `pull_request_creation_policy` | `all`, `collaborators_only` | Who can create pull requests. |
 | `default_branch` | a branch name | "Updates the default branch for this repository." |

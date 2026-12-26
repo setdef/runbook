@@ -199,6 +199,15 @@ class RepoSetupAuditTest < Minitest::Test
     assert_includes @out.string, "limited who can open issues to collaborators"
   end
 
+  def test_issues_that_are_off_are_drift
+    project("widget")
+    tidy("widget", "has_issues" => false)
+
+    assert_equal 1, run_audit
+
+    assert_includes @out.string, "Would change: turned issues on"
+  end
+
   def test_a_default_branch_that_is_not_trunk_when_trunk_exists_is_drift
     project("widget")
     tidy("widget")

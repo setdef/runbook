@@ -172,6 +172,17 @@ class RepoSetupCliTest < Minitest::Test
     assert_includes @out.string, "Already: the wiki is off"
     assert_includes @out.string, "Already: Projects are off"
     assert_includes @out.string, "Already: pull requests are off"
+    assert_includes @out.string, "Already: issues are on"
+  end
+
+  def test_issues_that_are_off_are_turned_on
+    write_project(forum: true)
+    @machine.with_repository(SLUG, "has_issues" => false)
+
+    assert_equal 0, run_cli
+
+    assert_equal true, repo["has_issues"]
+    assert_includes @out.string, "Changed: turned issues on"
   end
 
   def test_the_first_run_does_not_say_nothing_to_change

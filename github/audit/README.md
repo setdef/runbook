@@ -91,7 +91,7 @@ The audit runs the new-repository script's comparison, through a runner that sen
 - its description matches the project file, when the file has one;
 - the wiki and Projects are off;
 - with a `forum` part in the project file, pull requests and Discussions are off, and without one, Discussions are on (pull requests that are on, in a project without a `forum` part, are no drift);
-- only collaborators can open issues;
+- issues are on, and only collaborators can open them;
 - a public repository has private vulnerability reporting on. When GitHub doesn't let the account read the setting, the audit prints a "To do" reminder that it wasn't checked, and counts nothing as drift. A private repository isn't asked;
 - on a public repository, only collaborators can comment, under a limit with at least 60 days left, the repository's or its owner's ([why](../new_repo_setup/README.md#limit-who-can-comment)). The setting for who can open issues doesn't stop comments. Each line about a limit that exists gives the date it ends. When GitHub doesn't let the account read the limit, the audit prints a "To do" reminder that it wasn't checked, and counts nothing as drift. A private repository isn't asked;
 - immutable releases are on. Only an admin of the repository can read the setting, so for any other account the audit prints a "To do" reminder that it wasn't checked, and counts nothing as drift ([why](../new_repo_setup/README.md#6-protect-published-releases));

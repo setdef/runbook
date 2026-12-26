@@ -24,12 +24,12 @@
 #        with the visibility and description the file declares. An existing
 #        repository keeps its visibility, and the report says so when it
 #        differs from the file.
-#     3. Turns off the wiki and Projects, and sets the description when
-#        the file has one (PATCH /repos/ORG/NAME, only for the settings
-#        that differ). When the file has a forum part, which means the
-#        project takes patches and questions on the forum, it also turns
-#        off pull requests. Without a forum part it leaves pull requests
-#        as they are, and says so.
+#     3. Turns off the wiki and Projects, turns on issues, and sets the
+#        description when the file has one (PATCH /repos/ORG/NAME, only
+#        for the settings that differ). When the file has a forum part,
+#        which means the project takes patches and questions on the
+#        forum, it also turns off pull requests. Without a forum part it
+#        leaves pull requests as they are, and says so.
 #     4. Limits who can open issues to collaborators, a setting with no
 #        expiry, through GraphQL's updateRepository mutation, since the
 #        REST API does not take it. In the same call it turns Discussions

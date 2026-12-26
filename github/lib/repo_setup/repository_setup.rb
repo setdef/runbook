@@ -22,7 +22,8 @@ module RepoSetup
     TRUNK = LocalRepository::TRUNK
     # Each REST setting: what the report calls it, the verb that agrees with
     # that name, and the value setdef wants.
-    REST_SETTINGS = { "has_wiki" => ["the wiki", "is", false], "has_projects" => ["Projects", "are", false] }.freeze
+    REST_SETTINGS = { "has_wiki" => ["the wiki", "is", false], "has_projects" => ["Projects", "are", false],
+                      "has_issues" => ["issues", "are", true] }.freeze
     # The pull requests setting, as one REST_SETTINGS entry, for a project that
     # takes its patches on the forum.
     PULL_REQUESTS = ["has_pull_requests", ["pull requests", "are", false]].freeze
