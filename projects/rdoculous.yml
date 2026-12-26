@@ -1,0 +1,16 @@
+github:
+  repository: setdef/RDoculous
+  visibility: public
+  cutter_app: true
+  pages: actions
+  description: RDoculous builds a Ruby project's docs site with RDoc, for every released version, with pages that are pleasant to browse and read, made automatically with each release.
+
+forum:
+  name: RDoculous
+  slug: rdoculous
+  color: "CC342D"
+  text_color: "FFFFFF"
+  style: emoji
+  emoji: books
+  about: rdoculous/about.md
+  template: rdoculous/template.md
