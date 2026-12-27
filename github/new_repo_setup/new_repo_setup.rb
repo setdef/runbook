@@ -172,8 +172,14 @@
 #        scoop-bucket doesn't exist (GET /repos/OWNER/NAME), since it
 #        has to exist before cutter connect runs, which would otherwise
 #        make one without the shared settings. It doesn't make a deploy key or store a secret;
-#        cutter connect does both. Without homebrew or scoop it does
-#        none of this.
+#        cutter connect does both. Last, it lists the repository's deploy
+#        keys (GET /repos/ORG/NAME/keys) and says under "To do" which
+#        may write, except a key that cutter connect made on this
+#        repository, when it is a tap or bucket, for a project the run
+#        was given a file for. It removes none. GitHub shows the keys
+#        only to an admin, and for any other account it says that they
+#        were not checked. Without homebrew or scoop it does none of
+#        this.
 #    13. When the file has a forum part and github.yml has a forum_url,
 #        asks the forum for the category (GET /c/SLUG/show.json), and
 #        reports under "To do" when the forum answers anything but 200

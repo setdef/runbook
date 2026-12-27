@@ -39,6 +39,16 @@ module RepoSetup
       @gh = gh
     end
 
+    # GET /repos/ORG/NAME/keys: the titles of the repository's deploy keys that
+    # may write, all pages. Nil when GitHub answers 403 or 404, as it does to
+    # an account that isn't an admin of the repository. Each title is read as
+    # JSON, since a title may hold a line break.
+    def writable_deploy_key_titles(name)
+      result = run(["api", "--paginate", "repos/#{name}/keys?per_page=100", "--jq",
+                    ".[] | select(.read_only | not) | .title | @json"], missing_ok: true, forbidden_ok: true)
+      result && result.stdout.lines.map { |line| JSON.parse(line) }
+    end
+
     # GET /orgs/ORG: `deploy_keys_enabled_for_repositories`, whether deploy
     # keys may be added and used for the organization's repositories. Nil when
     # GitHub leaves it out, as it may for an account that isn't an owner with

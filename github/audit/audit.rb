@@ -74,6 +74,15 @@
 #       setting only to an owner of the organization, so for any other
 #       account the audit says under "To do" that it was not checked,
 #       and does not call it drift.
+#     - a deploy key that may write, on every repository, except a key
+#       titled "Cutter, for the releases of OWNER/REPO" on a tap
+#       (homebrew-tap) or a bucket (scoop-bucket) of OWNER, when a
+#       project file for OWNER/REPO says it publishes there. When the
+#       audit was given no file for OWNER/REPO, it says under "To do"
+#       that the key was not checked, and does not call it drift. It
+#       never removes a key. GitHub shows the keys only to an admin of the
+#       repository, so for any other account the audit says under "To
+#       do" that they were not checked, and does not call it drift.
 #     - a local folder that is a Git repository on a branch other than
 #       trunk, with the command that renames it. The folder is the one
 #       github.yml lists for the repository. A folder that does not exist

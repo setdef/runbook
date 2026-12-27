@@ -14,10 +14,12 @@ require_relative "github"
 require_relative "logging_runner"
 require_relative "report"
 require_relative "project_config"
+require_relative "release_keys"
 require_relative "repository_setup"
 require_relative "site_config"
 require_relative "usage_error"
 require_relative "user_path"
+require_relative "write_keys"
 
 module RepoSetup
   # The command line: reads the options, builds the objects, runs the setup,
@@ -98,7 +100,8 @@ module RepoSetup
         path: options[:path] || local_folder(config, name, options[:config]), options: options[:given].to_a.flatten,
         roles: CollaboratorRoles.new(name: name, github: github, wanted: config.collaborators, report: report),
         forum: config.forum_url && Forum.new(runner: runner, url: config.forum_url, log: @err),
-        cutter_app: cutter_app(project, config, options[:config], github: github, report: report), log: @err
+        cutter_app: cutter_app(project, config, options[:config], github: github, report: report),
+        write_keys: write_keys(project, github: github, report: report), log: @err
       )
     end
 
@@ -111,6 +114,14 @@ module RepoSetup
       app_id = config.cutter_app_id(config_file, project.file)
       key = AppKey.at(config.cutter_app_key(config_file, project.file), paths: @paths, runner: @runner, log: @err)
       CutterApp.new(name: project.repository, app_id: app_id, github: github, report: report, key: key)
+    end
+
+    # The check of the repository's deploy keys, for a project whose releases
+    # go to a tap or a bucket, and nil for any other.
+    def write_keys(project, github:, report:)
+      return if project.package_repositories.empty?
+
+      WriteKeys.new(name: project.repository, release_keys: ReleaseKeys.new([project]), github: github, report: report)
     end
 
     def local_folder(config, name, config_file)

@@ -46,6 +46,12 @@ module RepoSetup
       [(PackageRepository::HOMEBREW if homebrew), (PackageRepository::SCOOP if scoop)].compact
     end
 
+    # Whether the project's releases go to the repository `other`, a tap or a
+    # bucket of the project's owner. GitHub ignores letter case in names.
+    def publishes_to?(other)
+      package_repositories.any? { |package| other.to_s.casecmp?("#{repository.owner}/#{package.repository}") }
+    end
+
     def self.part(file, name, path, required:)
       value = file[name]
       return value if value.is_a?(Hash)

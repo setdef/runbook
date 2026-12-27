@@ -56,9 +56,10 @@ module RepoSetup
     # every line that says to run the script again repeats. `cutter_app` is a
     # CutterApp for a project whose file says its workflows act as
     # setdef/Cutter's GitHub App, and nil for any other. `log` is where a run
-    # that changes something says what the change lets people do.
+    # that changes something says what the change lets people do. `write_keys`
+    # is a WriteKeys, or nil for a run that says nothing about deploy keys.
     def initialize(project:, github:, runner:, path:, report:, roles:, forum: nil, options: [], cutter_app: nil,
-                   log: $stderr)
+                   write_keys: nil, log: $stderr)
       @project = project
       @rerun = Scripts.command(Scripts::NEW_REPO_SETUP, project.file, options)
       @name = project.repository
@@ -69,6 +70,7 @@ module RepoSetup
       @roles = roles
       @forum = forum
       @cutter_app = cutter_app
+      @write_keys = write_keys
       @log = log
     end
 
@@ -87,7 +89,8 @@ module RepoSetup
 
     # The repository's state on GitHub: creation, settings, default branch,
     # roles, what Cutter's GitHub App needs, the Pages site, the environment
-    # `rubygems`, and what a tap or bucket takes. The audit runs this alone, over a runner that
+    # `rubygems`, what a tap or bucket takes, and the deploy keys that may
+    # write. The audit runs this alone, over a runner that
     # writes nothing.
     def converge
       repo = existing_or_created
@@ -103,6 +106,7 @@ module RepoSetup
       publish_pages(repo) if @project.pages
       RubygemsEnvironment.new(name: @name, github: @github, report: @report).call(repo) if @project.rubygems
       prepare_package_repositories(repo)
+      @write_keys&.call(repo)
     end
 
     private

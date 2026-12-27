@@ -14,5 +14,7 @@ module RepoSetup
     HOMEBREW = new(channel: "homebrew", kind: "tap", repository: "homebrew-tap")
     # Scoop's manifests go to a bucket.
     SCOOP = new(channel: "scoop", kind: "bucket", repository: "scoop-bucket")
+    # Every one.
+    ALL = [HOMEBREW, SCOOP].freeze
   end
 end

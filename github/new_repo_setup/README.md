@@ -772,6 +772,26 @@ Work in this order:
 2. For each tap or bucket the owner doesn't have yet, write its project file, such as `projects/homebrew-tap.yml`, and set the repository up with this runbook: run the script, make the first commit, push `trunk`, and run the script again ([Set up the repository](#set-up-the-repository)). One tap or bucket can serve several projects.
 3. Do what is left in the project, as Cutter's guides [Publish your program through Homebrew](https://github.com/setdef/Cutter/blob/trunk/docs/how-to/publish-to-homebrew.md) and [Publish your program through Scoop](https://github.com/setdef/Cutter/blob/trunk/docs/how-to/publish-to-scoop.md) describe: attach the archives or zips to the releases, add the job to the CI workflow, run `cutter connect homebrew` or `cutter connect scoop` in the project's clone, and commit and push the job.
 
+##### Check the deploy keys that may write
+
+A deploy key that may write can change every file of its repository, it doesn't end, and the tag rulesets of [step 6](#6-protect-published-releases) don't keep it from pushing to the default branch. So for a project with `homebrew: true` or `scoop: true`, the script lists the repository's deploy keys, and prints a "To do" line for each one that may write. It removes none. The audit does the same on every repository it checks:
+
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
+```zsh
+gh api --paginate 'repos/setdef/widget/keys?per_page=100' --jq '.[] | select(.read_only | not) | .title | @json'
+```
+<!-- SPDX-SnippetEnd -->
+
+This is "List deploy keys" in [REST API endpoints for deploy keys](https://docs.github.com/en/rest/deploy-keys/deploy-keys#list-deploy-keys). GitHub answers `404` to an account that isn't an admin of the repository, so for such an account both scripts print a "To do" line that says the keys weren't checked, and the audit doesn't count it as drift.
+
+One kind of key that may write is expected: a key titled `Cutter, for the releases of OWNER/REPO` on a tap or bucket, where the project OWNER/REPO has a project file that says it publishes there, through Homebrew to the tap, or through Scoop to the bucket, of OWNER. `cutter connect` gives its keys [that title](https://github.com/setdef/Cutter/blob/trunk/docs/reference/cli.md#homebrew). The scripts read only the project files you give them: without one for OWNER/REPO, they print a "To do" line that says the key wasn't checked, and the audit doesn't count it as drift. To check the keys of a tap or bucket, give the audit the project files of the projects that publish there, or none, so that it reads every file in `projects/`.
+
+To remove a key, delete it in the repository's Settings, under Deploy keys, or with "Delete a deploy key", `gh api -X DELETE repos/OWNER/NAME/keys/KEY_ID`, where `KEY_ID` is the `id` the list gives for the key.
+
 #### 13. Ask the forum about the category
 
 When the project file has a `forum` part and `github.yml` has a `forum_url`:

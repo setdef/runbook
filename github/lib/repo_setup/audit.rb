@@ -3,8 +3,10 @@
 require_relative "collaborator_roles"
 require_relative "cutter_app"
 require_relative "github"
+require_relative "release_keys"
 require_relative "report"
 require_relative "repository_setup"
+require_relative "write_keys"
 
 module RepoSetup
   # Compares each project's repository with the state RepositorySetup brings
@@ -29,6 +31,7 @@ module RepoSetup
       @runner = runner
       @home = home
       @gh = gh
+      @release_keys = ReleaseKeys.new(projects)
     end
 
     # A Result: the lines to print, and whether any repository has drifted.
@@ -54,7 +57,8 @@ module RepoSetup
       report = Report.new(dry_run: true)
       roles = CollaboratorRoles.new(name: project.repository, github: github, wanted: @config.collaborators, report: report)
       setup = RepositorySetup.new(project: project, github: github, runner: @runner, path: nil, report: report,
-                                  roles: roles, options: @options, cutter_app: cutter_app(project, github, report))
+                                  roles: roles, options: @options, cutter_app: cutter_app(project, github, report),
+                                  write_keys: write_keys(project, github, report))
       setup.converge
       local_folder(project, setup, report)
       [report.differences, report.reminders]
@@ -67,6 +71,11 @@ module RepoSetup
 
       CutterApp.new(name: project.repository, app_id: @config.cutter_app_id(@config_file, project.file),
                     github: github, report: report)
+    end
+
+    # The audit checks the deploy keys of every repository it reads.
+    def write_keys(project, github, report)
+      WriteKeys.new(name: project.repository, release_keys: @release_keys, github: github, report: report)
     end
 
     def local_folder(project, setup, report)

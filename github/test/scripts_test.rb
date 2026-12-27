@@ -22,6 +22,7 @@ class GithubScriptsTest < Minitest::Test
         '{"node_id":"N","owner":{"login":"setdef","type":"Organization"},"private":false,"default_branch":"trunk","has_wiki":false,"has_projects":false,"has_issues":true,"has_discussions":true,"permissions":{"admin":true}}'
       when "api --paginate repos/setdef/widget/tags?per_page=100 --jq .[].name" then nil
       when "api repos/setdef/widget/private-vulnerability-reporting" then '{"enabled":true}'
+      when "api --paginate repos/setdef/widget/keys?per_page=100 --jq .[] | select(.read_only | not) | .title | @json" then nil
       when "api repos/setdef/widget/immutable-releases" then '{"enabled":true,"enforced_by_owner":false}'
       when "api repos/setdef/widget/rulesets?includes_parents=false&per_page=100"
         '[{"id":1,"name":"Release tags","target":"tag"},{"id":2,"name":"Release 1.0.0","target":"tag"}]'

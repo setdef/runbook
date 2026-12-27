@@ -113,7 +113,7 @@ class DeployKeysSettingTest < Minitest::Test
     assert_equal 0, run_setup
 
     assert_empty organization_commands
-    refute_includes @out.string, "deploy key"
+    refute_includes @out.string, "allows deploy keys"
   end
 
   def test_neither_script_says_anything_about_it_for_a_project_that_publishes_to_neither

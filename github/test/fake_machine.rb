@@ -15,7 +15,7 @@ class FakeMachine
   ROLE_NAMES = { "pull" => "read", "push" => "write" }.freeze
   # What this fake keeps about a repository that GitHub's answer for it leaves out.
   HIDDEN = %w[branches branch_shas tag_shas parents tags issue_creation_policy private_vulnerability_reporting
-              immutable_releases rulesets collaborators invitations variables environments pages].freeze
+              immutable_releases rulesets collaborators invitations variables environments pages deploy_keys].freeze
   # An organization that allows deploy keys or not, as GitHub shows it to the
   # signed-in account; nil when GitHub leaves the setting out.
   attr_reader :deploy_keys_settings
@@ -64,6 +64,12 @@ class FakeMachine
   # Makes the signed-in account an owner of the organization `org`.
   def with_organization_owned(org)
     @owned_organizations << org
+    self
+  end
+
+  # A deploy key of the repository, titled `title`.
+  def with_deploy_key(slug, title, read_only: false)
+    @repositories.fetch(slug)["deploy_keys"] << { "title" => title, "read_only" => read_only }
     self
   end
 
@@ -241,12 +247,14 @@ class FakeMachine
       "issue_creation_policy" => "ALL", "private_vulnerability_reporting" => false, "immutable_releases" => false,
       "permissions" => { "admin" => true }, "branches" => [], "branch_shas" => {}, "tag_shas" => {}, "parents" => {},
       "tags" => [], "rulesets" => [], "collaborators" => {}, "invitations" => {}, "variables" => {},
-      "environments" => {}, "pages" => nil }.merge(extra)
+      "environments" => {}, "pages" => nil, "deploy_keys" => [] }.merge(extra)
   end
 
   def gh(args)
     case args
     in ["api", "user", "--jq", ".login"] then done("#{@user}\n")
+    in ["api", "--paginate", %r{\Arepos/(.+)/keys\?per_page=100\z}, "--jq", ".[] | select(.read_only | not) | .title | @json"]
+      list_writable_keys(Regexp.last_match(1))
     in ["api", %r{\Aorgs/([^/]+)\z}] then show_organization(Regexp.last_match(1))
     in ["api", "-X", "PATCH", %r{\Aorgs/([^/]+)\z}, *fields] then patch_organization(Regexp.last_match(1), fields_hash(fields))
     in ["api", %r{\Auser/memberships/orgs/([^/]+)\z}] then show_membership(Regexp.last_match(1))
@@ -307,6 +315,14 @@ class FakeMachine
     in ["api", %r{\Arepos/(.+)\z}] then show(Regexp.last_match(1))
     else failed("unexpected gh #{args.inspect}")
     end
+  end
+
+  # GitHub answers 404 to an account that isn't an admin of the repository.
+  def list_writable_keys(slug)
+    repo = @repositories[slug]
+    return not_found unless repo&.dig("permissions", "admin")
+
+    done(repo["deploy_keys"].reject { _1["read_only"] }.map { "#{JSON.generate(_1['title'])}\n" }.join)
   end
 
   def show_organization(org)
