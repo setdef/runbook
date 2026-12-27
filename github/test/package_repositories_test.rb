@@ -66,4 +66,10 @@ class PackageRepositoriesTest < Minitest::Test
                    [project.repository.to_s, project.visibility, project.forum_slug, project.homebrew, project.scoop]
     end
   end
+
+  def test_setdefs_fledge_publishes_through_homebrew_and_scoop
+    project = RepoSetup::ProjectConfig.load(File.expand_path("../../projects/fledge.yml", __dir__))
+
+    assert_equal [true, true], [project.homebrew, project.scoop]
+  end
 end
