@@ -1,17 +1,15 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "script_runs"
 
 # What new_repo_setup.rb and the audit do for a project whose file says
 # `cutter_app: true`: the settings that setdef/Cutter's GitHub App needs.
 class CutterAppTest < Minitest::Test
-  SLUG = "setdef/widget"
+  include ScriptRuns
+
   APP_ID = 123_456
   CONFIG = "collaborators: {}\n"
-  # The settings a repository has once the script has run, apart from the App's.
-  SETTLED = { "private_vulnerability_reporting" => true, "immutable_releases" => true, "has_wiki" => false,
-              "has_projects" => false, "has_discussions" => true, "default_branch" => "trunk",
-              "issue_creation_policy" => "COLLABORATORS_ONLY" }.freeze
 
   def setup
     @home = Dir.mktmpdir
@@ -42,27 +40,8 @@ class CutterAppTest < Minitest::Test
     File.write(@project, "github:\n  repository: #{SLUG}\n  visibility: public\n#{"  cutter_app: true\n" if cutter_app}")
   end
 
-  def run_setup(*argv)
-    RepoSetup::Cli.new([*argv, @project], help: "", default_config: @config, home: @home, cwd: @home,
-                                          out: @out, err: @err, runner: @machine).run
-  end
-
-  def run_audit
-    RepoSetup::AuditCli.new([@project], help: "", default_config: @config, default_projects: @home, home: @home,
-                                        cwd: @home, out: @out, err: @err, runner: @machine).run
-  end
-
-  # A repository with every setting the script gives one, apart from the App's.
-  def settled_repository
-    @machine.with_repository(SLUG, **SETTLED).with_interaction_limit(SLUG)
-    TAG_RULESETS.each { |ruleset| @machine.with_ruleset(SLUG, ruleset) }
-    @machine.branch(SLUG, "trunk")
-  end
-
   # The deployment rules the release environment gets.
   RULES = [["trunk", "branch"], ["**/release/*", "branch"], ["**/v[0-9]*", "tag"]].freeze
-  # The deployment branch policy that lets only the refs its rules match use an environment.
-  RULES_ONLY = { "protected_branches" => false, "custom_branch_policies" => true }.freeze
 
   # A repository with every setting the script gives one, the App's included.
   def settled_app

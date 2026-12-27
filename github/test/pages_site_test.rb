@@ -1,21 +1,17 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "script_runs"
 
 # What new_repo_setup.rb and the audit do for a project whose file says
 # `pages: actions`: a GitHub Pages site that a GitHub Actions workflow builds.
 class PagesSiteTest < Minitest::Test
-  SLUG = "setdef/widget"
+  include ScriptRuns
+
   CONFIG = "collaborators: {}\n"
-  # The settings a repository has once the script has run, apart from its Pages site.
-  SETTLED = { "private_vulnerability_reporting" => true, "immutable_releases" => true, "has_wiki" => false,
-              "has_projects" => false, "has_discussions" => true, "default_branch" => "trunk",
-              "issue_creation_policy" => "COLLABORATORS_ONLY" }.freeze
   READ = ["gh", "api", "repos/setdef/widget/pages"].freeze
   CREATE = ["gh", "api", "-X", "POST", "repos/setdef/widget/pages", "-f", "build_type=workflow"].freeze
   UPDATE = ["gh", "api", "-X", "PUT", "repos/setdef/widget/pages", "-f", "build_type=workflow"].freeze
-  # The deployment branch policy that lets only the refs an environment's rules match use it.
-  RULES_ONLY = { "protected_branches" => false, "custom_branch_policies" => true }.freeze
   # The deployment rules of the environment github-pages: trunk and every version tag.
   PAGES_RULES = [%w[trunk branch], ["**/v[0-9]*", "tag"]].freeze
 
@@ -36,23 +32,6 @@ class PagesSiteTest < Minitest::Test
 
   def write_project(pages: "actions")
     File.write(@project, "github:\n  repository: #{SLUG}\n  visibility: public\n#{"  pages: #{pages}\n" if pages}")
-  end
-
-  def run_setup(*argv)
-    RepoSetup::Cli.new([*argv, @project], help: "", default_config: @config, home: @home, cwd: @home,
-                                          out: @out, err: @err, runner: @machine).run
-  end
-
-  def run_audit
-    RepoSetup::AuditCli.new([@project], help: "", default_config: @config, default_projects: @home, home: @home,
-                                        cwd: @home, out: @out, err: @err, runner: @machine).run
-  end
-
-  # A repository with every setting the script gives one, apart from its Pages site.
-  def settled_repository
-    @machine.with_repository(SLUG, **SETTLED).with_interaction_limit(SLUG)
-    TAG_RULESETS.each { |ruleset| @machine.with_ruleset(SLUG, ruleset) }
-    @machine.branch(SLUG, "trunk")
   end
 
   def site = @machine.repositories.fetch(SLUG)["pages"]
