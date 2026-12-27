@@ -16,6 +16,9 @@ class FakeMachine
   # What this fake keeps about a repository that GitHub's answer for it leaves out.
   HIDDEN = %w[branches branch_shas tag_shas parents tags issue_creation_policy private_vulnerability_reporting
               immutable_releases rulesets collaborators invitations variables environments pages].freeze
+  # An organization that allows deploy keys or not, as GitHub shows it to the
+  # signed-in account; nil when GitHub leaves the setting out.
+  attr_reader :deploy_keys_settings
   # The parts of a ruleset that GitHub's list of rulesets leaves out.
   RULESET_DETAILS = %w[conditions rules bypass_actors].freeze
 
@@ -31,6 +34,8 @@ class FakeMachine
     @writes = []
     @inputs = []
     @op_secrets = {}
+    @deploy_keys_settings = {}
+    @owned_organizations = []
     @installations = {}
     @hidden_installations = []
     @repositories = {}
@@ -45,6 +50,20 @@ class FakeMachine
 
   def with_repository(slug, **overrides)
     @repositories[slug] = new_repository(slug, "private" => false, "description" => nil).merge(overrides)
+    self
+  end
+
+  # Whether GitHub shows the organization `org` as allowing deploy keys: true,
+  # false, or nil when it leaves the setting out of its answer, as it does for
+  # an organization that this hasn't heard of.
+  def with_deploy_keys_setting(org, allowed)
+    @deploy_keys_settings[org] = allowed
+    self
+  end
+
+  # Makes the signed-in account an owner of the organization `org`.
+  def with_organization_owned(org)
+    @owned_organizations << org
     self
   end
 
@@ -228,6 +247,9 @@ class FakeMachine
   def gh(args)
     case args
     in ["api", "user", "--jq", ".login"] then done("#{@user}\n")
+    in ["api", %r{\Aorgs/([^/]+)\z}] then show_organization(Regexp.last_match(1))
+    in ["api", "-X", "PATCH", %r{\Aorgs/([^/]+)\z}, *fields] then patch_organization(Regexp.last_match(1), fields_hash(fields))
+    in ["api", %r{\Auser/memberships/orgs/([^/]+)\z}] then show_membership(Regexp.last_match(1))
     in ["api", %r{\Arepos/(.+)/interaction-limits\z}] then show_interaction_limit(Regexp.last_match(1))
     in ["api", "-X", "PUT", %r{\Arepos/(.+)/interaction-limits\z}, *fields]
       put_interaction_limit(Regexp.last_match(1), fields_hash(fields))
@@ -285,6 +307,24 @@ class FakeMachine
     in ["api", %r{\Arepos/(.+)\z}] then show(Regexp.last_match(1))
     else failed("unexpected gh #{args.inspect}")
     end
+  end
+
+  def show_organization(org)
+    answer = { "login" => org }
+    answer["deploy_keys_enabled_for_repositories"] = @deploy_keys_settings[org] unless @deploy_keys_settings[org].nil?
+    done(JSON.generate(answer))
+  end
+
+  # Only an owner may change the organization.
+  def patch_organization(org, body)
+    return failed("gh: Forbidden (HTTP 403)") unless @owned_organizations.include?(org)
+
+    @deploy_keys_settings[org] = body.fetch("deploy_keys_enabled_for_repositories")
+    show_organization(org)
+  end
+
+  def show_membership(org)
+    done(JSON.generate(state: "active", role: @owned_organizations.include?(org) ? "admin" : "member"))
   end
 
   def create(slug, flags)

@@ -100,6 +100,24 @@ class RepoSetupProjectConfigTest < Minitest::Test
     end
   end
 
+  def test_homebrew_and_scoop_are_false_unless_the_github_part_says_true
+    base = "github:\n  repository: setdef/widget\n  visibility: public\n"
+
+    assert_equal [false, false], load_project(base).to_h.values_at(:homebrew, :scoop)
+    assert_equal [true, false], load_project("#{base}  homebrew: true\n").to_h.values_at(:homebrew, :scoop)
+    assert_equal [false, true], load_project("#{base}  homebrew: false\n  scoop: true\n").to_h.values_at(:homebrew, :scoop)
+  end
+
+  def test_a_homebrew_or_scoop_that_is_not_true_or_false_is_a_config_error
+    %w[homebrew scoop].product(["yes please", "1", "\"true\"", ""]).each do |key, value|
+      error = assert_raises(RepoSetup::ConfigError, "#{key}: #{value}") do
+        load_project("github:\n  repository: setdef/widget\n  visibility: public\n  #{key}: #{value}\n")
+      end
+
+      assert_equal "#{@path}: github.#{key} must be true or false", error.message
+    end
+  end
+
   def test_pages_is_nil_unless_the_github_part_says_actions
     assert_nil load_project("github:\n  repository: setdef/widget\n  visibility: public\n").pages
     assert_equal "actions", load_project("github:\n  repository: setdef/widget\n  visibility: public\n  pages: actions\n").pages

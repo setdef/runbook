@@ -2,6 +2,7 @@
 
 require "shellwords"
 require_relative "cutter_app"
+require_relative "deploy_keys_setting"
 require_relative "immutable_releases"
 require_relative "interaction_limit"
 require_relative "local_repository"
@@ -53,8 +54,10 @@ module RepoSetup
     # `options` are the options a person gave, each path made absolute, which
     # every line that says to run the script again repeats. `cutter_app` is a
     # CutterApp for a project whose file says its workflows act as
-    # setdef/Cutter's GitHub App, and nil for any other.
-    def initialize(project:, github:, runner:, path:, report:, roles:, forum: nil, options: [], cutter_app: nil)
+    # setdef/Cutter's GitHub App, and nil for any other. `log` is where a run
+    # that changes something says what the change lets people do.
+    def initialize(project:, github:, runner:, path:, report:, roles:, forum: nil, options: [], cutter_app: nil,
+                   log: $stderr)
       @project = project
       @rerun = Scripts.command(Scripts::NEW_REPO_SETUP, project.file, options)
       @name = project.repository
@@ -65,6 +68,7 @@ module RepoSetup
       @roles = roles
       @forum = forum
       @cutter_app = cutter_app
+      @log = log
     end
 
     def call
@@ -81,8 +85,8 @@ module RepoSetup
     end
 
     # The repository's state on GitHub: creation, settings, default branch,
-    # roles, what Cutter's GitHub App needs, the Pages site, and the
-    # environment `rubygems`. The audit runs this alone, over a runner that
+    # roles, what Cutter's GitHub App needs, the Pages site, the environment
+    # `rubygems`, and what a tap or bucket takes. The audit runs this alone, over a runner that
     # writes nothing.
     def converge
       repo = existing_or_created
@@ -97,9 +101,17 @@ module RepoSetup
       @cutter_app&.call(repo)
       publish_pages(repo) if @project.pages
       RubygemsEnvironment.new(name: @name, github: @github, report: @report).call(repo) if @project.rubygems
+      prepare_package_repositories(repo)
     end
 
     private
+
+    # What a project needs when its releases go to a tap or a bucket.
+    def prepare_package_repositories(repo)
+      return if @project.package_repositories.empty?
+
+      DeployKeysSetting.new(name: @name, github: @github, report: @report, log: @log).call(repo)
+    end
 
     # A GitHub Pages site that a workflow builds, and the environment its
     # workflow deploys from.

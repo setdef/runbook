@@ -153,12 +153,30 @@
 #        never removes a rule, and reports under "To do" a rule it doesn't
 #        add. When a call fails, it prints the place in Settings to do it
 #        by hand. Without rubygems: true it does none of this.
-#    12. When the file has a forum part and github.yml has a forum_url,
+#    12. When the file's github part has homebrew: true or scoop: true,
+#        which declares that the project publishes that way with
+#        setdef/Cutter, to the repository homebrew-tap or scoop-bucket
+#        of the repository's owner, and an organization owns the
+#        repository, allows deploy keys in the organization when they
+#        aren't allowed (GET /orgs/ORG, then PATCH with
+#        deploy_keys_enabled_for_repositories=true). Before the PATCH, it
+#        says on standard error what that lets people do: whoever
+#        administers a repository of the organization can add a deploy
+#        key to that repository, and such a key doesn't end. GitHub
+#        shows the setting only to an owner of the organization, so the
+#        script trusts a "no" only when GET /user/memberships/orgs/ORG
+#        says the account is one. Otherwise it says under "To do" that
+#        the setting was not checked, with the command an owner runs.
+#        When the PATCH fails, it prints the place in Settings to do it
+#        by hand. It doesn't make a deploy key or store a secret;
+#        cutter connect does both. Without homebrew or scoop it does
+#        none of this.
+#    13. When the file has a forum part and github.yml has a forum_url,
 #        asks the forum for the category (GET /c/SLUG/show.json), and
 #        reports under "To do" when the forum answers anything but 200
 #        or gives no answer. The script sets nothing from the answer,
 #        and the check fails nothing.
-#    13. Runs git init -b trunk in the local folder when the folder is
+#    14. Runs git init -b trunk in the local folder when the folder is
 #        not a Git repository, then adds origin, the repository's SSH
 #        address (git@github.com:ORG/NAME.git). An origin that names the
 #        same repository in any form (https://github.com/ORG/NAME,
@@ -198,7 +216,9 @@
 #                     actions, when a GitHub Actions workflow builds the
 #                     project's GitHub Pages site), and rubygems (optional,
 #                     true or false, true when the project publishes gems
-#                     with Cutter). Its forum
+#                     with Cutter), homebrew, and scoop (each optional, true
+#                     or false, true when the project publishes that way with
+#                     Cutter). Its forum
 #                     part, when present, holds slug, the forum category's
 #                     slug; the script ignores the other forum keys.
 #     github.yml      The site file (see github/github.example.yml). It

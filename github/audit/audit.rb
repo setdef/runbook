@@ -69,6 +69,11 @@
 #       rubygems that is missing, has a required reviewer or a wait timer,
 #       lets every ref use it, or lacks a deployment rule the setup adds
 #       or has another. A project without rubygems: true is not checked.
+#     - for a project whose file has homebrew: true or scoop: true, an
+#       organization that does not allow deploy keys. GitHub shows that
+#       setting only to an owner of the organization, so for any other
+#       account the audit says under "To do" that it was not checked,
+#       and does not call it drift.
 #     - a local folder that is a Git repository on a branch other than
 #       trunk, with the command that renames it. The folder is the one
 #       github.yml lists for the repository. A folder that does not exist
@@ -88,8 +93,9 @@
 #     PROJECT_FILE    YAML, one per project (see projects/crosslint.yml).
 #                     Its github part holds repository, visibility,
 #                     description (optional), cutter_app (optional),
-#                     pages (optional), and rubygems (optional). A forum
-#                     part, when present, holds slug.
+#                     pages (optional), rubygems (optional), homebrew
+#                     (optional), and scoop (optional). A forum part, when
+#                     present, holds slug.
 #     github.yml      The site file (see github/github.example.yml): the
 #                     collaborators; local_folders and local_root,
 #                     which list the folders of this computer's clones;

@@ -39,6 +39,36 @@ module RepoSetup
       @gh = gh
     end
 
+    # GET /orgs/ORG: `deploy_keys_enabled_for_repositories`, whether deploy
+    # keys may be added and used for the organization's repositories. Nil when
+    # GitHub leaves it out, as it may for an account that isn't an owner with
+    # the scope admin:org, or answers 403 or 404.
+    def deploy_keys_allowed?(org)
+      result = run(["api", "orgs/#{org}"], missing_ok: true, forbidden_ok: true)
+      result && JSON.parse(result.stdout)["deploy_keys_enabled_for_repositories"]
+    end
+
+    # GET /user/memberships/orgs/ORG: whether the signed-in account is an
+    # owner of the organization, the role GitHub calls "admin".
+    def organization_owner?(org)
+      result = run(["api", "user/memberships/orgs/#{org}"], missing_ok: true, forbidden_ok: true)
+      !result.nil? && JSON.parse(result.stdout).values_at("state", "role") == %w[active admin]
+    end
+
+    # PATCH /orgs/ORG, which only an owner may send.
+    def allow_deploy_keys(org)
+      run(allow_deploy_keys_args(org), write: true)
+    end
+
+    # The command a person types to do what allow_deploy_keys does.
+    def allow_deploy_keys_command(org) = Shellwords.join([*@gh, *allow_deploy_keys_args(org)])
+
+    # The command that adds the scope admin:org to gh's sign-in. Without it,
+    # GitHub doesn't show an owner an organization's full details.
+    def organization_scope_command
+      Shellwords.join([*@gh, "auth", "refresh", "-h", "github.com", "-s", "admin:org"])
+    end
+
     # The login of the account `gh` is signed in as.
     def signed_in_login
       run(["api", "user", "--jq", ".login"]).stdout.strip
@@ -340,6 +370,10 @@ module RepoSetup
     end
 
     private
+
+    def allow_deploy_keys_args(org)
+      ["api", "-X", "PATCH", "orgs/#{org}", *fields(deploy_keys_enabled_for_repositories: true)]
+    end
 
     def limit_args(path)
       ["api", "-X", "PUT", "#{path}/interaction-limits", *fields(COLLABORATORS_LIMIT)]

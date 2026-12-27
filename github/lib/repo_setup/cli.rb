@@ -98,7 +98,7 @@ module RepoSetup
         path: options[:path] || local_folder(config, name, options[:config]), options: options[:given].to_a.flatten,
         roles: CollaboratorRoles.new(name: name, github: github, wanted: config.collaborators, report: report),
         forum: config.forum_url && Forum.new(runner: runner, url: config.forum_url, log: @err),
-        cutter_app: cutter_app(project, config, options[:config], github: github, report: report)
+        cutter_app: cutter_app(project, config, options[:config], github: github, report: report), log: @err
       )
     end
 
