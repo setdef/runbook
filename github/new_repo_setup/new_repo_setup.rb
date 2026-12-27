@@ -168,7 +168,10 @@
 #        says the account is one. Otherwise it says under "To do" that
 #        the setting was not checked, with the command an owner runs.
 #        When the PATCH fails, it prints the place in Settings to do it
-#        by hand. It doesn't make a deploy key or store a secret;
+#        by hand. It also says under "To do" when homebrew-tap or
+#        scoop-bucket doesn't exist (GET /repos/OWNER/NAME), since it
+#        has to exist before cutter connect runs, which would otherwise
+#        make one without the shared settings. It doesn't make a deploy key or store a secret;
 #        cutter connect does both. Without homebrew or scoop it does
 #        none of this.
 #    13. When the file has a forum part and github.yml has a forum_url,

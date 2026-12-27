@@ -1,0 +1,4 @@
+github:
+  repository: setdef/homebrew-tap
+  visibility: public
+  description: Homebrew formulas for setdef's software, which setdef/Cutter keeps in step with each release

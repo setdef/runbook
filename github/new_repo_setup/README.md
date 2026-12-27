@@ -145,6 +145,7 @@ The script can run again at any time. It creates only what is missing, and sends
 
 - Run [the audit](../audit/README.md) at least once a month, so that the limit on comments never ends unnoticed.
 - For a project with `rubygems: true`, put its publishing job in the environment, and delete each gem's trusted publisher that has no environment ([step 11](#11-limit-which-runs-can-push-the-projects-gems)).
+- For a project with `homebrew: true` or `scoop: true`, set up each missing tap or bucket, and then connect the project to it ([step 12](#set-up-the-tap-or-the-bucket-before-you-connect)).
 - If the report says to run the forum setup, run it ([Setting up a project's category on a Discourse forum](../../forum/new_project_setup/README.md)).
 - Add anyone that `github.yml` doesn't list under Settings, Collaborators, since only collaborators can open issues. To give someone the same role on every repository, add them to `github.yml` instead.
 - When the report says the clone is on another branch than `trunk`, run the command it prints, a `switch` to `trunk` or a rename. A repository with a tag of 1.0.0 or later gets no such line.
@@ -747,6 +748,29 @@ gh api -X PATCH orgs/setdef -F deploy_keys_enabled_for_repositories=true
 These are "Get an organization" and "Update an organization" in [REST API endpoints for organizations](https://docs.github.com/en/rest/orgs/orgs), and "Get an organization membership for the authenticated user" in [REST API endpoints for organization members](https://docs.github.com/en/rest/orgs/members#get-an-organization-membership-for-the-authenticated-user). Only an owner may send the `PATCH`. GitHub shows an organization's full details only to an owner, whose sign-in to `gh` has the scope `admin:org`, which `gh auth refresh -h github.com -s admin:org` adds. It can leave the setting out for other accounts, and its page doesn't say that a `false` it shows them is the real value. So the script acts on `false` only when the second call answers `active` and `admin`, which is an owner. Otherwise it prints a "To do" line that says the setting wasn't checked, with the command that allows deploy keys, and the audit doesn't count it as drift.
 
 By hand, in the web interface: the organization's Settings, then Member privileges, then Deploy keys, then Enabled. When an enterprise owns the organization, a policy of the enterprise can keep the setting from changing. When the `PATCH` fails, the script prints the place and the command.
+
+##### Set up the tap or the bucket before you connect
+
+The tap and the bucket are repositories like any other, public, with no `forum` part. setdef's are described by [`projects/homebrew-tap.yml`](../../projects/homebrew-tap.yml) and [`projects/scoop-bucket.yml`](../../projects/scoop-bucket.yml). `cutter connect` makes a tap or bucket that is missing, without the settings this runbook gives a repository, and leaves one that exists as it is. So for a project with `homebrew: true` or `scoop: true`, the script asks for each one, and prints a "To do" line for a missing one:
+
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
+```zsh
+gh api repos/setdef/homebrew-tap
+gh api repos/setdef/scoop-bucket
+```
+<!-- SPDX-SnippetEnd -->
+
+The audit leaves that line out. It reports a tap or bucket with a project file in `projects/` as drift when the repository doesn't exist.
+
+Work in this order:
+
+1. Give the project's file `homebrew: true`, `scoop: true`, or both, and run the script on it, which allows deploy keys when an organization owns the repository.
+2. For each tap or bucket the owner doesn't have yet, write its project file, such as `projects/homebrew-tap.yml`, and set the repository up with this runbook: run the script, make the first commit, push `trunk`, and run the script again ([Set up the repository](#set-up-the-repository)). One tap or bucket can serve several projects.
+3. Do what is left in the project, as Cutter's guides [Publish your program through Homebrew](https://github.com/setdef/Cutter/blob/trunk/docs/how-to/publish-to-homebrew.md) and [Publish your program through Scoop](https://github.com/setdef/Cutter/blob/trunk/docs/how-to/publish-to-scoop.md) describe: attach the archives or zips to the releases, add the job to the CI workflow, run `cutter connect homebrew` or `cutter connect scoop` in the project's clone, and commit and push the job.
 
 #### 13. Ask the forum about the category
 

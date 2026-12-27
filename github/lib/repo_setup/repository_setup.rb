@@ -6,6 +6,7 @@ require_relative "deploy_keys_setting"
 require_relative "immutable_releases"
 require_relative "interaction_limit"
 require_relative "local_repository"
+require_relative "package_repositories"
 require_relative "pages_environment"
 require_relative "pages_site"
 require_relative "private_vulnerability_reporting"
@@ -111,6 +112,8 @@ module RepoSetup
       return if @project.package_repositories.empty?
 
       DeployKeysSetting.new(name: @name, github: @github, report: @report, log: @log).call(repo)
+      PackageRepositories.new(name: @name, repositories: @project.package_repositories, github: @github,
+                              report: @report).call
     end
 
     # A GitHub Pages site that a workflow builds, and the environment its

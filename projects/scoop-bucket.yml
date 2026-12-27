@@ -1,0 +1,4 @@
+github:
+  repository: setdef/scoop-bucket
+  visibility: public
+  description: Scoop manifests for setdef's software, which setdef/Cutter keeps in step with each release
