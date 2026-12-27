@@ -1,36 +1,16 @@
 # frozen_string_literal: true
 
-require_relative "test_helper"
-require_relative "script_runs"
+require_relative "publisher_runs"
 require "shellwords"
 
 # What new_repo_setup.rb and the audit do about an organization that doesn't
 # allow deploy keys, for a project whose file says `homebrew: true` or
 # `scoop: true`.
 class DeployKeysSettingTest < Minitest::Test
-  include ScriptRuns
+  include PublisherRuns
 
   ORGANIZATION = "orgs/setdef"
   PATCH = Shellwords.join(["gh", "api", "-X", "PATCH", ORGANIZATION, "-F", "deploy_keys_enabled_for_repositories=true"]).freeze
-
-  def setup
-    @home = Dir.mktmpdir
-    @out = StringIO.new
-    @err = StringIO.new
-    @machine = FakeMachine.new
-    @config = File.join(@home, "github.yml")
-    @project = File.join(@home, "widget.yml")
-    File.write(@config, "collaborators: {}\nlocal_folders:\n  #{SLUG}: #{File.join(@home, 'code', 'widget')}\n")
-    write_project("homebrew: true")
-  end
-
-  def teardown
-    FileUtils.remove_entry(@home)
-  end
-
-  def write_project(*keys)
-    File.write(@project, "github:\n  repository: #{SLUG}\n  visibility: public\n#{keys.map { "  #{_1}\n" }.join}")
-  end
 
   def refusing_organization
     settled_repository
