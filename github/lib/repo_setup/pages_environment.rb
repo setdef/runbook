@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
-require_relative "command_failed"
-require_relative "deployment_rules"
 require_relative "release_line"
 require_relative "release_refs"
+require_relative "restricted_environment"
+require_relative "run_holds"
 
 module RepoSetup
   # The environment `github-pages`, which a workflow's job names to deploy a
@@ -13,9 +13,8 @@ module RepoSetup
   # pattern is the tag rulesets' and the release environment's, from
   # ReleaseRefs.
   #
-  # It creates the environment when it is missing, lets only the refs its
-  # rules match use it, and has DeploymentRules add each missing rule and
-  # report any other.
+  # A RestrictedEnvironment sets it up, and leaves any required reviewer and
+  # wait timer as they are.
   class PagesEnvironment
     # The environment's name, which GitHub's Pages workflow templates and
     # actions/deploy-pages use by default.
@@ -32,36 +31,12 @@ module RepoSetup
            "#{ReleaseLine::TRUNK} and the tag rule #{ReleaseRefs::VERSION_TAG}.".freeze
 
     def initialize(name:, github:, report:)
-      @name = name
-      @github = github
-      @report = report
-      @deployment_rules = DeploymentRules.new(name: name, environment: NAME, rules: RULES, risk: RISK, step: STEP,
-                                              github: github, report: report)
+      @environment = RestrictedEnvironment.new(name: name, environment: NAME, rules: RULES, risk: RISK, step: STEP,
+                                               holds: RunHolds::Kept, github: github, report: report)
     end
 
     # `repo` is what GitHub answered for the repository: empty when a dry run
     # has not created it, in which case it has no environment.
-    def call(repo)
-      restrict(repo.empty? ? nil : @github.environment(@name, NAME))
-      @deployment_rules.call(repo)
-    end
-
-    private
-
-    def restrict(environment)
-      if environment && environment["deployment_branch_policy"] == DeploymentRules::RULES_ONLY
-        return @report.unchanged("only the refs that match its deployment rules may use the environment #{NAME}")
-      end
-
-      guarded { @github.update_environment(@name, NAME, { deployment_branch_policy: DeploymentRules::RULES_ONLY }) }
-      @report.changed(environment ? "let only the refs that match its deployment rules use the environment #{NAME}" :
-                                    "created the environment #{NAME}")
-    end
-
-    def guarded
-      yield
-    rescue CommandFailed => error
-      raise CommandFailed, "#{error.message}\nDo this by hand: #{STEP}"
-    end
+    def call(repo) = @environment.call(repo)
   end
 end

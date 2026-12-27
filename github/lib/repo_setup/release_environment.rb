@@ -1,9 +1,10 @@
 # frozen_string_literal: true
 
 require_relative "command_failed"
-require_relative "deployment_rules"
 require_relative "release_line"
 require_relative "release_refs"
+require_relative "restricted_environment"
+require_relative "run_holds"
 
 module RepoSetup
   # The environment that holds the private key of setdef/Cutter's GitHub App,
@@ -14,9 +15,7 @@ module RepoSetup
   # ref of the run. The rules come from ReleaseRefs, as the tag rulesets'
   # patterns do.
   #
-  # It creates the environment when it is missing, changes only the
-  # protection settings that differ, and has DeploymentRules add each missing
-  # rule and report any other. It stores the App's private key as the
+  # A RestrictedEnvironment sets it up. It stores the App's private key as the
   # environment's secret only when the environment lacks the secret, and never
   # replaces one: GitHub never gives a secret's value back, so the script can't
   # tell an old key from the right one.
@@ -52,64 +51,31 @@ module RepoSetup
       @key = key
       @github = github
       @report = report
-      @deployment_rules = DeploymentRules.new(name: name, environment: NAME, rules: RULES, risk: RISK, step: STEP,
-                                              github: github, report: report)
+      @environment = RestrictedEnvironment.new(name: name, environment: NAME, rules: RULES, risk: RISK, step: STEP,
+                                               holds: RunHolds::Removed, github: github, report: report)
     end
 
     # `repo` is what GitHub answered for the repository: empty when a dry run
     # has not created it, in which case it has no environment.
     def call(repo)
-      environment = repo.empty? ? nil : @github.environment(@name, NAME)
-      protect(environment)
-      @deployment_rules.call(repo)
+      @environment.call(repo)
       store_key(!repo.empty? && @github.environment_secret?(@name, NAME, KEY_SECRET))
     end
 
     private
 
-    def protect(environment)
-      changes = environment ? differences(environment) : { "created the environment #{NAME}" => {} }
-      if changes.empty?
-        return @report.unchanged("the environment #{NAME} has no required reviewer and no wait timer, and only " \
-                                 "the refs that match its deployment rules may use it")
-      end
-
-      body = changes.values.reduce({ deployment_branch_policy: DeploymentRules::RULES_ONLY }, :merge)
-      guarded { @github.update_environment(@name, NAME, body) }
-      changes.each_key { |change| @report.changed(change) }
-    end
-
-    # What `environment`, GitHub's answer for it, needs changed: each change
-    # in words, with the fields that make it. Every change also sends the
-    # deployment branch policy, since GitHub's page doesn't say what a PUT
-    # without one leaves.
-    def differences(environment)
-      rules = environment.fetch("protection_rules", [])
-      changes = {}
-      changes["removed the environment #{NAME}'s required reviewers"] = { reviewers: [] } if rules.any? { reviewers?(_1) }
-      changes["turned off the environment #{NAME}'s wait timer"] = { wait_timer: 0 } if rules.any? { waits?(_1) }
-      unless environment["deployment_branch_policy"] == DeploymentRules::RULES_ONLY
-        changes["let only the refs that match its deployment rules use the environment #{NAME}"] = {}
-      end
-      changes
-    end
-
-    def reviewers?(rule) = rule["type"] == "required_reviewers" && rule["reviewers"].to_a.any?
-
-    def waits?(rule) = rule["type"] == "wait_timer" && rule["wait_timer"].to_i.positive?
-
     def store_key(stored)
       return @report.unchanged("the environment #{NAME} has the secret #{KEY_SECRET}") if stored
 
-      guarded(KEY_STEP) { @github.set_environment_secret(@name, NAME, KEY_SECRET, @key) } if @key
+      guarded { @github.set_environment_secret(@name, NAME, KEY_SECRET, @key) } if @key
       @report.changed("stored the App's private key from #{@key || 'app_key in github.yml'} as the secret " \
                       "#{KEY_SECRET} of the environment #{NAME}")
     end
 
-    def guarded(step = STEP)
+    def guarded
       yield
     rescue CommandFailed => error
-      raise CommandFailed, "#{error.message}\nDo this by hand: #{step}"
+      raise CommandFailed, "#{error.message}\nDo this by hand: #{KEY_STEP}"
     end
   end
 end
