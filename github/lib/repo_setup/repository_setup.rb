@@ -10,6 +10,7 @@ require_relative "pages_site"
 require_relative "private_vulnerability_reporting"
 require_relative "release_line"
 require_relative "report"
+require_relative "rubygems_environment"
 require_relative "scripts"
 require_relative "stable_branch"
 require_relative "tag_rulesets"
@@ -80,8 +81,9 @@ module RepoSetup
     end
 
     # The repository's state on GitHub: creation, settings, default branch,
-    # roles, what Cutter's GitHub App needs, and the Pages site. The audit
-    # runs this alone, over a runner that writes nothing.
+    # roles, what Cutter's GitHub App needs, the Pages site, and the
+    # environment `rubygems`. The audit runs this alone, over a runner that
+    # writes nothing.
     def converge
       repo = existing_or_created
       apply_rest_settings(repo)
@@ -94,6 +96,7 @@ module RepoSetup
       @roles.call(repo)
       @cutter_app&.call(repo)
       publish_pages(repo) if @project.pages
+      RubygemsEnvironment.new(name: @name, github: @github, report: @report).call(repo) if @project.rubygems
     end
 
     private

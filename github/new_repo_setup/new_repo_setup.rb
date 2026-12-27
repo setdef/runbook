@@ -142,12 +142,23 @@
 #        prints the place in Settings to do it by hand. Without pages it
 #        does none of this, and leaves the site and the environment as
 #        they are.
-#    11. When the file has a forum part and github.yml has a forum_url,
+#    11. When the file's github part has rubygems: true, creates the
+#        environment rubygems, or sets up the one that exists, for the job
+#        that publishes the project's gems with Cutter to use, with
+#        no required reviewer and no wait timer, and deployment rules that
+#        let only trunk, the release branches (**/release/*), and the
+#        version tags (**/v[0-9]*) use it (GET, then PUT, on
+#        /repos/ORG/NAME/environments/rubygems, and POST on its
+#        deployment-branch-policies for each rule that is missing). It
+#        never removes a rule, and reports under "To do" a rule it doesn't
+#        add. When a call fails, it prints the place in Settings to do it
+#        by hand. Without rubygems: true it does none of this.
+#    12. When the file has a forum part and github.yml has a forum_url,
 #        asks the forum for the category (GET /c/SLUG/show.json), and
 #        reports under "To do" when the forum answers anything but 200
 #        or gives no answer. The script sets nothing from the answer,
 #        and the check fails nothing.
-#    12. Runs git init -b trunk in the local folder when the folder is
+#    13. Runs git init -b trunk in the local folder when the folder is
 #        not a Git repository, then adds origin, the repository's SSH
 #        address (git@github.com:ORG/NAME.git). An origin that names the
 #        same repository in any form (https://github.com/ORG/NAME,
@@ -183,9 +194,11 @@
 #                     (see projects/crosslint.yml). Its github part holds
 #                     repository (ORG/NAME), visibility (public or
 #                     private), description (optional), cutter_app
-#                     (optional, true or false), and pages (optional,
+#                     (optional, true or false), pages (optional,
 #                     actions, when a GitHub Actions workflow builds the
-#                     project's GitHub Pages site). Its forum
+#                     project's GitHub Pages site), and rubygems (optional,
+#                     true or false, true when the project publishes gems
+#                     with Cutter). Its forum
 #                     part, when present, holds slug, the forum category's
 #                     slug; the script ignores the other forum keys.
 #     github.yml      The site file (see github/github.example.yml). It

@@ -81,6 +81,25 @@ class RepoSetupProjectConfigTest < Minitest::Test
     end
   end
 
+  def test_rubygems_is_false_unless_the_github_part_says_true
+    base = "github:\n  repository: setdef/widget\n  visibility: public\n"
+
+    assert_equal false, load_project(base).rubygems
+    assert_equal false, load_project("#{base}  rubygems: false\n").rubygems
+    assert_equal true, load_project("#{base}  rubygems: true\n").rubygems
+    assert_equal false, load_project("#{base}  rubygems: true\n").cutter_app
+  end
+
+  def test_a_rubygems_that_is_not_true_or_false_is_a_config_error
+    ["yes please", "1", "\"true\"", ""].each do |value|
+      error = assert_raises(RepoSetup::ConfigError, value) do
+        load_project("github:\n  repository: setdef/widget\n  visibility: public\n  rubygems: #{value}\n")
+      end
+
+      assert_equal "#{@path}: github.rubygems must be true or false", error.message
+    end
+  end
+
   def test_pages_is_nil_unless_the_github_part_says_actions
     assert_nil load_project("github:\n  repository: setdef/widget\n  visibility: public\n").pages
     assert_equal "actions", load_project("github:\n  repository: setdef/widget\n  visibility: public\n  pages: actions\n").pages

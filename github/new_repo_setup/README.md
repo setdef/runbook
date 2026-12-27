@@ -1,6 +1,6 @@
 # Setting up a new repository
 
-Give each new setdef repository the same settings, on GitHub and on your computer: no wiki, no Projects, issues on and open only to collaborators, private vulnerability reporting for a public repository, immutable releases, tag rulesets for release tags, `trunk` as the default branch before 1.0.0 and `stable` from then on, the same collaborators in the same roles, and a local clone whose `origin` is the repository. Two more settings follow from whether the project takes patches and questions on the forum: pull requests and Discussions. A project whose workflows act as setdef/Cutter's GitHub App also gets what that App needs, and a project that publishes a GitHub Pages site built by a GitHub Actions workflow gets that site. Made by hand, each of these is a change someone can forget, and you find a forgotten one only later, such as when someone outside the project opens an issue. `github/new_repo_setup/new_repo_setup.rb` makes every change, the same way on every run, and [What the script does](#what-the-script-does) shows each one as a command, with the reasons behind it, for doing it by hand or for seeing what the script changes.
+Give each new setdef repository the same settings, on GitHub and on your computer: no wiki, no Projects, issues on and open only to collaborators, private vulnerability reporting for a public repository, immutable releases, tag rulesets for release tags, `trunk` as the default branch before 1.0.0 and `stable` from then on, the same collaborators in the same roles, and a local clone whose `origin` is the repository. Two more settings follow from whether the project takes patches and questions on the forum: pull requests and Discussions. A project whose workflows act as setdef/Cutter's GitHub App also gets what that App needs, a project that publishes a GitHub Pages site built by a GitHub Actions workflow gets that site, and a project that publishes gems with Cutter gets the environment `rubygems`. Made by hand, each of these is a change someone can forget, and you find a forgotten one only later, such as when someone outside the project opens an issue. `github/new_repo_setup/new_repo_setup.rb` makes every change, the same way on every run, and [What the script does](#what-the-script-does) shows each one as a command, with the reasons behind it, for doing it by hand or for seeing what the script changes.
 
 On a public repository, the script also lets only collaborators comment on issues. GitHub ends such a limit after six months, so [run the audit](../audit/README.md) at least once a month ([Limit who can comment](#limit-who-can-comment)).
 
@@ -120,7 +120,7 @@ The examples set up a public repository, `setdef/widget`, with its clone in `~/c
 
    Before each command that changes something, the script prints it on standard error after "About to run", and before it asks the forum about the category, it prints the same line as the dry run. On standard output it prints the report: "Already" for each setting that is right, "Changed" for each change, "Nothing to change." when there is none, and "To do" for each thing it leaves to you.
 
-   It exits with status 0 when the repository is set up. It exits with 1 when a command fails or runs past its time limit ([What the script does](#what-the-script-does)), or when the clone's `origin` points at another repository, which it leaves alone. When step 4, 5, 6, 7, 8, 9, or 10 of [What the script does](#what-the-script-does) fails, the script also prints the place in Settings to do it by hand. It exits with 2, and changes nothing, for bad usage, a bad site or project file, no folder for the clone, or, when the repository doesn't exist yet, `gh` signed in as an account that `github.yml` lists with a role below `admin`.
+   It exits with status 0 when the repository is set up. It exits with 1 when a command fails or runs past its time limit ([What the script does](#what-the-script-does)), or when the clone's `origin` points at another repository, which it leaves alone. When step 4, 5, 6, 7, 8, 9, 10, or 11 of [What the script does](#what-the-script-does) fails, the script also prints the place in Settings to do it by hand. It exits with 2, and changes nothing, for bad usage, a bad site or project file, no folder for the clone, or, when the repository doesn't exist yet, `gh` signed in as an account that `github.yml` lists with a role below `admin`.
 
 5. Make the first commit in `~/code/setdef/widget`, with the repository's license and README, then push `trunk`. `git push` has nothing to push until there is a commit. Before the commit, run `git status` and check that it lists no file that mustn't be public. Private files that a project keeps beside its code belong in `.git/info/exclude`, which Git reads like `.gitignore` but which no commit carries. So does an editor's or IDE's folder that isn't part of the project, such as `.idea/`.
 
@@ -144,6 +144,7 @@ The script can run again at any time. It creates only what is missing, and sends
 ## Afterward
 
 - Run [the audit](../audit/README.md) at least once a month, so that the limit on comments never ends unnoticed.
+- For a project with `rubygems: true`, put its publishing job in the environment, and delete each gem's trusted publisher that has no environment ([step 11](#11-limit-which-runs-can-push-the-projects-gems)).
 - If the report says to run the forum setup, run it ([Setting up a project's category on a Discourse forum](../../forum/new_project_setup/README.md)).
 - Add anyone that `github.yml` doesn't list under Settings, Collaborators, since only collaborators can open issues. To give someone the same role on every repository, add them to `github.yml` instead.
 - When the report says the clone is on another branch than `trunk`, run the command it prints, a `switch` to `trunk` or a rename. A repository with a tag of 1.0.0 or later gets no such line.
@@ -210,6 +211,7 @@ The `github` part of the project file:
 | `description` | no | The repository's description. Without one, the script leaves the description as it is. |
 | `cutter_app` | no | `true` when the project's workflows act as setdef/Cutter's GitHub App, and `false`, the default, when they don't. With `true`, the script gives the repository what the App needs ([step 9](#9-give-the-repository-what-cutters-github-app-needs)). |
 | `pages` | no | `actions` when the project publishes a GitHub Pages site that a GitHub Actions workflow builds and deploys, the only value. With `actions`, the script makes the site's source that workflow ([step 10](#10-publish-a-github-pages-site-that-a-workflow-builds)). Without the key, the script leaves the repository's Pages site as it is. |
+| `rubygems` | no | `true` when the project publishes gems with setdef/Cutter, and `false`, the default, when it doesn't. With `true`, the script sets up the environment `rubygems` ([step 11](#11-limit-which-runs-can-push-the-projects-gems)). It doesn't depend on `cutter_app`. |
 
 From the `forum` part, the script reads only `slug`, and whether the part is there.
 
@@ -245,7 +247,7 @@ The check ignores letter case, as GitHub does in account names. A run on a repos
 
 Each step is one `gh`, `git`, or `curl` command, here in the form to type by hand. The script runs each as an argument array, without a shell, gives each command the standard input of the terminal you ran the script from, and gives `gh api` each setting as a field: `-f key=value` for a string, and `-F key=value` for `true`, `false`, and numbers, which `-F` turns into JSON values ([`gh api`](https://cli.github.com/manual/gh_api)). It sends `gh api` no body on standard input. The one command that gets input on a pipe is `gh secret set` in step 9, which gets the App's private key. That command writes to your terminal's standard output in place of a pipe, so it still has your terminal on one end.
 
-The script gives each command 180 seconds. `gh` has no option for a time limit, so the script waits for the command itself, and when the command runs longer, kills it, stops, and exits with 1, saying which command ran past how many seconds. A call that never answers therefore holds the script for 180 seconds. The `per_page=100` in the `gh api --paginate` of [step 7](#7-check-the-default-branch-and-the-stable-branch) is why one request covers 100 items, so a repository with thousands of tags takes tens of requests, in far less than 180 seconds. The `curl` command of [step 11](#11-ask-the-forum-about-the-category) has its own limit, `--max-time 30`, which ends the request after 30 seconds.
+The script gives each command 180 seconds. `gh` has no option for a time limit, so the script waits for the command itself, and when the command runs longer, kills it, stops, and exits with 1, saying which command ran past how many seconds. A call that never answers therefore holds the script for 180 seconds. The `per_page=100` in the `gh api --paginate` of [step 7](#7-check-the-default-branch-and-the-stable-branch) is why one request covers 100 items, so a repository with thousands of tags takes tens of requests, in far less than 180 seconds. The `curl` command of [step 12](#12-ask-the-forum-about-the-category) has its own limit, `--max-time 30`, which ends the request after 30 seconds.
 
 #### 1. Check who is signed in
 
@@ -678,7 +680,43 @@ gh api -X POST repos/setdef/widget/environments/github-pages/deployment-branch-p
 
 When a call fails, the script prints the place in the web interface: Settings, then Environments, `github-pages`, where you choose "Selected branches and tags" under Deployment branches and tags, and add the two rules.
 
-#### 11. Ask the forum about the category
+#### 11. Limit which runs can push the project's gems
+
+A project file with `rubygems: true` declares that the project publishes gems with setdef/Cutter, whose `rubygems.yml` workflow gets a key from RubyGems.org by [trusted publishing](https://guides.rubygems.org/trusted-publishing/). While the job that calls it is in no environment, every run of a workflow in the repository that calls it, on any branch or tag, can ask for a key. Cutter's guide [Let only some runs push](https://github.com/setdef/Cutter/blob/trunk/docs/how-to/push-gems.md#let-only-some-runs-push) limits that with an environment named `rubygems`, which the script creates, or sets up when it exists. The script leaves it without a required reviewer or a wait timer, since each would hold every run of the job, and gives it these deployment rules:
+
+| Type | Name pattern |
+| --- | --- |
+| branch | `trunk` |
+| branch | `**/release/*` |
+| tag | `**/v[0-9]*` |
+
+They are the rules of the environment `release` in [step 9](#9-give-the-repository-what-cutters-github-app-needs). Where the guide says `release/*` and `v*`, these also match a package's prefixed branches and tags, such as `ferro-url/v1.0.0`.
+
+<!--
+SPDX-SnippetBegin
+SPDX-License-Identifier: MIT-0
+SPDX-SnippetCopyrightText: 2026 setdef
+-->
+```zsh
+gh api repos/setdef/widget/environments/rubygems
+gh api 'repos/setdef/widget/environments/rubygems/deployment-branch-policies?per_page=100'
+
+gh api -X PUT repos/setdef/widget/environments/rubygems \
+  -F 'deployment_branch_policy[protected_branches]=false' -F 'deployment_branch_policy[custom_branch_policies]=true'
+gh api -X POST repos/setdef/widget/environments/rubygems/deployment-branch-policies -f name=trunk -f type=branch
+gh api -X POST repos/setdef/widget/environments/rubygems/deployment-branch-policies -f 'name=**/release/*' -f type=branch
+gh api -X POST repos/setdef/widget/environments/rubygems/deployment-branch-policies -f 'name=**/v[0-9]*' -f type=tag
+```
+<!-- SPDX-SnippetEnd -->
+
+These are the calls of step 9, and the script sends them under the same conditions: the `PUT` only when the environment is missing, lets every ref use it, or has a required reviewer, which adds `-f 'reviewers[]'`, or a wait timer, which adds `-F wait_timer=0`; then a `POST` for each rule that is missing. It never stores a secret in the environment or removes a rule, and it says under "To do" when the environment has a rule it doesn't add, since a job that runs for such a ref can push the gems. A branch that you allow for [a preview](https://github.com/setdef/Cutter/blob/trunk/docs/how-to/push-gems.md#see-what-cutter-would-publish) is such a rule, so remove it afterward. When a call fails, the script prints the place in the web interface: Settings, then Environments, `rubygems`.
+
+The environment limits nothing until the project uses it. In the project, follow Cutter's guide:
+
+1. Add the job that calls `rubygems.yml`, when the CI workflow has none ([Call the RubyGems.org workflow](https://github.com/setdef/Cutter/blob/trunk/docs/how-to/push-gems.md#call-the-rubygemsorg-workflow)).
+2. Give the job the input `environment: rubygems`, run `cutter connect rubygems` again, and on RubyGems.org delete each gem's trusted publisher that has no environment ([Let only some runs push](https://github.com/setdef/Cutter/blob/trunk/docs/how-to/push-gems.md#let-only-some-runs-push)). While that publisher is there, RubyGems.org still takes a job without the environment.
+
+#### 12. Ask the forum about the category
 
 When the project file has a `forum` part and `github.yml` has a `forum_url`:
 
@@ -694,7 +732,7 @@ curl -sS --max-time 30 -o /dev/null -w '%{http_code}' https://forum.example.com/
 
 Before the request, the script prints `About to ask the forum whether the category widget exists` and the address on standard error, in a dry run too. It prints a "To do" line that points to the forum runbook when the forum answers anything but `200`, or when `curl` fails, which it does when the forum hasn't answered within 30 seconds. It sets nothing from the answer, so a forum that doesn't answer doesn't stop the run.
 
-#### 12. Make the local clone
+#### 13. Make the local clone
 
 <!--
 SPDX-SnippetBegin
@@ -746,8 +784,9 @@ The script runs the steps in the order of [What the script does](#what-the-scrip
 3. The limit on comments, private vulnerability reporting, and the protection of releases come with the settings, and roles come after them, so a failed setting stops the script before it invites anyone.
 4. What Cutter's GitHub App needs comes after the roles. The App's settings matter only to the project's release workflows, so a failure there leaves every setting the whole project depends on already made.
 5. The Pages site comes after what the App needs, for the same reason: it matters only to a project that publishes one, and a failure there leaves every setting the whole project depends on already made.
-6. The forum check and the local clone come after the roles, so that a local problem, such as an `origin` that points elsewhere, doesn't stop the roles from being set.
-7. The forum check comes after every change on GitHub, since it only reports.
+6. The environment `rubygems` comes after the Pages site, for the same reason: it matters only to a project that publishes gems.
+7. The forum check and the local clone come after the roles, so that a local problem, such as an `origin` that points elsewhere, doesn't stop the roles from being set.
+8. The forum check comes after every change on GitHub, since it only reports.
 
 ### Why a repository is added to a selected installation by hand
 

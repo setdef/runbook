@@ -7,8 +7,8 @@ module RepoSetup
   # folders, none included. A repository that holds several packages names
   # each package's tags and release branches with a prefix, such as
   # `ferro-url/v1.0.0`, so every pattern allows a prefix. The tag rulesets
-  # and the release environment's deployment rules read them here, so the
-  # two never drift apart.
+  # and the environments' deployment rules read them here, so they never drift
+  # apart.
   module ReleaseRefs
     # A version tag: `v` and a digit, such as `v1.2.3` or `ferro-url/v1.2.3`.
     # A tag such as `vendor-2` is none.

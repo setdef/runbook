@@ -9,14 +9,16 @@ module RepoSetup
   # What a project's file declares for its repository: the `github:` part
   # (`repository`, `visibility`, an optional `description`, `cutter_app`,
   # true when the project's workflows act as setdef/Cutter's GitHub App and
-  # false when the file leaves it out, and `pages`, "actions" when the project
+  # false when the file leaves it out, `pages`, "actions" when the project
   # publishes a GitHub Pages site that a GitHub Actions workflow builds and
-  # nil when the file leaves it out), and, when
+  # nil when the file leaves it out, and `rubygems`, true when the project
+  # publishes gems with setdef/Cutter and false when the file leaves it out),
+  # and, when
   # the project has a category on the forum, that category's slug from the
   # `forum:` part. Other runbooks read the rest of the file. The settings
   # follow from what the file declares, never from what exists now. `file` is
   # the file's absolute path, for the commands that name it.
-  ProjectConfig = Data.define(:repository, :visibility, :description, :cutter_app, :pages, :forum_slug, :file) do
+  ProjectConfig = Data.define(:repository, :visibility, :description, :cutter_app, :pages, :rubygems, :forum_slug, :file) do
     # The values a project's `visibility` may have.
     VISIBILITIES = %w[public private].freeze
 
@@ -27,7 +29,8 @@ module RepoSetup
       github = part(file, "github", path, required: true)
       new(repository: repository(github, path), visibility: visibility(github, path),
           description: github["description"], cutter_app: flag(github, "cutter_app", path),
-          pages: pages(github, path), forum_slug: forum_slug(file, path), file: File.expand_path(path))
+          pages: pages(github, path), rubygems: flag(github, "rubygems", path),
+          forum_slug: forum_slug(file, path), file: File.expand_path(path))
     rescue Errno::ENOENT
       raise ConfigError, "#{path}: no such file"
     rescue Psych::Exception => error
