@@ -26,7 +26,7 @@ module RepoSetup
 
       github = part(file, "github", path, required: true)
       new(repository: repository(github, path), visibility: visibility(github, path),
-          description: github["description"], cutter_app: cutter_app(github, path),
+          description: github["description"], cutter_app: flag(github, "cutter_app", path),
           pages: pages(github, path), forum_slug: forum_slug(file, path), file: File.expand_path(path))
     rescue Errno::ENOENT
       raise ConfigError, "#{path}: no such file"
@@ -54,11 +54,12 @@ module RepoSetup
       raise ConfigError, "#{path}: github.visibility must be public or private"
     end
 
-    def self.cutter_app(github, path)
-      value = github.fetch("cutter_app", false)
+    # A key of the github part that is true or false, and false when left out.
+    def self.flag(github, key, path)
+      value = github.fetch(key, false)
       return value if [true, false].include?(value)
 
-      raise ConfigError, "#{path}: github.cutter_app must be true or false"
+      raise ConfigError, "#{path}: github.#{key} must be true or false"
     end
 
     def self.pages(github, path)
