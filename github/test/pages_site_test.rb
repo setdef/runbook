@@ -211,6 +211,19 @@ class PagesSiteTest < Minitest::Test
                     "Changed: let only the refs that match its deployment rules use the environment github-pages"
   end
 
+  def test_the_environments_required_reviewers_and_wait_timer_stay_as_a_person_set_them
+    settled_repository
+    @machine.with_pages_site(SLUG, build_type: "workflow")
+    @machine.with_environment(SLUG, "github-pages", reviewers: ["someone"], wait_timer: 30, policy: RULES_ONLY,
+                                                    rules: PAGES_RULES)
+
+    assert_equal 0, run_setup
+    assert_equal 0, run_audit
+
+    assert_equal [["someone"], 30], pages_environment.values_at("reviewers", "wait_timer")
+    assert_empty(@machine.writes.select { |argv| argv.any? { _1.include?("environments/") } })
+  end
+
   def test_the_audit_reports_the_rules_the_environment_lacks_as_drift_and_changes_nothing
     settled_repository
     @machine.with_pages_site(SLUG, build_type: "workflow")
