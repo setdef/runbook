@@ -1,6 +1,7 @@
 github:
   repository: setdef/Ferro
   visibility: public
+  cutter_app: true
   pages: actions
   rubygems: true
   description: Ferro binds popular Rust crates to Ruby gems, one to one. Ferro is currently in a pre-alpha, technical preview stage.
